@@ -20,10 +20,10 @@
   color: var(--text-secondary);
 }
 
-.preview {
-  inline-size: 100%;
-  block-size: 100%;
-  object-fit: cover;
+.attention {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--attention);
 }
 
 .qrCard {
@@ -38,39 +38,6 @@
   text-align: center;
 }
 
-.parentName {
-  font-size: var(--text-lead);
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-
-.countdown {
-  font-size: var(--text-sm);
-  color: var(--text-secondary);
-  text-align: center;
-}
-
 .spacer {
   flex: 1;
-}
-
-.isolated {
-  align-self: center;
-  margin-block-start: var(--space-6);
-}
-
-.checks {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.checksCard {
-  padding-block: var(--space-2);
-}
-
-.centered {
-  align-self: center;
 }

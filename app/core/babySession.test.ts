@@ -1,11 +1,12 @@
 import { startBabySession } from "./babySession";
+import { openCamera, stopMedia } from "./media";
 import { useConnectStore } from "./connectStore";
 import { fakeTrack } from "../test-utils/fakeDevice";
 
 vi.mock("./media", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./media")>()),
-  openCamera: async () => (await import("../test-utils/fakeDevice")).fakeCameraSession(),
-  stopMedia: () => undefined,
+  openCamera: vi.fn(async () => (await import("../test-utils/fakeDevice")).fakeCameraSession()),
+  stopMedia: vi.fn(),
 }));
 vi.mock("./audio", () => ({
   setAudioSessionType: () => undefined,
@@ -23,6 +24,8 @@ vi.mock("./wake", () => ({
 
 describe("startBabySession", () => {
   beforeEach(() => {
+    vi.mocked(openCamera).mockClear();
+    vi.mocked(stopMedia).mockClear();
     vi.stubGlobal("MediaStream", class {});
   });
 
@@ -33,10 +36,11 @@ describe("startBabySession", () => {
 
   it("starts when the wake lock is refused and reports it as a warning in the status", async () => {
     vi.useFakeTimers();
-    const session = await startBabySession("environment");
-    expect(session.getStatus("charging")).toMatchObject({ wake: "refused", faults: [] });
+    const session = await startBabySession();
+    const media = await session.openMedia("environment");
+    expect(media.getStatus("charging")).toMatchObject({ wake: "refused", faults: [] });
     vi.advanceTimersByTime(5000);
-    expect(session.getStatus("charging")).toMatchObject({ wake: "refused", faults: ["wake"] });
+    expect(media.getStatus("charging")).toMatchObject({ wake: "refused", faults: ["wake"] });
     await session.stop();
   });
 
@@ -44,10 +48,34 @@ describe("startBabySession", () => {
     const reportFault = vi.fn();
     const original = useConnectStore.getState().reportFault;
     useConnectStore.setState({ reportFault });
-    const session = await startBabySession("environment");
+    const session = await startBabySession();
+    const media = await session.openMedia("environment");
     window.dispatchEvent(new Event("pagehide"));
     expect(reportFault).toHaveBeenCalledWith("screen_off");
-    expect(session.getStatus("charging").faults).toContain("screen_off");
+    expect(media.getStatus("charging").faults).toContain("screen_off");
+    await session.stop();
+    useConnectStore.setState({ reportFault: original });
+  });
+
+  it("does not touch the camera or microphone until media is opened, and stops them when closed", async () => {
+    const reportFault = vi.fn();
+    const original = useConnectStore.getState().reportFault;
+    useConnectStore.setState({ reportFault });
+    const session = await startBabySession();
+    expect(openCamera).not.toHaveBeenCalled();
+    expect(session.getMedia()).toBeNull();
+    window.dispatchEvent(new Event("pagehide"));
+    expect(reportFault).not.toHaveBeenCalled();
+
+    await session.openMedia("environment");
+    expect(openCamera).toHaveBeenCalledTimes(1);
+    expect(session.getMedia()).not.toBeNull();
+
+    session.closeMedia();
+    expect(stopMedia).toHaveBeenCalledTimes(1);
+    expect(session.getMedia()).toBeNull();
+    window.dispatchEvent(new Event("pagehide"));
+    expect(reportFault).not.toHaveBeenCalled();
     await session.stop();
     useConnectStore.setState({ reportFault: original });
   });

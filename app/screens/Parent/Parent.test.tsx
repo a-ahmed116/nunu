@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { useConnectStore } from "../../core/connectStore";
@@ -40,25 +40,40 @@ describe("Parent screen", () => {
     renderParent();
     act(() => fake.emit({ t: "peers", list: [] }));
     expect(screen.getByRole("heading", { name: "Baby phones nearby" })).toBeInTheDocument();
-    expect(screen.getByText("Open Nunu on the baby phone and tap Start")).toBeInTheDocument();
+    expect(screen.getByText("Open Nunu on the baby phone and choose Baby phone")).toBeInTheDocument();
     expect(screen.getByText("Searching…")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Use QR code" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
   });
 
-  it("lists baby phones, disables busy ones and shows the code after Connect", async () => {
+  it("lists baby phones, disables busy ones and shows Connecting after Connect", async () => {
     renderParent();
     act(() =>
       fake.emit({
         t: "peers",
         list: [
-          { id: BABY_ONE, role: "baby", name: "Baby phone (iPhone)", busy: false },
-          { id: BABY_TWO, role: "baby", name: "Baby phone (Android)", busy: true },
-          { id: "00000000-0000-4000-8000-0000000000a9", role: "parent", name: "Parent phone", busy: false },
+          {
+            id: BABY_ONE,
+            role: "baby",
+            name: "Baby phone (iPhone)",
+            busy: false,
+          },
+          {
+            id: BABY_TWO,
+            role: "baby",
+            name: "Baby phone (Android)",
+            busy: true,
+          },
+          {
+            id: "00000000-0000-4000-8000-0000000000a9",
+            role: "parent",
+            name: "Parent phone",
+            busy: false,
+          },
         ],
       }),
     );
-    expect(screen.queryByText("Open Nunu on the baby phone and tap Start")).toBeNull();
+    expect(screen.queryByText("Open Nunu on the baby phone and choose Baby phone")).toBeNull();
     const rows = screen.getAllByRole("listitem");
     expect(rows).toHaveLength(2);
     expect(within(rows[0]!).getByText("Baby phone (iPhone)")).toBeInTheDocument();
@@ -69,17 +84,58 @@ describe("Parent screen", () => {
     await userEvent.click(within(rows[0]!).getByRole("button", { name: "Connect" }));
     expect(fake.sent).toContainEqual({ t: "connect", to: BABY_ONE });
 
-    act(() => fake.emit({ t: "code", code: "0427", with: BABY_ONE, role: "baby", expiresAt: Date.now() + 60_000 }));
-    expect(screen.getByText("Check that the baby phone shows the same code")).toBeInTheDocument();
-    const code = screen.getByText("0427");
-    expect(code).toHaveAttribute("dir", "ltr");
-    expect(code).toHaveAttribute("data-numeric");
+    act(() =>
+      fake.emit({
+        t: "code",
+        code: "0427",
+        with: BABY_ONE,
+        role: "baby",
+        expiresAt: Date.now() + 60_000,
+      }),
+    );
+    expect(screen.getByRole("heading", { name: "Connecting…" })).toBeInTheDocument();
+    expect(screen.queryByText("0427")).toBeNull();
 
     act(() => fake.emit({ t: "declined", with: BABY_ONE }));
     expect(screen.getByText("The baby phone declined.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(screen.getByRole("heading", { name: "Baby phones nearby" })).toBeInTheDocument();
   });
+
+  it("says the baby phone can't be reached when it does not connect within 15 s", async () => {
+    renderParent();
+    act(() =>
+      fake.emit({
+        t: "peers",
+        list: [
+          {
+            id: BABY_ONE,
+            role: "baby",
+            name: "Baby phone (iPhone)",
+            busy: false,
+          },
+        ],
+      }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Connect" }));
+    act(() =>
+      fake.emit({
+        t: "code",
+        code: "0427",
+        with: BABY_ONE,
+        role: "baby",
+        expiresAt: Date.now() + 60_000,
+      }),
+    );
+    expect(screen.getByRole("heading", { name: "Connecting…" })).toBeInTheDocument();
+
+    await waitFor(() => expect(screen.getByText(/Can't reach the baby phone/)).toBeInTheDocument(), {
+      timeout: 16_000,
+    });
+    expect(fake.sent).toContainEqual({ t: "cancel", to: BABY_ONE });
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(screen.getByRole("heading", { name: "Baby phones nearby" })).toBeInTheDocument();
+  }, 20_000);
 
   it("tells the parent when the signaling server cannot be reached", () => {
     renderParent();

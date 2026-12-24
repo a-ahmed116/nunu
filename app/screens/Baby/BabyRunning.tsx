@@ -61,7 +61,7 @@ const PreviewLayer = ({ preview, parentCount, charging, wakeState, onEnd, onTouc
         </div>
         <div className={styles.statusLine}>
           <StatusDot state={charging === "unknown" ? "unknown" : plugged ? "ready" : "attention"} />
-          <span>{t(`baby.checks.charging.${plugged ? "charging" : charging === "not_charging" ? "notCharging" : "unknown"}`)}</span>
+          <span>{t(`baby.charging.${plugged ? "charging" : charging === "not_charging" ? "notCharging" : "unknown"}`)}</span>
         </div>
         <div className={styles.statusLine}>
           <StatusDot state={wakeState === "held" ? "ready" : "attention"} />

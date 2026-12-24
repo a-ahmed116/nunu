@@ -1,15 +1,17 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { playTestTone, setAudioSessionType } from "../../core/audio";
 import { useConnectStore } from "../../core/connectStore";
 import { readQrTokenFromUrl } from "../../core/qr";
 import { ROUTES } from "../../core/routes";
 import { useI18n } from "../../core/useI18n";
-import { BackButton, Button, CodeDisplay, ConnectionNotice, Notice, Screen, Title } from "../../ui";
+import { BabyPhonePulse, BackButton, Button, ConnectionNotice, Notice, Screen } from "../../ui";
 import styles from "./Parent.module.css";
 import { ParentNearby } from "./ParentNearby";
 import { ParentScanner } from "./ParentScanner";
 import { ParentWatching } from "./ParentWatching";
+
+export const CONNECT_TIMEOUT_MS = 15_000;
 
 export const Parent = () => {
   const { t } = useI18n();
@@ -18,6 +20,8 @@ export const Parent = () => {
   const [qrToken, setQrToken] = useState<string | null>(() => readQrTokenFromUrl(searchParams.toString()));
   const [scanning, setScanning] = useState(false);
   const [soundBlocked, setSoundBlocked] = useState(false);
+  const attemptTimer = useRef<number | undefined>(undefined);
+  const [unreachable, setUnreachable] = useState(false);
   const join = useConnectStore((state) => state.join);
   const leave = useConnectStore((state) => state.leave);
   const peers = useConnectStore((state) => state.peers);
@@ -36,6 +40,25 @@ export const Parent = () => {
     return () => leave();
   }, [qrToken, join, leave]);
 
+  const babyId = partners[0] ?? null;
+  const live = babyId !== null && links[babyId] === "live";
+
+  const stopAttemptTimer = useCallback(() => {
+    window.clearTimeout(attemptTimer.current);
+    attemptTimer.current = undefined;
+  }, []);
+
+  useEffect(() => {
+    if (live) stopAttemptTimer();
+  }, [live, stopAttemptTimer]);
+
+  useEffect(() => stopAttemptTimer, [stopAttemptTimer]);
+
+  const dismissOutcome = useCallback(() => {
+    setUnreachable(false);
+    clearOutcome();
+  }, [clearOutcome]);
+
   const handleScanned = useCallback((token: string) => {
     setScanning(false);
     setQrToken(token);
@@ -50,9 +73,18 @@ export const Parent = () => {
         return;
       }
       if (useConnectStore.getState().connection !== "open") return;
+      setUnreachable(false);
+      stopAttemptTimer();
+      attemptTimer.current = window.setTimeout(() => {
+        attemptTimer.current = undefined;
+        const state = useConnectStore.getState();
+        state.partners.forEach((id) => state.end(id));
+        if (state.pending) state.cancel(state.pending.with);
+        setUnreachable(true);
+      }, CONNECT_TIMEOUT_MS);
       connectTo(babyId);
     },
-    [connectTo],
+    [connectTo, stopAttemptTimer],
   );
 
   if (scanning) {
@@ -65,40 +97,48 @@ export const Parent = () => {
 
   if (pending) {
     return (
-      <Screen start={<BackButton onClick={() => cancel(pending.with)} />}>
+      <Screen
+        start={
+          <BackButton
+            onClick={() => {
+              stopAttemptTimer();
+              cancel(pending.with);
+            }}
+          />
+        }
+      >
         <ConnectionNotice />
-        <Title>{t("parent.codeTitle")}</Title>
-        <div className={styles.codeGap}>
-          <CodeDisplay code={pending.code} />
+        <div className={styles.center}>
+          <BabyPhonePulse />
+          <h1 className={styles.heading}>{t("parent.link.connecting")}</h1>
         </div>
-        <p className={styles.waiting}>{t("parent.codeWaiting")}</p>
-        <div className={styles.spacer} />
-        <Button block onClick={() => cancel(pending.with)}>
-          {t("common.cancel")}
-        </Button>
       </Screen>
     );
   }
 
   if (partners.length > 0) {
-    const babyId = partners[0] ?? "";
+    const id = partners[0] ?? "";
     return (
       <ParentWatching
-        link={links[babyId] ?? "connecting"}
-        stream={streams[babyId] ?? null}
-        onEnd={() => partners.forEach((id) => end(id))}
+        link={links[id] ?? "connecting"}
+        stream={streams[id] ?? null}
+        onEnd={() => {
+          stopAttemptTimer();
+          partners.forEach((id) => end(id));
+        }}
       />
     );
   }
 
-  if (outcome) {
+  const shownOutcome = unreachable ? "unreachable" : outcome;
+  if (shownOutcome) {
     return (
-      <Screen start={<BackButton onClick={clearOutcome} />}>
+      <Screen start={<BackButton onClick={dismissOutcome} />}>
         <ConnectionNotice />
         <div className={styles.center}>
-          <h1 className={styles.heading}>{t(`parent.outcome.${outcome}`)}</h1>
+          <h1 className={styles.heading}>{t(`parent.outcome.${shownOutcome}`)}</h1>
         </div>
-        <Button variant="primary" block onClick={clearOutcome}>
+        <Button variant="primary" block onClick={dismissOutcome}>
           {t("common.tryAgain")}
         </Button>
       </Screen>

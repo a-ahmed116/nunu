@@ -37,7 +37,7 @@ describe("i18n", () => {
 
   it("fills placeholders with bidi-isolated values", () => {
     setLanguage("en");
-    expect(tf("baby.expiresIn", { n: 42 })).toBe("This code expires in \u206842\u2069 s");
+    expect(tf("baby.running.connected.other", { n: 42 })).toBe("Connected to \u206842\u2069 parent phones");
   });
 
   it("picks Arabic plural forms for 1, 2 and 3 and English for 1 and 2", () => {

@@ -1,7 +1,6 @@
 export { Button } from "./Button";
 export { Card } from "./Card";
-export { CheckRow } from "./CheckRow";
-export { CodeDisplay } from "./CodeDisplay";
+export { BabyPhonePulse } from "./BabyPhonePulse";
 export { ConnectionNotice } from "./ConnectionNotice";
 export { BackIcon, CameraIcon, ChevronIcon, CloseIcon, CotIcon, QrIcon, SettingsIcon } from "./icons";
 export { IconButton } from "./IconButton";

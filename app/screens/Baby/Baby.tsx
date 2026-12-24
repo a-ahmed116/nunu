@@ -1,57 +1,77 @@
-import { useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useNavigate } from "react-router";
 import { useConnectStore } from "../../core/connectStore";
 import { deviceName } from "../../core/deviceName";
 import { ROUTES } from "../../core/routes";
-import { useCountdown } from "../../core/useCountdown";
 import { useI18n } from "../../core/useI18n";
-import { Button, Card, CodeDisplay, ConnectionNotice, Notice, PulseRing, QrCanvas, Screen, Title } from "../../ui";
+import { BabyPhonePulse, BackButton, Button, Card, ConnectionNotice, Notice, QrCanvas, Screen, Title } from "../../ui";
 import styles from "./Baby.module.css";
-import { BabyReady } from "./BabyReady";
 import { BabyRunning } from "./BabyRunning";
-import { CameraPreview } from "./CameraPreview";
 import { useBabyDevice } from "./useBabyDevice";
 import { useBabyQr } from "./useBabyQr";
 
 export const Baby = () => {
-  const { t, tf } = useI18n();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const device = useBabyDevice();
-  const { started } = device;
   const join = useConnectStore((state) => state.join);
   const leave = useConnectStore((state) => state.leave);
   const pending = useConnectStore((state) => state.pending);
   const partners = useConnectStore((state) => state.partners);
-  const names = useConnectStore((state) => state.names);
   const outcome = useConnectStore((state) => state.outcome);
   const accept = useConnectStore((state) => state.accept);
   const decline = useConnectStore((state) => state.decline);
   const end = useConnectStore((state) => state.end);
   const qr = useBabyQr();
-  const secondsLeft = useCountdown(pending?.receivedAt ?? null);
+
+  const { preview, acquiring, failure, acquireMedia, releaseMedia, clearFailure } = device;
+  const mediaHeld = preview !== null;
+  const goHome = useCallback(() => navigate(ROUTES.HOME), [navigate]);
 
   useEffect(() => {
-    if (!started) return;
     join("baby");
     return () => leave();
-  }, [started, join, leave]);
+  }, [join, leave]);
 
-  if (!started) return <BabyReady device={device} onBack={() => navigate(ROUTES.HOME)} />;
+  useEffect(() => {
+    if (mediaHeld && !pending && partners.length === 0 && !acquiring) releaseMedia();
+  }, [mediaHeld, pending, partners.length, acquiring, releaseMedia]);
 
-  if (pending) {
-    const parentName = names[pending.with] ?? t("names.parent");
+  const handledRequest = useRef<number | null>(null);
+  const requestKey = pending?.receivedAt ?? null;
+  const requester = pending?.with ?? null;
+
+  useEffect(() => {
+    if (requestKey === null || requester === null || handledRequest.current === requestKey) return;
+    handledRequest.current = requestKey;
+    void (async () => {
+      const ready = await acquireMedia();
+      if (!ready) {
+        decline(requester);
+        return;
+      }
+      if (useConnectStore.getState().pending?.with === requester) accept(requester);
+    })();
+  }, [requestKey, requester, acquireMedia, accept, decline]);
+
+  if (failure) {
+    const key =
+      failure === "denied"
+        ? device.platform === "android"
+          ? "deniedAndroid"
+          : "deniedIphone"
+        : failure === "not_found"
+          ? "notFound"
+          : failure === "in_use"
+            ? "inUse"
+            : "unknown";
     return (
-      <Screen>
-        <Title>{t("baby.requestTitle")}</Title>
-        <p className={styles.parentName}>{parentName}</p>
-        <CodeDisplay code={pending.code} />
-        <p className={styles.countdown}>{tf("baby.expiresIn", { n: secondsLeft })}</p>
+      <Screen start={<BackButton onClick={goHome} />}>
+        <Title>{t("baby.mediaError.title")}</Title>
+        <Notice fault>{t(`baby.mediaError.${key}`)}</Notice>
         <div className={styles.spacer} />
-        <Button variant="primary" block onClick={() => accept(pending.with)}>
-          {t("common.accept")}
-        </Button>
-        <Button variant="text" className={styles.isolated} onClick={() => decline(pending.with)}>
-          {t("common.decline")}
+        <Button variant="primary" block onClick={clearFailure}>
+          {t("common.tryAgain")}
         </Button>
       </Screen>
     );
@@ -60,20 +80,20 @@ export const Baby = () => {
   if (partners.length > 0) {
     return (
       <BabyRunning
-        preview={device.preview}
+        preview={preview}
         parentCount={partners.length}
         charging={device.charging}
-        wakeState={device.wakeState}
+        wakeState={device.wakeState ?? "refused"}
         onEnd={() => {
           partners.forEach((id) => end(id));
-          navigate(ROUTES.HOME);
+          goHome();
         }}
       />
     );
   }
 
   return (
-    <Screen>
+    <Screen start={<BackButton onClick={goHome} />}>
       <ConnectionNotice />
       {qr.failed ? <Notice>{t("baby.qrFailed")}</Notice> : null}
       {outcome === "expired" || outcome === "cancelled" ? <Notice>{t(`baby.outcome.${outcome}`)}</Notice> : null}
@@ -86,13 +106,15 @@ export const Baby = () => {
         </div>
       ) : (
         <div className={styles.center}>
-          <PulseRing>
-            <CameraPreview stream={device.preview} className={styles.preview} />
-          </PulseRing>
+          <BabyPhonePulse />
           <h1 className={styles.heading}>{t("baby.waiting")}</h1>
           <p className={styles.name}>
             {t("baby.thisPhone")}: <bdi>{deviceName("baby")}</bdi>
           </p>
+          {device.charging === "not_charging" ? <p className={styles.attention}>{t("baby.connectCharger")}</p> : null}
+          {device.wakeState !== null && device.wakeState !== "held" ? (
+            <p className={styles.attention}>{t("baby.running.screenNotHeld")}</p>
+          ) : null}
         </div>
       )}
       <Button onClick={qr.toggle}>{qr.visible ? t("baby.hideQr") : t("baby.showQr")}</Button>

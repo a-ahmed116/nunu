@@ -22,11 +22,6 @@
   text-wrap: balance;
 }
 
-.bigIcon {
-  inline-size: 48px;
-  block-size: 48px;
-}
-
 .list {
   display: flex;
   flex-direction: column;
@@ -81,17 +76,6 @@
 
 .spacer {
   flex: 1;
-}
-
-.waiting {
-  margin-block-start: var(--space-4);
-  font-size: var(--text-lead);
-  color: var(--text-secondary);
-  text-align: center;
-}
-
-.codeGap {
-  margin-block-start: var(--space-4);
 }
 
 .video {

@@ -22,8 +22,6 @@
     "end": "End",
     "busy": "Busy",
     "connect": "Connect",
-    "accept": "Accept",
-    "decline": "Decline",
     "close": "Close"
   },
   "role": {
@@ -34,7 +32,6 @@
     "parentHint": "Stays with you"
   },
   "baby": {
-    "start": "Start",
     "waiting": "Waiting for a parent phone",
     "thisPhone": "This phone",
     "showQr": "Show QR code",
@@ -42,41 +39,12 @@
     "qrHint": "Scan with the parent phone in Nunu",
     "qrLabel": "QR code to connect a parent phone",
     "qrFailed": "Couldn't make the QR code. Try again.",
-    "requestTitle": "A parent phone wants to connect",
-    "expiresIn": "This code expires in {n} s",
     "outcome": {
       "expired": "The last request timed out.",
       "cancelled": "The parent phone cancelled the request.",
       "declined": "The request was declined."
     },
-    "setupTitle": "Get the baby phone ready",
-    "starting": "Starting…",
-    "useFront": "Use front camera",
-    "useBack": "Use back camera",
     "previewLabel": "Camera preview",
-    "checks": {
-      "charging": {
-        "label": "Charging",
-        "charging": "Plugged in",
-        "notCharging": "Not plugged in — plug it in to keep it running",
-        "unknown": "Can't tell on this phone"
-      },
-      "camera": {
-        "label": "Camera and microphone",
-        "allowed": "Allowed",
-        "prompt": "Tap Start, then Allow",
-        "deniedAndroid": "Camera is blocked for this site. Tap the icon next to the address and allow the camera, then tap Start.",
-        "deniedIphone": "Tap Start again and choose Allow.",
-        "notFound": "No camera was found on this phone. Use the other phone as the baby phone.",
-        "inUse": "Another app is using the camera. Close it, then tap Start.",
-        "unknown": "The camera didn't start. Tap Start to try again."
-      },
-      "screen": {
-        "label": "Screen stays on",
-        "ok": "Will stay on",
-        "fault": "This phone won't keep its screen on. Plug it in; if it still turns off, use the other phone as the baby phone."
-      }
-    },
     "running": {
       "show": "Show the camera preview",
       "connected": {
@@ -87,19 +55,32 @@
       },
       "screenHeld": "Screen is staying on",
       "screenNotHeld": "Screen may turn off"
+    },
+    "charging": {
+      "charging": "Plugged in",
+      "notCharging": "Not plugged in — plug it in to keep it running",
+      "unknown": "Can't tell on this phone"
+    },
+    "connectCharger": "Connect the charger",
+    "mediaError": {
+      "title": "The camera didn't turn on",
+      "deniedAndroid": "Camera and microphone are blocked for this site. Tap the icon next to the address, allow them, then tap Try again.",
+      "deniedIphone": "Choose Allow when asked, then tap Try again.",
+      "notFound": "No camera was found on this phone. Use the other phone as the baby phone.",
+      "inUse": "Another app is using the camera. Close it, then tap Try again.",
+      "unknown": "The camera didn't start. Tap Try again."
     }
   },
   "parent": {
     "nearbyTitle": "Baby phones nearby",
-    "emptyTitle": "Open Nunu on the baby phone and tap Start",
+    "emptyTitle": "Open Nunu on the baby phone and choose Baby phone",
     "searching": "Searching…",
     "useQr": "Use QR code",
-    "codeTitle": "Check that the baby phone shows the same code",
-    "codeWaiting": "Waiting for the baby phone to accept…",
     "outcome": {
       "declined": "The baby phone declined.",
-      "expired": "The code expired.",
-      "cancelled": "The baby phone is no longer available."
+      "expired": "The request timed out.",
+      "cancelled": "The baby phone is no longer available.",
+      "unreachable": "Can't reach the baby phone. Make sure both phones are on the same Wi-Fi."
     },
     "link": {
       "connecting": "Connecting…",

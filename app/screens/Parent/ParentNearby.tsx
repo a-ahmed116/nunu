@@ -1,6 +1,6 @@
 import type { PeerListItem } from "../../../shared/protocol";
 import { useI18n } from "../../core/useI18n";
-import { Button, Card, CotIcon, PulseRing, QrIcon, Title } from "../../ui";
+import { BabyPhonePulse, Button, Card, CotIcon, QrIcon, Title } from "../../ui";
 import styles from "./Parent.module.css";
 
 interface ParentNearbyProps {
@@ -17,9 +17,7 @@ export const ParentNearby = ({ babies, onConnect, onUseQr }: ParentNearbyProps) 
       <Title>{t("parent.nearbyTitle")}</Title>
       {babies.length === 0 ? (
         <div className={styles.center}>
-          <PulseRing>
-            <CotIcon className={styles.bigIcon} />
-          </PulseRing>
+          <BabyPhonePulse />
           <p className={styles.heading}>{t("parent.searching")}</p>
           <p className={styles.lead}>{t("parent.emptyTitle")}</p>
         </div>
@@ -33,7 +31,9 @@ export const ParentNearby = ({ babies, onConnect, onUseQr }: ParentNearbyProps) 
                 </span>
                 <div className={styles.rowText}>
                   <span className={styles.rowName}>{baby.name}</span>
-                  <span className={baby.busy ? styles.rowBusy : styles.rowReady}>{t(baby.busy ? "common.busy" : "status.ready")}</span>
+                  <span className={baby.busy ? styles.rowBusy : styles.rowReady}>
+                    {t(baby.busy ? "common.busy" : "status.ready")}
+                  </span>
                 </div>
                 <Button variant="primary" compact disabled={baby.busy} onClick={() => onConnect(baby.id)}>
                   {t("common.connect")}

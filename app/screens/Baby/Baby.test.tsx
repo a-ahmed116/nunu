@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { useConnectStore } from "../../core/connectStore";
@@ -47,7 +47,10 @@ vi.mock("../../core/battery", () => ({
 }));
 vi.mock("../../core/peer", async () => {
   const devices = await import("../../test-utils/fakeDevice");
-  return { createBabyPeer: (id: string) => devices.fakeBabyPeer(id), createParentPeer: () => undefined };
+  return {
+    createBabyPeer: (id: string) => devices.fakeBabyPeer(id),
+    createParentPeer: () => undefined,
+  };
 });
 
 const PARENT = "00000000-0000-4000-8000-0000000000a1";
@@ -61,13 +64,32 @@ const renderBaby = () =>
 
 const startBaby = async () => {
   renderBaby();
-  await userEvent.click(screen.getByRole("button", { name: "Start" }));
   await screen.findByRole("heading", { name: "Waiting for a parent phone" });
-  act(() => fake.emit({ t: "peers", list: [{ id: PARENT, role: "parent", name: "Parent phone (Android)", busy: false }] }));
+  act(() =>
+    fake.emit({
+      t: "peers",
+      list: [
+        {
+          id: PARENT,
+          role: "parent",
+          name: "Parent phone (Android)",
+          busy: false,
+        },
+      ],
+    }),
+  );
 };
 
 const requestCode = () =>
-  act(() => fake.emit({ t: "code", code: "0427", with: PARENT, role: "parent", expiresAt: Date.now() + 60_000 }));
+  act(() =>
+    fake.emit({
+      t: "code",
+      code: "0427",
+      with: PARENT,
+      role: "parent",
+      expiresAt: Date.now() + 60_000,
+    }),
+  );
 
 describe("Baby screen", () => {
   beforeEach(() => {
@@ -84,66 +106,38 @@ describe("Baby screen", () => {
     vi.unstubAllGlobals();
   });
 
-  it("shows the three set-up checks before Start", () => {
-    renderBaby();
-    expect(screen.getByRole("heading", { name: "Get the baby phone ready" })).toBeInTheDocument();
-    expect(screen.getByText("Charging")).toBeInTheDocument();
-    expect(screen.getByText("Plugged in")).toBeInTheDocument();
-    expect(screen.getByText("Camera and microphone")).toBeInTheDocument();
-    expect(screen.getByText("Tap Start, then Allow")).toBeInTheDocument();
-    expect(screen.getByText("Screen stays on")).toBeInTheDocument();
-    expect(screen.getByText("Will stay on")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Use front camera" })).toBeInTheDocument();
-  });
-
-  it("stays on the checks and shows the fix when the camera is denied", async () => {
-    vi.mocked(openCamera).mockRejectedValue(new MediaOpenError("denied"));
-    renderBaby();
-    await userEvent.click(screen.getByRole("button", { name: "Start" }));
-    expect(await screen.findByText("Tap Start again and choose Allow.")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Get the baby phone ready" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Waiting for a parent phone" })).toBeNull();
-    expect(fake.sent).toEqual([]);
-  });
-
-  it("switches the camera label before Start", async () => {
-    renderBaby();
-    await userEvent.click(screen.getByRole("button", { name: "Use front camera" }));
-    expect(screen.getByRole("button", { name: "Use back camera" })).toBeInTheDocument();
-  });
-
-  it("waits for a parent phone after Start", async () => {
+  it("waits for a parent phone with the camera and microphone off", async () => {
     await startBaby();
     expect(screen.getByRole("button", { name: "Show QR code" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Camera preview")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Back" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Start" })).toBeNull();
+    expect(screen.queryByLabelText("Camera preview")).toBeNull();
     expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
+    expect(openCamera).not.toHaveBeenCalled();
   });
 
-  it("shows the request with the code, accepts it and goes dark", async () => {
+  it("opens the camera and accepts on its own when a parent connects", async () => {
     await startBaby();
+    expect(openCamera).not.toHaveBeenCalled();
     requestCode();
-    expect(screen.getByRole("heading", { name: "A parent phone wants to connect" })).toBeInTheDocument();
-    expect(screen.getByText("Parent phone (Android)")).toBeInTheDocument();
-    expect(screen.getByText("0427")).toHaveAttribute("dir", "ltr");
-    expect(screen.getByText(/This code expires in/)).toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole("button", { name: "Accept" }));
-    expect(fake.sent).toContainEqual({ t: "accept", from: PARENT });
+    await waitFor(() => expect(fake.sent).toContainEqual({ t: "accept", from: PARENT }));
+    expect(openCamera).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
 
     act(() => fake.emit({ t: "accepted", with: PARENT }));
-    expect(screen.queryByText("0427")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Show the camera preview" }));
     expect(screen.getByText("Connected to 1 parent phone")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "End" })).toBeInTheDocument();
   });
 
-  it("declines the request and goes back to waiting", async () => {
+  it("declines and shows the fix with Try again when the camera is denied", async () => {
+    vi.mocked(openCamera).mockRejectedValue(new MediaOpenError("denied"));
     await startBaby();
     requestCode();
-    await userEvent.click(screen.getByRole("button", { name: "Decline" }));
+    expect(await screen.findByRole("heading", { name: "The camera didn't turn on" })).toBeInTheDocument();
     expect(fake.sent).toContainEqual({ t: "decline", from: PARENT });
+    expect(fake.sent).not.toContainEqual({ t: "accept", from: PARENT });
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(screen.getByRole("heading", { name: "Waiting for a parent phone" })).toBeInTheDocument();
-    expect(screen.queryByText("0427")).toBeNull();
   });
 });
-

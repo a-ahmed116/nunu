@@ -22,7 +22,7 @@ const debugEnabled = (): boolean =>
   import.meta.env.DEV || new URLSearchParams(window.location.search).get(DEBUG_QUERY) === "1";
 
 const endCameraTrack = (): void => {
-  const track = getActiveBabySession()?.tracks.videoTrack;
+  const track = getActiveBabySession()?.getMedia()?.tracks.videoTrack;
   if (!track) return;
   track.stop();
   track.dispatchEvent(new Event("ended"));

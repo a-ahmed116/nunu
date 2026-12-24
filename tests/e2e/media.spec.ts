@@ -27,13 +27,10 @@ const openPhone = async (browser: Browser, path: string): Promise<Page> => {
 
 const goLive = async (browser: Browser): Promise<{ baby: Page; parent: Page }> => {
   const baby = await openPhone(browser, "/baby?debug=1");
-  await baby.getByRole("button", { name: "Start" }).click();
   await expect(baby.getByRole("heading", { name: "Waiting for a parent phone" })).toBeVisible();
   const parent = await openPhone(browser, "/parent?debug=1");
   await expect(parent.getByText("Baby phone", { exact: true })).toBeVisible({ timeout: 5000 });
   await parent.getByRole("button", { name: "Connect" }).click();
-  await expect(baby.getByRole("heading", { name: "A parent phone wants to connect" })).toBeVisible();
-  await baby.getByRole("button", { name: "Accept" }).click();
   await expect(parent.getByText("Live", { exact: true })).toBeVisible({ timeout: 15_000 });
   return { baby, parent };
 };

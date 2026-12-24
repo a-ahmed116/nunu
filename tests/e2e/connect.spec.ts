@@ -13,23 +13,16 @@ const openPhone = async (browser: Browser, path: string): Promise<Page> => {
 
 const startBaby = async (browser: Browser): Promise<Page> => {
   const baby = await openPhone(browser, "/baby");
-  await baby.getByRole("button", { name: "Start" }).click();
   await expect(baby.getByRole("heading", { name: "Waiting for a parent phone" })).toBeVisible();
   return baby;
 };
 
 const connectFromParent = async (parent: Page): Promise<void> => {
   await expect(parent.getByRole("heading", { name: "Baby phones nearby" })).toBeVisible();
-  await expect(parent.getByText("Baby phone", { exact: true })).toBeVisible({ timeout: 2000 });
+  await expect(parent.getByText("Baby phone", { exact: true })).toBeVisible({
+    timeout: 2000,
+  });
   await parent.getByRole("button", { name: "Connect" }).click();
-};
-
-const expectSameCode = async (baby: Page, parent: Page): Promise<void> => {
-  await expect(baby.getByRole("heading", { name: "A parent phone wants to connect" })).toBeVisible();
-  await expect(parent.getByText("Check that the baby phone shows the same code")).toBeVisible();
-  const parentCode = (await parent.locator("[data-numeric]").first().textContent())?.trim() ?? "";
-  expect(parentCode).toMatch(/^\d{4}$/);
-  await expect(baby.locator("[data-numeric]").first()).toHaveText(parentCode);
 };
 
 test.describe("connecting two phones", () => {
@@ -41,26 +34,15 @@ test.describe("connecting two phones", () => {
     const baby = await startBaby(browser);
     const parent = await openPhone(browser, "/parent");
     await connectFromParent(parent);
-    await expectSameCode(baby, parent);
-
-    await baby.getByRole("button", { name: "Accept" }).click();
-
     await expect(baby.getByRole("button", { name: "Show the camera preview" })).toBeVisible();
     await expect(parent.getByRole("button", { name: "End" })).toBeVisible();
   });
 
-  test("baby declines and the parent is told", async ({ browser }) => {
+  test("waiting has no camera element and Back returns to the role screen", async ({ browser }) => {
     const baby = await startBaby(browser);
-    const parent = await openPhone(browser, "/parent");
-    await connectFromParent(parent);
-    await expectSameCode(baby, parent);
-
-    await baby.getByRole("button", { name: "Decline" }).click();
-
-    await expect(parent.getByText("The baby phone declined.")).toBeVisible();
-    await expect(baby.getByRole("heading", { name: "Waiting for a parent phone" })).toBeVisible();
-    await parent.getByRole("button", { name: "Try again" }).click();
-    await expect(parent.getByRole("heading", { name: "Baby phones nearby" })).toBeVisible();
+    await expect(baby.locator("video")).toHaveCount(0);
+    await baby.getByRole("button", { name: "Back" }).click();
+    await expect(baby.getByRole("heading", { name: "What is this phone for?" })).toBeVisible();
   });
 
   test("a QR code connects a parent phone that opens the link", async ({ browser }) => {
@@ -73,10 +55,6 @@ test.describe("connecting two phones", () => {
 
     const parent = await openPhone(browser, url ?? "/parent");
     await connectFromParent(parent);
-    await expectSameCode(baby, parent);
-
-    await baby.getByRole("button", { name: "Accept" }).click();
-
     await expect(baby.getByRole("button", { name: "Show the camera preview" })).toBeVisible();
     await expect(parent.getByRole("button", { name: "End" })).toBeVisible();
   });

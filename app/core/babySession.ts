@@ -6,26 +6,28 @@ import { MediaOpenError, openCamera, stopMedia, type CameraSession, type Facing,
 import type { BabyTracks } from "./peer";
 import { holdScreenAwake, type WakeHold } from "./wake";
 
-export type StartFailureRow = "camera" | "screen";
-
 export class BabyStartError extends Error {
-  readonly row: StartFailureRow;
-  readonly code: MediaErrorCode | "wake";
+  readonly code: MediaErrorCode;
 
-  constructor(row: StartFailureRow, code: MediaErrorCode | "wake") {
-    super(`${row}:${code}`);
+  constructor(code: MediaErrorCode) {
+    super(code);
     this.name = "BabyStartError";
-    this.row = row;
     this.code = code;
   }
 }
 
-export interface BabySession {
+export interface BabyMedia {
   preview: MediaStream;
   tracks: BabyTracks;
-  wake: WakeHold;
   faults: BabyFaultMonitor;
   getStatus: (charging: ChargingState) => StatusMessage;
+}
+
+export interface BabySession {
+  wake: WakeHold;
+  getMedia: () => BabyMedia | null;
+  openMedia: (facing: Facing) => Promise<BabyMedia>;
+  closeMedia: () => void;
   stop: () => Promise<void>;
 }
 
@@ -33,36 +35,31 @@ let activeSession: BabySession | null = null;
 
 export const getActiveBabySession = (): BabySession | null => activeSession;
 
-const releaseAll = async (camera: CameraSession, mix: BabyMix | null, wake: WakeHold | null): Promise<void> => {
-  mix?.close();
-  stopMedia(camera);
-  await wake?.release();
-};
-
-export const startBabySession = async (facing: Facing): Promise<BabySession> => {
+const openBabyMedia = async (
+  facing: Facing,
+  wake: WakeHold,
+): Promise<{ media: BabyMedia; release: () => void }> => {
   setAudioSessionType("play-and-record");
   const unlocking = unlockAudio();
   let camera: CameraSession;
   try {
     camera = await openCamera(facing);
   } catch (error) {
-    throw new BabyStartError("camera", error instanceof MediaOpenError ? error.code : "unknown");
+    throw new BabyStartError(error instanceof MediaOpenError ? error.code : "unknown");
   }
   await unlocking;
   let mix: BabyMix;
   try {
     mix = await createBabyMix(new MediaStream([camera.micTrack]));
   } catch {
-    await releaseAll(camera, null, null);
-    throw new BabyStartError("camera", "unknown");
+    stopMedia(camera);
+    throw new BabyStartError("unknown");
   }
-  const wake = await holdScreenAwake();
   const faults = watchBabyFaults({ videoTrack: camera.videoTrack, micTrack: camera.micTrack, wake });
   faults.subscribe((_all, added) => added.forEach((kind) => useConnectStore.getState().reportFault(kind)));
-  const session: BabySession = {
+  const media: BabyMedia = {
     preview: camera.stream,
     tracks: { videoTrack: camera.videoTrack, audioTrack: mix.outputTrack },
-    wake,
     faults,
     getStatus: (charging) => ({
       t: "status",
@@ -72,10 +69,43 @@ export const startBabySession = async (facing: Facing): Promise<BabySession> => 
       mic: camera.micTrack.readyState === "live" && !camera.micTrack.muted,
       faults: faults.getFaults(),
     }),
+  };
+  return {
+    media,
+    release: () => {
+      faults.stop();
+      mix.close();
+      stopMedia(camera);
+    },
+  };
+};
+
+export const startBabySession = async (): Promise<BabySession> => {
+  const wake = await holdScreenAwake();
+  let media: BabyMedia | null = null;
+  let release: (() => void) | null = null;
+
+  const closeMedia = (): void => {
+    release?.();
+    release = null;
+    media = null;
+  };
+
+  const session: BabySession = {
+    wake,
+    getMedia: () => media,
+    openMedia: async (facing) => {
+      if (media) return media;
+      const opened = await openBabyMedia(facing, wake);
+      media = opened.media;
+      release = opened.release;
+      return media;
+    },
+    closeMedia,
     stop: async () => {
       if (activeSession === session) activeSession = null;
-      faults.stop();
-      await releaseAll(camera, mix, wake);
+      closeMedia();
+      await wake.release();
     },
   };
   activeSession = session;
