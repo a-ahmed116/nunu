@@ -65,10 +65,20 @@ All screens: Night tiles world, top bar 56 px (wordmark + status tile at inline-
 4. **Parent** (`/parent`):
    - Nearby: heading "Baby phones nearby", list of whole-tile rows (name, busy note) each with Connect; empty state "Open Nunu on the baby phone and tap Start" with a live searching tile; secondary "Use QR code" (scanner).
    - Code: "Check that the baby phone shows the same code", code at display size, waiting line, "Cancel". Expiry message after 60 s with "Try again".
-   - Watching: video fills the screen (contain); top status line (status tile + "Live" / "Reconnecting…" / fault name) and sound-level bar; bottom bar: Float (when supported), Light, Flash (when baby supports torch), Events (count badge), End (isolated). Alert banner: full-width ochre tile with text and time, auto-collapses to the event list after 15 s. Fault: red full-width tile, siren, "Stop siren" button.
+   - Watching: the live video always takes the full screen, edge to edge (owner's rule; never an inset card or framed window); status and controls float over it on soft scrims; top status line (status tile + "Live" / "Reconnecting…" / fault name) and sound-level bar; bottom bar: Float (when supported), Light, Flash (when baby supports torch), Events (count badge), End (isolated). Alert banner: full-width ochre tile with text and time, auto-collapses to the event list after 15 s. Fault: red full-width tile, siren, "Stop siren" button.
    - Events sheet: time and event, newest first, cleared at session end.
    - Away choice (iPhone only): Safari tab → "Floating window (beta)"; installed app → notifications; tab users wanting notifications get the Add to Home Screen steps.
 5. **Settings** (`/settings`): Language, Theme, Crying sensitivity, Movement sensitivity (Low/Medium/High segmented controls), link to Privacy.
 6. **Privacy** (`/privacy`): static bilingual text.
 
 Routes are constants in `app/core/routes.ts`. State: small hooks/Zustand stores in `app/core`; browser APIs only in `app/core/*.ts` modules.
+
+## Measured usage (gap 3)
+
+Measured 2026-12-24 with Cloudflare analytics on a 30-minute live session (one baby, one parent on screen, production):
+
+- Durable Object requests: about 17 per session, independent of its length (connect, code, offer/answer, hello; pings are free auto-responses).
+- Durable Object duration: 0.006 GB-s per session (hibernation works; the plan's 1.5 GB-s estimate was far too high). Not a limit.
+- Worker requests: about 3 per session.
+- Free plan capacity with parents on screen: about 100,000 / 17 ≈ 5,800 sessions a day, bound by DO requests.
+- Background silence check (10 s alarm while a parent is hidden) adds 6 requests a minute: a 2-hour all-background session costs about 720 requests, so about 140 such sessions a day. Re-measure after phase 5.
