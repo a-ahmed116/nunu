@@ -8,7 +8,9 @@ Decisions taken while building, on top of PRD.md (what) and IMPLEMENTATION.md (h
 - QR tokens expire after 60 s, like connection codes. The baby phone renews its QR silently while it is shown.
 - No STUN at first: `iceServers: []`, local candidates only. If Android and iPhone cannot connect that way on a real Wi-Fi, stop and report options.
 - Background fault check every 10 s (constant `BABY_SILENCE_CHECK_MS = 10_000`, fault after 15 s of silence).
-- Visual world "Night tiles" (see `.impeccable/surfaces/app.md` and PRODUCT.md). Fonts IBM Plex Sans Arabic / IBM Plex Sans.
+- Visual world "Night purple" (owner pick 2026-12-24, replaces Night tiles; approved mockup `.impeccable/mocks/decision/canon-board.html`, contract `.impeccable/surfaces/app.md`). Fonts IBM Plex Sans Arabic / IBM Plex Sans.
+- No safety notice, no "not a medical device" note and no disclaimer notes anywhere (owner, 2026-12-24). Privacy stays reachable from Settings.
+- Live view: video always full screen; controls icon-only (names in aria-label), 64 px round on a faint translucent circle, no panel behind them.
 - Private GitHub repo `a-ahmed116/nunu`; CI runs there.
 
 ## Server
@@ -53,23 +55,22 @@ Codes: 4 digits from `crypto.getRandomValues`, always shown with Western digits 
 
 ## Screens (structure decided by the planner; implementers do not change it)
 
-All screens: Night tiles world, top bar 56 px (wordmark + status tile at inline-start; actions at inline-end), whole tiles with 2 px grout, one dominant field, touch targets ≥ 48 px, logical CSS only.
+All screens: Night purple world (see `.impeccable/surfaces/app.md`). Ground #1B1030 with a soft radial vignette to #2A1A4A; surface cards #2A1A4A at 20 px radius with a 1 px #3A2A5E border; peach #F4A77F is the one accent (primary pill buttons, chevrons, on-state rings, badges); text #FFFFFF, secondary #CFC6E6; green #3DDC97 only for live/OK; amber #F2B84B only for attention alerts; red #E0483A only for faults. Pill buttons 56 px tall, full radius. Top bar 56 px: round 44 px icon buttons (back / close / settings) on #2A1A4A, language pill "English" / "العربية". Touch targets ≥ 48 px, logical CSS only. Light theme: ground #F6F1FB, surface #FFFFFF, text #1B1030, secondary #5A4D78, peach darkened to #C46A3F for text contrast. No disclaimer notes anywhere.
 
-1. **Welcome** (first run only, flag `nunu.welcomed`): wordmark; title "Two phones, one baby monitor"; three short lines (how: one phone by the cot, one with you; same Wi-Fi; nothing recorded); the safety notice tile (not a medical device; does not monitor breathing; does not replace safe sleep or checking in person); primary button "I understand, start". Language switch in top bar.
-2. **Role** (`/`): heading "What is this phone for?", two whole tiles Baby phone / Parent phone (as the approved sketch), footer links Privacy · Not a medical device (opens the safety notice sheet). Settings button in top bar.
-3. **Baby** (`/baby`):
-   - Ready state: three check rows in one tile (Charging, Camera and microphone, Screen stays on) each with a state glaze; primary "Start". Start asks camera/mic and wake lock, runs the startup check; a failed row shows its one plain fix.
-   - Waiting: dominant tile "Waiting for a parent phone", this phone's name, secondary "Show QR code" (QR full tile, renews every 50 s).
-   - Request: Code screen: "A parent phone wants to connect", the 4-digit code at display size, primary "Accept" filling the width, "Decline" small and isolated.
+1. **Role** (`/`, first screen, no welcome screen): top bar with language pill at inline-start and settings button at inline-end; heading "What is this phone for?"; two tall stacked cards, each = inline-SVG illustration (about 180 px, filling the card width, clipped to the card's inner radius) + title + one line + chevron. Baby phone: phone on a stand beside a cot rail with a warm lamp. Parent phone: hand holding a phone showing the live view, sofa behind. No footer.
+2. **Baby** (`/baby`):
+   - Ready: heading "Get the baby phone ready"; one card with three check rows (Charging, Camera and microphone, Screen stays on), each with a state dot (green ok / amber warning / secondary unknown) and its one plain fix when it fails; a wake-lock refusal is a warning, never blocks; peach "Start" pill at the bottom.
+   - Waiting: centred calm pulse ring (peach, slow, reduced-motion static), "Waiting for a parent phone", this phone's name in secondary; secondary outline pill "Show QR code" (QR on a white rounded card, renews every 50 s).
+   - Request: "A parent phone wants to connect", the 4-digit code in a large rounded surface block (monospace-feel Western digits, wide tracking), peach "Accept" pill full width, "Decline" text button isolated below.
    - Running: pure black, 6 px dim dot moving every 2 min; tap shows camera preview + status line (parents connected, charging, light) for 10 s, with "End" isolated at the bottom.
-4. **Parent** (`/parent`):
-   - Nearby: heading "Baby phones nearby", list of whole-tile rows (name, busy note) each with Connect; empty state "Open Nunu on the baby phone and tap Start" with a live searching tile; secondary "Use QR code" (scanner).
-   - Code: "Check that the baby phone shows the same code", code at display size, waiting line, "Cancel". Expiry message after 60 s with "Try again".
-   - Watching: the live video always takes the full screen, edge to edge (owner's rule; never an inset card or framed window); status and controls float over it on soft scrims; top status line (status tile + "Live" / "Reconnecting…" / fault name) and sound-level bar; bottom bar: Float (when supported), Light, Flash (when baby supports torch), Events (count badge), End (isolated). Alert banner: full-width ochre tile with text and time, auto-collapses to the event list after 15 s. Fault: red full-width tile, siren, "Stop siren" button.
-   - Events sheet: time and event, newest first, cleared at session end.
+3. **Parent** (`/parent`):
+   - Nearby: back button; heading "Baby phones nearby"; rows as surface cards (icon tile, name, status line in green "Ready" or secondary "Busy", peach "Connect" pill); empty state: slow peach pulse ring + "Searching…" + "Open Nunu on the baby phone and tap Start"; outline pill "Use QR code" at the bottom.
+   - Code: back button; "Check that the baby phone shows the same code"; code block as on Baby Request; waiting line; outline "Cancel" at the bottom. Expiry message after 60 s with "Try again".
+   - Watching: video full screen edge to edge (object-fit cover), very light top fade and bottom fade to rgba(27,16,48,0.7), no panels. Top: close (End confirm) round button at inline-start, centred status pill (green "Live" with dot / amber "Reconnecting…" / red fault name), settings at inline-end. Thin sound-level bar under the status pill (peach fill). Bottom: one row of icon-only round 64 px controls on rgba(27,16,48,0.45), 30 px icons 2 px stroke, names in aria-label and title: Light, Flash (when torch supported), Events (peach count badge), Float (when supported), Sound (mute). On-state = 2 px peach ring. Below: peach "End" pill about 60% width, centred. Alert banner: amber full-width rounded card at the top with text and time, collapses into the events count after 15 s. Fault: red full-width card, siren, "Stop siren" white pill.
+   - Events sheet: bottom sheet on #2A1A4A, time and event, newest first, cleared at session end.
    - Away choice (iPhone only): Safari tab → "Floating window (beta)"; installed app → notifications; tab users wanting notifications get the Add to Home Screen steps.
-5. **Settings** (`/settings`): Language, Theme, Crying sensitivity, Movement sensitivity (Low/Medium/High segmented controls), link to Privacy.
-6. **Privacy** (`/privacy`): static bilingual text.
+4. **Settings** (`/settings`): back button; grouped surface cards: Language, Theme, Crying sensitivity, Movement sensitivity (Low/Medium/High segmented controls, selected segment peach), and a Privacy row with chevron.
+5. **Privacy** (`/privacy`): static bilingual text.
 
 Routes are constants in `app/core/routes.ts`. State: small hooks/Zustand stores in `app/core`; browser APIs only in `app/core/*.ts` modules.
 

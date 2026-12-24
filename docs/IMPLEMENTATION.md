@@ -234,7 +234,7 @@ Seven phases, each ending in something that runs on real phones.
 
 - [ ] Connection watchdog and fault siren within 10 s
 - [ ] Camera, mic, wake lock and charging fault detection
-- [ ] Safety notice and Settings screen
+- [ ] Settings screen (safety notice removed by the owner, see DECISIONS.md)
 
 * Done when: each fault in the test list sounds the siren within 10 s and names itself.
 

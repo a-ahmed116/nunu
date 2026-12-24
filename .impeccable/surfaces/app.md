@@ -11,14 +11,14 @@ Scope: the whole mobile web app (all screens share this world). Mode: operate. A
 
 ## Direction contract
 
-THESIS: Nunu is a quiet wall of glazed night tiles: every screen is a few whole, flat glazed fields separated by grout, and state lives in the glaze. It refuses the pastel moon-and-clouds nursery app and the rounded-card navy monitor.
+THESIS: Nunu is the calm night-purple room of the category standard (Baby Cam, Nanit), executed at full craft: deep purple ground, one warm peach accent, full-screen video, and crafted flat illustrations where a screen needs warmth. Chosen by the owner on 2026-12-24 over Sadu night and Courtyard at dusk; replaces Night tiles.
 
-OWN-WORLD: Dark first. Ground #0E1A33 deep cobalt-black glaze; cobalt field #1F4FA8; secondary field #142446; grout #1A2A4D, 2px; crackled-white text #EEF2F4, secondary text #B9C6DA; turquoise glaze #3FB6B0 only for live/OK; ochre #D9A441 only for attention alerts; red #E0483A only for faults. Light theme: white glaze ground with cobalt ink, same roles. Tiles are flat fields, 6px radius, one faint corner sheen; never a repeating decorative tile pattern. IBM Plex Sans Arabic / IBM Plex Sans (brief-pinned).
+OWN-WORLD: Dark first. Ground #1B1030 with a soft radial vignette to #2A1A4A; surfaces #2A1A4A, 20 px radius, 1 px #3A2A5E border; peach #F4A77F the single accent; white text, secondary #CFC6E6; green #3DDC97 live/OK only; amber #F2B84B attention only; red #E0483A faults only. Pill buttons. IBM Plex Sans Arabic / IBM Plex Sans (brief-pinned). Illustrations: flat, calm, editorial, in palette (peach, lilac #8E7CC3, deep purples, warm glow); never cartoon faces, clouds, stars, moons or teddy bears.
 
-STORY: A tired parent opens Nunu, sees two huge tiles, taps one, and from then on reads the monitor's state from one glazed tile: turquoise live, ochre alert, red fault.
+STORY: A tired parent opens Nunu, picks a phone from two illustrated cards, matches a big code, and then sees only the baby: video edge to edge, a small status pill, and big quiet icons.
 
-FIRST VIEWPORT: Top bar 56px with wordmark and a 12px status tile at inline-start, English/العربية switch at inline-end. Heading and one short line, then the dominant field: one or two whole tiles filling the remaining glass, role names at 44px. Footer link to the safety notice.
+FIRST VIEWPORT: Role screen: language pill and settings at the top, the question, two tall illustrated cards. No footer note.
 
-FORM: grounded candidate 7 of 7 (Night tiles, glazed kitchen tiles at night); seed:d10cf60e8736b689. Raises: hierarchy by scale alone (variable-font-specimen); whole-cell repacking (doujin catalog); fixed ground across states (botanical folio); night-vision luminance discipline (star atlas); one dominant field per screen (zoo map); destructive action isolated by space (dark console).
+OWNER RULES: live video full screen with no panels; live controls icon-only, 64 px; no disclaimer or safety notes anywhere.
 
-FINISH: "unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance"
+APPROVED COMP: .impeccable/mocks/decision/canon-board.html and canon.html.

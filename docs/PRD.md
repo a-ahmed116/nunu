@@ -119,7 +119,7 @@ Because anyone can use it, the app collects nothing it doesn’t need: no accoun
 - **Device to device:** video and sound travel directly between the phones over the home Wi-Fi, encrypted, as every browser does for live calls. The server only sees which phones are online and passes the connection request and notifications.
 - **Same Wi-Fi only:** phones on different networks can’t connect, so no one can watch from outside the home, and no video relay server is needed.
 - **Strangers can’t connect:** every connection needs Accept on the baby phone, and connection codes expire after 60 s.
-- **Safety notice on first use**, in both languages: this is not a medical device, it doesn’t monitor breathing, and it doesn’t replace safe-sleep practice or an adult checking in person.
+- ~~Safety notice on first use~~: removed by the owner on 2026-12-24. No disclaimer notes or safety notice screens anywhere in the app.
 - **Privacy page** in Arabic and English, linked from the app.
 - **Running costs** stay low, because the server only makes introductions and sends notifications; it never carries video.
 
