@@ -111,7 +111,8 @@
     "tapToHear": "Tap to hear the baby",
     "soundLevel": "Sound level",
     "videoLabel": "Live video from the baby phone",
-    "soundBlocked": "Sound is blocked. Turn the volume up and tap Connect again."
+    "soundBlocked": "Sound is blocked. Turn the volume up and tap Connect again.",
+    "stopSiren": "Stop siren"
   },
   "scanner": {
     "title": "Point the camera at the QR code on the baby phone",
@@ -140,5 +141,31 @@
     "attention": "Needs attention",
     "fault": "Problem",
     "unknown": "Unknown"
+  },
+  "faults": {
+    "lost": {
+      "name": "Connection lost",
+      "step": "Check the baby phone and the Wi-Fi."
+    },
+    "camera": {
+      "name": "Camera stopped",
+      "step": "Check the baby phone and open Nunu again."
+    },
+    "mic": {
+      "name": "Microphone stopped",
+      "step": "Check the baby phone."
+    },
+    "unplugged": {
+      "name": "Baby phone unplugged",
+      "step": "Plug the baby phone back in."
+    },
+    "screen_off": {
+      "name": "Baby phone screen is off",
+      "step": "Wake the baby phone and keep Nunu open."
+    },
+    "wake": {
+      "name": "Screen may turn off",
+      "step": "Plug in the baby phone and keep its screen on."
+    }
   }
 }

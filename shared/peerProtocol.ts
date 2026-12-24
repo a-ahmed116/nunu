@@ -1,3 +1,6 @@
+import type { Lang } from "./protocol";
+import { isFaultKind, sortFaults, type FaultKind } from "./faults";
+
 export type ChargingState = "charging" | "not_charging" | "unknown";
 export type WakeStatus = "held" | "refused" | "unsupported";
 export type Sensitivity = "low" | "medium" | "high";
@@ -11,12 +14,19 @@ export interface StatusMessage {
   wake: WakeStatus;
   camera: boolean;
   mic: boolean;
+  faults: FaultKind[];
+}
+
+export interface FaultMessage {
+  t: "fault";
+  kind: FaultKind;
 }
 
 export interface SettingsMessage {
   t: "settings";
   cry: Sensitivity;
   move: Sensitivity;
+  lang: Lang;
 }
 
 export interface LightMessage {
@@ -29,7 +39,7 @@ export interface TorchMessage {
   on: boolean;
 }
 
-export type PeerMessage = StatusMessage | SettingsMessage | LightMessage | TorchMessage;
+export type PeerMessage = StatusMessage | FaultMessage | SettingsMessage | LightMessage | TorchMessage;
 
 type Fields = Record<string, unknown>;
 
@@ -45,6 +55,13 @@ const isWake = (value: unknown): value is WakeStatus =>
 const isSensitivity = (value: unknown): value is Sensitivity =>
   value === "low" || value === "medium" || value === "high";
 
+const isLang = (value: unknown): value is Lang => value === "ar" || value === "en";
+
+const parseFaults = (value: unknown): FaultKind[] | null => {
+  if (!Array.isArray(value) || value.length > 6 || !value.every(isFaultKind)) return null;
+  return sortFaults(value);
+};
+
 export const parsePeerMessage = (raw: unknown): PeerMessage | null => {
   if (typeof raw !== "string" || raw.length > MAX_PEER_MESSAGE_LENGTH) return null;
   let value: unknown;
@@ -55,16 +72,21 @@ export const parsePeerMessage = (raw: unknown): PeerMessage | null => {
   }
   if (!isFields(value)) return null;
   switch (value.t) {
-    case "status":
-      return isCharging(value.charging) &&
+    case "status": {
+      const faults = parseFaults(value.faults);
+      return faults &&
+        isCharging(value.charging) &&
         isWake(value.wake) &&
         typeof value.camera === "boolean" &&
         typeof value.mic === "boolean"
-        ? { t: "status", charging: value.charging, wake: value.wake, camera: value.camera, mic: value.mic }
+        ? { t: "status", charging: value.charging, wake: value.wake, camera: value.camera, mic: value.mic, faults }
         : null;
+    }
+    case "fault":
+      return isFaultKind(value.kind) ? { t: "fault", kind: value.kind } : null;
     case "settings":
-      return isSensitivity(value.cry) && isSensitivity(value.move)
-        ? { t: "settings", cry: value.cry, move: value.move }
+      return isSensitivity(value.cry) && isSensitivity(value.move) && isLang(value.lang)
+        ? { t: "settings", cry: value.cry, move: value.move, lang: value.lang }
         : null;
     case "light":
       return typeof value.level === "number" && Number.isFinite(value.level) && value.level >= 0 && value.level <= 1

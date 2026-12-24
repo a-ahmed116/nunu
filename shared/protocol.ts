@@ -17,6 +17,7 @@ export const MAX_MESSAGE_BYTES = 64 * 1024;
 export const MAX_PEERS_LISTED = 10;
 export const CODE_TTL_MS = 60_000;
 export const RESUME_GRACE_MS = 30_000;
+export const MAX_RESUME_CLAIMS = 3;
 
 export interface PushSubscriptionJson {
   endpoint: string;
@@ -25,7 +26,7 @@ export interface PushSubscriptionJson {
 }
 
 export type ClientMessage =
-  | { t: "hello"; id: string; role: Role; name: string; lang: Lang; visible: boolean }
+  | { t: "hello"; id: string; role: Role; name: string; lang: Lang; visible: boolean; resume?: string[] }
   | { t: "connect"; to: string }
   | { t: "accept"; from: string }
   | { t: "decline"; from: string }
@@ -61,7 +62,7 @@ export type ServerMessage =
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CODE_PATTERN = /^\d{4}$/;
-const FAULT_PATTERN = /^[a-z-]{1,32}$/;
+const FAULT_PATTERN = /^[a-z_-]{1,32}$/;
 
 const ERROR_CODES: readonly ErrorCode[] = [
   "rate_limited",
@@ -100,6 +101,17 @@ const isOptionalBoolean = (value: unknown): value is boolean | undefined =>
 const isOptionalFault = (value: unknown): value is string | undefined =>
   value === undefined || (typeof value === "string" && FAULT_PATTERN.test(value));
 
+const parseResume = (value: unknown): string[] | null => {
+  if (!Array.isArray(value) || value.length > MAX_RESUME_CLAIMS) return null;
+  const ids: string[] = [];
+  for (const item of value) {
+    if (!isUuid(item)) return null;
+    const id = item.toLowerCase();
+    if (!ids.includes(id)) ids.push(id);
+  }
+  return ids;
+};
+
 const isTimestamp = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value) && value >= 0;
 
@@ -130,10 +142,13 @@ export const parseClientMessage = (raw: string): ClientMessage | null => {
   const m = parseJson(raw);
   if (!m) return null;
   switch (m.t) {
-    case "hello":
-      return isUuid(m.id) && isRole(m.role) && isName(m.name) && isLang(m.lang) && isBoolean(m.visible)
-        ? { t: "hello", id: m.id.toLowerCase(), role: m.role, name: m.name, lang: m.lang, visible: m.visible }
-        : null;
+    case "hello": {
+      if (!isUuid(m.id) || !isRole(m.role) || !isName(m.name) || !isLang(m.lang) || !isBoolean(m.visible)) return null;
+      const base = { t: "hello" as const, id: m.id.toLowerCase(), role: m.role, name: m.name, lang: m.lang, visible: m.visible };
+      if (m.resume === undefined) return base;
+      const resume = parseResume(m.resume);
+      return resume ? { ...base, resume } : null;
+    }
     case "connect":
       return isUuid(m.to) ? { t: "connect", to: m.to.toLowerCase() } : null;
     case "accept":

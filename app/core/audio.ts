@@ -27,7 +27,7 @@ const METER_FLOOR_DB = -60;
 
 let sharedContext: AudioContext | null = null;
 
-const getContext = (): AudioContext | null => {
+export const getAudioContext = (): AudioContext | null => {
   if (typeof AudioContext === "undefined") return null;
   sharedContext ??= new AudioContext();
   return sharedContext;
@@ -39,7 +39,7 @@ export const setAudioSessionType = (type: AudioSessionKind): void => {
 };
 
 export const unlockAudio = async (): Promise<AudioContext | null> => {
-  const context = getContext();
+  const context = getAudioContext();
   if (!context) return null;
   if (context.state !== "running") {
     try {
@@ -76,7 +76,7 @@ export const createBabyMix = async (micStream: MediaStream): Promise<BabyMix> =>
 };
 
 export const createLevelMeter = (stream: MediaStream): LevelMeter | null => {
-  const context = getContext();
+  const context = getAudioContext();
   if (!context || stream.getAudioTracks().length === 0) return null;
   const source = context.createMediaStreamSource(stream);
   const analyser = context.createAnalyser();

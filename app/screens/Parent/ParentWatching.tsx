@@ -1,3 +1,5 @@
+import { faultNameKey, isWarningFault } from "../../../shared/faults";
+import { useConnectStore } from "../../core/connectStore";
 import type { LinkState } from "../../core/peer";
 import { useI18n } from "../../core/useI18n";
 import { useSoundLevel } from "../../core/useSoundLevel";
@@ -23,17 +25,21 @@ export const ParentWatching = ({ babyName, link, stream, onEnd }: ParentWatching
   const { t } = useI18n();
   const { videoRef, hasFrames, soundBlocked, enableSound } = useVideoElement(stream, true);
   const level = useSoundLevel(stream);
+  const fault = useConnectStore((state) => state.faults[0]);
+  const sirenOn = useConnectStore((state) => state.sirenOn);
+  const acknowledgeFault = useConnectStore((state) => state.acknowledgeFault);
 
   return (
     <div className={styles.watch}>
       <video ref={videoRef} className={styles.video} autoPlay playsInline aria-label={t("parent.videoLabel")} />
       <Tile tone="overlay" className={styles.top}>
         <div className={styles.statusLine}>
-          <StatusTile state={tileState[link]} />
-          <span className={styles.statusText}>{t(`parent.link.${link}`)}</span>
+          <StatusTile state={fault ? (isWarningFault(fault) ? "attention" : "fault") : tileState[link]} />
+          <span className={styles.statusText}>{fault ? t(faultNameKey(fault)) : t(`parent.link.${link}`)}</span>
           <bdi className={styles.babyName}>{babyName}</bdi>
         </div>
         <LevelMeter level={level} label={t("parent.soundLevel")} />
+        {sirenOn ? <Button onClick={acknowledgeFault}>{t("parent.stopSiren")}</Button> : null}
       </Tile>
       <div className={styles.center}>
         {hasFrames ? null : (

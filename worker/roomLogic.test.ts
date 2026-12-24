@@ -9,6 +9,8 @@ import {
   handleMessage,
   handleTick,
   nextDeadline,
+  notifyBackgroundParents,
+  CLAIM_TTL_MS,
   type LogicResult,
   type Outgoing,
   type RoomState,
@@ -21,8 +23,13 @@ const PARENT_3 = "00000000-0000-4000-8000-0000000000a3";
 const PARENT_4 = "00000000-0000-4000-8000-0000000000a4";
 const T0 = 1_000_000;
 
-const join = (state: RoomState, id: string, role: "baby" | "parent", now = T0): LogicResult =>
-  handleHello(state, { t: "hello", id, role, name: `${role}-${id.slice(-2)}`, lang: "en", visible: true }, "net", now);
+const join = (state: RoomState, id: string, role: "baby" | "parent", now = T0, resume?: string[], visible = true): LogicResult =>
+  handleHello(
+    state,
+    { t: "hello", id, role, name: `${role}-${id.slice(-2)}`, lang: "en", visible, ...(resume ? { resume } : {}) },
+    "net",
+    now,
+  );
 
 const send = (state: RoomState, from: string, message: ClientMessage, now = T0): LogicResult =>
   handleMessage(state, from, message, now, () => "0427");
@@ -324,5 +331,104 @@ describe("leaving", () => {
     const ended = send(closed.state, BABY, { t: "end", with: PARENT }, T0 + 1000);
     expect(ended.state.peers[BABY]?.sessionWith).toEqual([]);
     expect(ended.state.peers[BABY]?.lost).toEqual({});
+  });
+});
+
+describe("mutual resume after a shared drop", () => {
+  const hasAccepted = (out: Outgoing[], to: string, partner: string): boolean =>
+    messagesTo(out, to, "accepted").some((m) => m.t === "accepted" && m.with === partner);
+
+  it("does nothing for a one-sided claim", () => {
+    const first = join(emptyRoomState(), PARENT, "parent", T0, [BABY]);
+    expect(first.state.peers[PARENT]?.claims[BABY]).toBe(T0);
+    expect(messagesTo(first.out, PARENT, "accepted")).toEqual([]);
+    const second = join(first.state, BABY, "baby", T0 + 1000);
+    expect(messagesTo(second.out, BABY, "accepted")).toEqual([]);
+    expect(second.state.peers[BABY]?.sessionWith).toEqual([]);
+    expect(second.state.peers[PARENT]?.sessionWith).toEqual([]);
+  });
+
+  it("restores the pair when both sides claimed each other", () => {
+    const first = join(emptyRoomState(), PARENT, "parent", T0, [BABY]);
+    const second = join(first.state, BABY, "baby", T0 + 5000, [PARENT]);
+    expect(hasAccepted(second.out, BABY, PARENT)).toBe(true);
+    expect(hasAccepted(second.out, PARENT, BABY)).toBe(true);
+    expect(second.state.peers[BABY]?.sessionWith).toEqual([PARENT]);
+    expect(second.state.peers[PARENT]?.sessionWith).toEqual([BABY]);
+    expect(second.state.peers[PARENT]?.claims).toEqual({});
+    expect(second.state.peers[BABY]?.claims).toEqual({});
+    const relayed = send(second.state, BABY, { t: "alert", kind: "fault", fault: "camera" }, T0 + 6000);
+    expect(messagesTo(relayed.out, PARENT, "alert")).toHaveLength(1);
+  });
+
+  it("ignores a stale claim", () => {
+    const first = join(emptyRoomState(), PARENT, "parent", T0, [BABY]);
+    const second = join(first.state, BABY, "baby", T0 + CLAIM_TTL_MS, [PARENT]);
+    expect(messagesTo(second.out, BABY, "accepted")).toEqual([]);
+    expect(second.state.peers[PARENT]?.sessionWith).toEqual([]);
+    expect(second.state.peers[PARENT]?.claims).toEqual({});
+  });
+
+  it("never pairs two parents or two babies", () => {
+    const first = join(emptyRoomState(), PARENT, "parent", T0, [PARENT_2]);
+    const second = join(first.state, PARENT_2, "parent", T0 + 1000, [PARENT]);
+    expect(messagesTo(second.out, PARENT_2, "accepted")).toEqual([]);
+    expect(second.state.peers[PARENT]?.sessionWith).toEqual([]);
+    expect(second.state.peers[PARENT_2]?.sessionWith).toEqual([]);
+  });
+
+  it("does not restore a peer that is not in this room", () => {
+    const result = join(emptyRoomState(), PARENT, "parent", T0, [BABY]);
+    expect(result.state.peers[BABY]).toBeUndefined();
+    expect(result.state.peers[PARENT]?.sessionWith).toEqual([]);
+  });
+
+  it("does not restore past the parent limit of a baby", () => {
+    let state = room([BABY, "baby"], [PARENT, "parent"], [PARENT_2, "parent"], [PARENT_3, "parent"], [PARENT_4, "parent"]);
+    for (const parent of [PARENT, PARENT_2, PARENT_3]) {
+      state = send(send(state, parent, { t: "connect", to: BABY }).state, BABY, { t: "accept", from: parent }).state;
+    }
+    const first = join(state, PARENT_4, "parent", T0, [BABY]);
+    const second = join(first.state, BABY, "baby", T0 + 1000, [PARENT_4]);
+    expect(second.state.peers[BABY]?.sessionWith).not.toContain(PARENT_4);
+  });
+});
+
+describe("baby alerts", () => {
+  it("relays a baby alert to its session parents only", () => {
+    const withOutsider = join(connected(), PARENT_2, "parent").state;
+    const result = send(withOutsider, BABY, { t: "alert", kind: "fault", fault: "screen_off" }, T0 + 1234);
+    expect(messagesTo(result.out, PARENT, "alert")).toEqual([
+      { t: "alert", from: BABY, kind: "fault", fault: "screen_off", at: T0 + 1234 },
+    ]);
+    expect(messagesTo(result.out, PARENT_2, "alert")).toEqual([]);
+  });
+
+  it("ignores alerts from a parent", () => {
+    const result = send(connected(), PARENT, { t: "alert", kind: "fault", fault: "lost" });
+    expect(messagesTo(result.out, BABY, "alert")).toEqual([]);
+  });
+
+  it("is limited like every other message", () => {
+    let state = connected();
+    let last: LogicResult | null = null;
+    for (let i = 0; i < 31; i += 1) {
+      last = send(state, BABY, { t: "alert", kind: "fault", fault: "camera" });
+      state = last.state;
+    }
+    expect(messagesTo(last?.out ?? [], BABY, "error")).toEqual([{ t: "error", code: "rate_limited" }]);
+    expect(messagesTo(last?.out ?? [], PARENT, "alert")).toEqual([]);
+  });
+
+  it("lists the hidden and lost parents that a push would reach", () => {
+    let state = room([BABY, "baby"], [PARENT, "parent"], [PARENT_2, "parent"], [PARENT_3, "parent"]);
+    for (const parent of [PARENT, PARENT_2, PARENT_3]) {
+      state = send(send(state, parent, { t: "connect", to: BABY }).state, BABY, { t: "accept", from: parent }).state;
+    }
+    state = send(state, PARENT_2, { t: "visibility", visible: false }).state;
+    state = handleClose(state, PARENT_3, T0 + 1000).state;
+    const baby = state.peers[BABY];
+    if (!baby) throw new Error("baby missing");
+    expect(notifyBackgroundParents(state, baby).sort()).toEqual([PARENT_2, PARENT_3].sort());
   });
 });

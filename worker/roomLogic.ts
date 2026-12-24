@@ -16,6 +16,7 @@ export const MAX_SOCKETS = 10;
 export const MESSAGES_PER_MINUTE = 30;
 export const CONNECTS_PER_MINUTE = 5;
 const RATE_WINDOW_MS = 60_000;
+export const CLAIM_TTL_MS = 30_000;
 
 export interface PendingCode {
   code: string;
@@ -31,6 +32,7 @@ export interface PeerState {
   visible: boolean;
   sessionWith: string[];
   lost: Record<string, number>;
+  claims: Record<string, number>;
   pending: PendingCode | null;
 }
 
@@ -86,6 +88,7 @@ const sendError = (draft: Draft, to: string, code: ErrorCode): void => send(draf
 const forget = (peer: PeerState, id: string): void => {
   peer.sessionWith = peer.sessionWith.filter((other) => other !== id);
   delete peer.lost[id];
+  delete peer.claims[id];
 };
 
 const activeCount = (peer: PeerState): number => peer.sessionWith.filter((id) => peer.lost[id] === undefined).length;
@@ -188,6 +191,9 @@ const expireDue = (draft: Draft): void => {
         draft.dirty = true;
       }
     }
+    for (const [id, claimedAt] of Object.entries(peer.claims)) {
+      if (now - claimedAt >= CLAIM_TTL_MS) delete peer.claims[id];
+    }
   }
 };
 
@@ -218,6 +224,33 @@ export const nextDeadline = (state: RoomState): number | null => {
   return deadlines.length > 0 ? Math.min(...deadlines) : null;
 };
 
+const resolveClaim = (draft: Draft, claimantId: string, claimedId: string): void => {
+  const { s, now } = draft;
+  const claimant = s.peers[claimantId];
+  if (!claimant || claimedId === claimantId || claimant.sessionWith.includes(claimedId)) return;
+  const other = s.peers[claimedId];
+  if (!other) {
+    claimant.claims[claimedId] = now;
+    return;
+  }
+  if (other.role === claimant.role) return;
+  const claimedAt = other.claims[claimantId];
+  if (claimedAt === undefined || now - claimedAt >= CLAIM_TTL_MS) {
+    claimant.claims[claimedId] = now;
+    return;
+  }
+  const baby = claimant.role === "baby" ? claimant : other;
+  if (activeCount(baby) >= MAX_PARENTS_PER_BABY) return;
+  delete other.claims[claimantId];
+  delete claimant.claims[claimedId];
+  delete other.lost[claimantId];
+  delete claimant.lost[claimedId];
+  if (!claimant.sessionWith.includes(claimedId)) claimant.sessionWith.push(claimedId);
+  if (!other.sessionWith.includes(claimantId)) other.sessionWith.push(claimantId);
+  send(draft, claimantId, { t: "accepted", with: claimedId });
+  send(draft, claimedId, { t: "accepted", with: claimantId });
+};
+
 export const handleHello = (state: RoomState, hello: HelloMessage, kind: RoomKind, now: number): LogicResult => {
   const draft = open(state, now);
   expireDue(draft);
@@ -241,6 +274,7 @@ export const handleHello = (state: RoomState, hello: HelloMessage, kind: RoomKin
     visible: hello.visible,
     sessionWith,
     lost,
+    claims: resumed ? { ...resumed.claims } : {},
     pending: resumed?.pending ?? null,
   };
   send(draft, hello.id, { t: "welcome", id: hello.id, room: kind });
@@ -249,6 +283,7 @@ export const handleHello = (state: RoomState, hello: HelloMessage, kind: RoomKin
     send(draft, hello.id, { t: "accepted", with: partner });
     send(draft, partner, { t: "accepted", with: hello.id });
   }
+  for (const claimed of hello.resume ?? []) resolveClaim(draft, hello.id, claimed);
   draft.dirty = true;
   return finish(draft);
 };
@@ -309,6 +344,27 @@ const relay = (draft: Draft, sender: PeerState, to: string, message: ServerMessa
   if (sender.sessionWith.includes(to) && draft.s.peers[to]) send(draft, to, message);
 };
 
+export const notifyBackgroundParents = (state: RoomState, baby: PeerState): string[] =>
+  baby.sessionWith.filter((id) => {
+    const parent = state.peers[id];
+    return baby.lost[id] !== undefined || parent === undefined || !parent.visible;
+  });
+
+const relayAlert = (draft: Draft, sender: PeerState, message: Extract<ClientMessage, { t: "alert" }>): void => {
+  if (sender.role !== "baby") return;
+  const alert: ServerMessage = {
+    t: "alert",
+    from: sender.id,
+    kind: message.kind,
+    ...(message.fault === undefined ? {} : { fault: message.fault }),
+    at: draft.now,
+  };
+  for (const partner of sender.sessionWith) {
+    if (sender.lost[partner] === undefined && draft.s.peers[partner]) send(draft, partner, alert);
+  }
+  notifyBackgroundParents(draft.s, sender);
+};
+
 const endSession = (draft: Draft, sender: PeerState, other: string): void => {
   if (!sender.sessionWith.includes(other)) return;
   unlink(draft.s, sender.id, other);
@@ -366,6 +422,9 @@ export const handleMessage = (
     case "visibility":
       sender.visible = message.visible;
       break;
+    case "alert":
+      relayAlert(draft, sender, message);
+      break;
     case "end":
       endSession(draft, sender, message.with);
       break;
@@ -392,6 +451,7 @@ export const handleClose = (state: RoomState, id: string, now: number): LogicRes
   if (!peer) return finish(draft);
   cancelPendingInvolving(draft, id);
   delete draft.s.peers[id];
+  if (peer.role === "baby") notifyBackgroundParents(draft.s, peer);
   for (const partnerId of peer.sessionWith) {
     const partner = draft.s.peers[partnerId];
     if (!partner) continue;

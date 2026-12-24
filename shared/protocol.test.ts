@@ -83,3 +83,26 @@ describe("parseServerMessage", () => {
     expect(parseServerMessage("{")).toBeNull();
   });
 });
+
+describe("hello resume", () => {
+  const A = "00000000-0000-4000-8000-0000000000a1";
+  const B = "00000000-0000-4000-8000-0000000000B2";
+  const hello = (resume: unknown): string =>
+    JSON.stringify({ t: "hello", id: A, role: "parent", name: "Phone", lang: "en", visible: true, resume });
+
+  it("accepts up to three ids and lowercases them", () => {
+    expect(parseClientMessage(hello([B]))).toMatchObject({ resume: [B.toLowerCase()] });
+    expect(parseClientMessage(hello([]))).toMatchObject({ resume: [] });
+  });
+
+  it("rejects more than three ids, bad ids and non arrays", () => {
+    expect(parseClientMessage(hello([A, A, A, A]))).toBeNull();
+    expect(parseClientMessage(hello(["nope"]))).toBeNull();
+    expect(parseClientMessage(hello("x"))).toBeNull();
+  });
+
+  it("keeps hello without resume unchanged and accepts a screen_off fault alert", () => {
+    expect(parseClientMessage(JSON.stringify({ t: "hello", id: A, role: "baby", name: "P", lang: "ar", visible: false }))).not.toHaveProperty("resume");
+    expect(parseClientMessage('{"t":"alert","kind":"fault","fault":"screen_off"}')).toEqual({ t: "alert", kind: "fault", fault: "screen_off" });
+  });
+});

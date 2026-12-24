@@ -13,6 +13,7 @@ export interface HelloDetails {
   role: Role;
   name: string;
   lang: Lang;
+  resume?: string[];
 }
 
 export interface SignalingOptions {
@@ -69,11 +70,13 @@ export const createSignaling = (options: SignalingOptions): SignalingClient => {
   const send = (message: ClientMessage): boolean => sendRaw(JSON.stringify(message));
 
   const sendHello = (): void => {
+    const { resume, ...details } = options.hello();
     send({
       t: "hello",
       id: options.clientId,
-      ...options.hello(),
+      ...details,
       visible: document.visibilityState === "visible",
+      ...(resume && resume.length > 0 ? { resume } : {}),
     });
   };
 

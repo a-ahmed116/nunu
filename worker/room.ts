@@ -45,7 +45,8 @@ const readAttachment = (socket: WebSocket): SocketAttachment | null => {
   if (!isRecord(value.peer)) return { kind: value.kind, peer: null };
   const stored = value.peer as unknown as PeerState;
   const lost = isRecord(stored.lost) ? stored.lost : {};
-  return { kind: value.kind, peer: { ...stored, lost } };
+  const claims = isRecord(stored.claims) ? stored.claims : {};
+  return { kind: value.kind, peer: { ...stored, lost, claims } };
 };
 
 const trySend = (socket: WebSocket, message: ServerMessage): void => {

@@ -1,6 +1,7 @@
 import { create } from "zustand";
-import { STATUS_INTERVAL_MS, type StatusMessage } from "../../shared/peerProtocol";
-import { RESUME_GRACE_MS, type ErrorCode, type PeerListItem, type Role, type RoomKind, type ServerMessage } from "../../shared/protocol";
+import { isFaultKind, isWarningFault, type FaultKind } from "../../shared/faults";
+import { STATUS_INTERVAL_MS, type SettingsMessage, type StatusMessage } from "../../shared/peerProtocol";
+import { MAX_RESUME_CLAIMS, RESUME_GRACE_MS, type ErrorCode, type PeerListItem, type Role, type RoomKind, type ServerMessage } from "../../shared/protocol";
 import { getClientId } from "./clientId";
 import { deviceName } from "./deviceName";
 import { getLanguage } from "./i18n";
@@ -14,7 +15,10 @@ import {
   type PeerSignals,
   type PeerStatsSummary,
 } from "./peer";
+import { getSettings, subscribeSettings } from "./settings";
+import { siren } from "./siren";
 import { createSignaling, type ConnectionState, type SignalingClient } from "./signaling";
+import { WATCHDOG_TICK_MS, createWatchdog } from "./watchdog";
 
 export type Outcome = "declined" | "expired" | "cancelled";
 
@@ -36,11 +40,16 @@ interface ConnectState {
   links: Record<string, LinkState>;
   streams: Record<string, MediaStream>;
   peerStatus: Record<string, StatusMessage>;
+  parentSettings: Record<string, SettingsMessage>;
+  faults: FaultKind[];
+  sirenOn: boolean;
   outcome: Outcome | null;
   error: ErrorCode | null;
   qrToken: string | null;
   setLocalMedia: (tracks: BabyTracks | null) => void;
   setStatusProvider: (provider: (() => StatusMessage) | null) => void;
+  reportFault: (kind: FaultKind) => void;
+  acknowledgeFault: () => void;
   getPeerStats: () => Promise<Record<string, PeerStatsSummary>>;
   dropSignaling: () => void;
   join: (role: Role, qrToken?: string) => void;
@@ -64,6 +73,9 @@ const suspects = new Set<string>();
 let localTracks: BabyTracks | null = null;
 let statusProvider: (() => StatusMessage) | null = null;
 let statusTimer: number | undefined;
+let watchdogTimer: number | undefined;
+const watchdog = createWatchdog({ now: () => Date.now() });
+const settingsSynced = new Set<string>();
 
 const initialSession = {
   connection: "closed" as ConnectionState,
@@ -75,6 +87,9 @@ const initialSession = {
   links: {} as Record<string, LinkState>,
   streams: {} as Record<string, MediaStream>,
   peerStatus: {} as Record<string, StatusMessage>,
+  parentSettings: {} as Record<string, SettingsMessage>,
+  faults: [] as FaultKind[],
+  sirenOn: false,
   outcome: null,
   error: null,
   qrToken: null,
@@ -99,7 +114,20 @@ const closePeer = (id: string): void => {
   peerCleanups.get(id)?.forEach((off) => off());
   peerCleanups.delete(id);
   suspects.delete(id);
+  settingsSynced.delete(id);
   stopStatusTimerIfIdle();
+};
+
+const stopWatchdog = (): void => {
+  window.clearInterval(watchdogTimer);
+  watchdogTimer = undefined;
+  watchdog.stop();
+  siren.stop();
+};
+
+const startWatchdog = (): void => {
+  watchdog.start();
+  watchdogTimer ??= window.setInterval(() => watchdog.tick(), WATCHDOG_TICK_MS);
 };
 
 const closeAllPeers = (): void => {
@@ -112,6 +140,7 @@ const teardown = (): void => {
   unsubscribe.forEach((off) => off());
   unsubscribe = [];
   closeAllPeers();
+  stopWatchdog();
   client?.close();
   client = null;
 };
@@ -123,6 +152,23 @@ const omit = <T>(record: Record<string, T>, key: string): Record<string, T> => {
 };
 
 export const useConnectStore = create<ConnectState>((set, get) => {
+  watchdog.subscribe((snapshot) => {
+    set({ faults: snapshot.faults, sirenOn: snapshot.sirenNeeded });
+    if (snapshot.sirenNeeded) siren.start();
+    else siren.stop();
+  });
+
+  const settingsMessage = (): SettingsMessage => {
+    const settings = getSettings();
+    return { t: "settings", cry: settings.cry, move: settings.move, lang: settings.language };
+  };
+
+  const pushSettings = (): void => {
+    parentPeers.forEach((peer, id) => {
+      if (peer.sendControl(settingsMessage())) settingsSynced.add(id);
+    });
+  };
+
   const signalsFor = (peerId: string): PeerSignals => ({
     sendOffer: (sdp, restart) => {
       client?.send({ t: "offer", to: peerId, sdp, ...(restart ? { restart: true } : {}) });
@@ -145,6 +191,11 @@ export const useConnectStore = create<ConnectState>((set, get) => {
     const peer = createBabyPeer(id, localTracks, signalsFor(id));
     babyPeers.set(id, peer);
     publishState(id, peer);
+    peerCleanups.get(id)?.push(
+      peer.subscribeMessage((message) => {
+        if (message.t === "settings") set((state) => ({ parentSettings: { ...state.parentSettings, [id]: message } }));
+      }),
+    );
     statusTimer ??= window.setInterval(() => {
       const message = statusProvider?.();
       if (message) babyPeers.forEach((candidate) => candidate.sendControl(message));
@@ -156,10 +207,18 @@ export const useConnectStore = create<ConnectState>((set, get) => {
     const peer = createParentPeer(id, signalsFor(id));
     parentPeers.set(id, peer);
     publishState(id, peer);
+    watchdog.setLink(peer.getState());
     peerCleanups.get(id)?.push(
+      peer.subscribeState((link) => watchdog.setLink(link)),
       peer.subscribeStream((stream) => set((state) => ({ streams: { ...state.streams, [id]: stream } }))),
       peer.subscribeMessage((message) => {
-        if (message.t === "status") set((state) => ({ peerStatus: { ...state.peerStatus, [id]: message } }));
+        if (message.t === "status") {
+          set((state) => ({ peerStatus: { ...state.peerStatus, [id]: message } }));
+          watchdog.receiveStatus(message.faults);
+          if (!settingsSynced.has(id) && peer.sendControl(settingsMessage())) settingsSynced.add(id);
+        } else if (message.t === "fault") {
+          watchdog.receiveFault(message.kind);
+        }
       }),
     );
     return peer;
@@ -168,11 +227,13 @@ export const useConnectStore = create<ConnectState>((set, get) => {
   const forgetPartner = (id: string): void => {
     clearLostTimer(id);
     closePeer(id);
+    if (get().role === "parent") stopWatchdog();
     set((state) => ({
       partners: state.partners.filter((partner) => partner !== id),
       links: omit(state.links, id),
       streams: omit(state.streams, id),
       peerStatus: omit(state.peerStatus, id),
+      parentSettings: omit(state.parentSettings, id),
     }));
   };
 
@@ -183,7 +244,10 @@ export const useConnectStore = create<ConnectState>((set, get) => {
       outcome: null,
       partners: state.partners.includes(id) ? state.partners : [...state.partners, id],
     }));
-    if (get().role !== "baby") return;
+    if (get().role === "parent") {
+      startWatchdog();
+      return;
+    }
     const existing = babyPeers.get(id);
     if (existing && existing.getState() === "live" && !suspects.has(id)) return;
     suspects.delete(id);
@@ -196,7 +260,8 @@ export const useConnectStore = create<ConnectState>((set, get) => {
       return;
     }
     if (!get().partners.includes(id)) return;
-    if (get().role === "baby") suspects.add(id);
+    if (get().role === "parent") return;
+    suspects.add(id);
     clearLostTimer(id);
     lostTimers.set(id, window.setTimeout(() => forgetPartner(id), RESUME_GRACE_MS));
   };
@@ -243,6 +308,11 @@ export const useConnectStore = create<ConnectState>((set, get) => {
       case "peer-left":
         onPeerLeft(message.id, message.clean);
         return;
+      case "alert":
+        if (message.kind === "fault" && isFaultKind(message.fault) && get().partners.includes(message.from)) {
+          watchdog.receiveFault(message.fault);
+        }
+        return;
       case "error":
         set({ error: message.code });
         return;
@@ -260,6 +330,11 @@ export const useConnectStore = create<ConnectState>((set, get) => {
     setStatusProvider: (provider) => {
       statusProvider = provider;
     },
+    reportFault: (kind) => {
+      babyPeers.forEach((peer) => peer.sendControl({ t: "fault", kind }));
+      if (!isWarningFault(kind)) client?.send({ t: "alert", kind: "fault", fault: kind });
+    },
+    acknowledgeFault: () => watchdog.acknowledge(),
     getPeerStats: async () => {
       const entries = await Promise.all(
         [...babyPeers, ...parentPeers].map(async ([id, peer]) => [id, await peer.getStats()] as const),
@@ -274,13 +349,19 @@ export const useConnectStore = create<ConnectState>((set, get) => {
       const next = createSignaling({
         clientId: getClientId(),
         qrToken,
-        hello: () => ({ role, name: deviceName(role), lang: getLanguage() }),
+        hello: () => ({
+          role,
+          name: deviceName(role),
+          lang: getLanguage(),
+          resume: get().partners.slice(0, MAX_RESUME_CLAIMS),
+        }),
       });
       client = next;
       set({ connection: next.getState() });
       unsubscribe = [
         next.subscribe(handleMessage),
         next.subscribeState((connection) => set({ connection })),
+        ...(role === "parent" ? [subscribeSettings(pushSettings)] : []),
       ];
     },
     leave: () => {

@@ -1,4 +1,6 @@
 import type { ChargingState, StatusMessage } from "../../shared/peerProtocol";
+import { watchBabyFaults, type BabyFaultMonitor } from "./babyFaults";
+import { useConnectStore } from "./connectStore";
 import { createBabyMix, setAudioSessionType, unlockAudio, type BabyMix } from "./audio";
 import { MediaOpenError, openCamera, stopMedia, type CameraSession, type Facing, type MediaErrorCode } from "./media";
 import type { BabyTracks } from "./peer";
@@ -22,9 +24,14 @@ export interface BabySession {
   preview: MediaStream;
   tracks: BabyTracks;
   wake: WakeHold;
+  faults: BabyFaultMonitor;
   getStatus: (charging: ChargingState) => StatusMessage;
   stop: () => Promise<void>;
 }
+
+let activeSession: BabySession | null = null;
+
+export const getActiveBabySession = (): BabySession | null => activeSession;
 
 const releaseAll = async (camera: CameraSession, mix: BabyMix | null, wake: WakeHold | null): Promise<void> => {
   mix?.close();
@@ -50,21 +57,27 @@ export const startBabySession = async (facing: Facing): Promise<BabySession> => 
     throw new BabyStartError("camera", "unknown");
   }
   const wake = await holdScreenAwake();
-  if (wake.getState() !== "held") {
-    await releaseAll(camera, mix, wake);
-    throw new BabyStartError("screen", "wake");
-  }
-  return {
+  const faults = watchBabyFaults({ videoTrack: camera.videoTrack, micTrack: camera.micTrack, wake });
+  faults.subscribe((_all, added) => added.forEach((kind) => useConnectStore.getState().reportFault(kind)));
+  const session: BabySession = {
     preview: camera.stream,
     tracks: { videoTrack: camera.videoTrack, audioTrack: mix.outputTrack },
     wake,
+    faults,
     getStatus: (charging) => ({
       t: "status",
       charging,
       wake: wake.getState(),
       camera: camera.videoTrack.readyState === "live" && !camera.videoTrack.muted,
       mic: camera.micTrack.readyState === "live" && !camera.micTrack.muted,
+      faults: faults.getFaults(),
     }),
-    stop: () => releaseAll(camera, mix, wake),
+    stop: async () => {
+      if (activeSession === session) activeSession = null;
+      faults.stop();
+      await releaseAll(camera, mix, wake);
+    },
   };
+  activeSession = session;
+  return session;
 };
