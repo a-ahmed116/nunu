@@ -1,0 +1,11 @@
+.icon {
+  display: block;
+  flex: none;
+  inline-size: 24px;
+  block-size: 24px;
+}
+
+:root[dir="ltr"] .back,
+:root[dir="rtl"] .forward {
+  transform: scaleX(-1);
+}

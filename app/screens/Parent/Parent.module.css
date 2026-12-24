@@ -1,16 +1,36 @@
-.title {
-  margin-block: var(--space-6) var(--space-2);
+.center {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+
+.heading {
   font-size: var(--text-title);
   font-weight: 700;
   line-height: var(--line-heading);
   text-wrap: balance;
 }
 
+.lead {
+  max-inline-size: 28ch;
+  font-size: var(--text-lead);
+  color: var(--text-secondary);
+  text-wrap: balance;
+}
+
+.bigIcon {
+  inline-size: 48px;
+  block-size: 48px;
+}
+
 .list {
   display: flex;
-  flex: 1;
   flex-direction: column;
-  gap: var(--grout-width);
+  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -19,56 +39,59 @@
 .row {
   flex-direction: row;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  padding-block: var(--space-4);
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.rowIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 52px;
+  block-size: 52px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border-radius: 16px;
 }
 
 .rowText {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: var(--space-1);
   min-inline-size: 0;
 }
 
 .rowName {
-  font-size: var(--text-body);
-  font-weight: 600;
-}
-
-.rowNote {
-  font-size: var(--text-sm);
-}
-
-.dominant {
-  flex: 1;
-  justify-content: flex-end;
-  gap: var(--space-3);
-  min-block-size: 280px;
-}
-
-.heading {
-  font-size: 32px;
+  font-size: 18px;
   font-weight: 700;
-  line-height: var(--line-heading);
-  text-wrap: balance;
 }
 
-.statusRow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  font-size: var(--text-sm);
+.rowReady,
+.rowBusy {
+  font-size: 14px;
 }
 
-.codeTile {
-  gap: var(--space-2);
+.rowReady {
+  color: var(--live);
 }
 
-.codeLine {
+.rowBusy {
+  color: var(--text-secondary);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.waiting {
+  margin-block-start: var(--space-4);
   font-size: var(--text-lead);
-  font-weight: 600;
+  color: var(--text-secondary);
   text-align: center;
+}
+
+.codeGap {
+  margin-block-start: var(--space-4);
 }
 
 .video {
@@ -76,10 +99,10 @@
   aspect-ratio: 3 / 4;
   object-fit: cover;
   background: var(--ground);
-  border-radius: var(--radius-tile);
+  border-radius: var(--radius-card);
 }
 
-.scanTile {
+.scanCard {
   flex: 1;
   gap: var(--space-4);
   padding: var(--space-3);

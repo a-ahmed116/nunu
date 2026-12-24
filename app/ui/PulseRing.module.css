@@ -1,0 +1,56 @@
+.ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 200px;
+  block-size: 200px;
+}
+
+.core {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 132px;
+  block-size: 132px;
+  overflow: hidden;
+  color: var(--accent);
+  background: var(--surface);
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+}
+
+.wave {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  opacity: 0.35;
+  animation: wave 4.8s var(--ease-out) infinite;
+}
+
+.wave + .wave {
+  animation-delay: 2.4s;
+}
+
+@keyframes wave {
+  0% {
+    transform: scale(0.66);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wave {
+    animation: none;
+    transform: scale(0.88);
+  }
+
+  .wave + .wave {
+    transform: scale(1);
+    opacity: 0.2;
+  }
+}

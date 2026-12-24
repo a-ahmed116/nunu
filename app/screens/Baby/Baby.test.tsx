@@ -86,7 +86,7 @@ describe("Baby screen", () => {
 
   it("shows the three set-up checks before Start", () => {
     renderBaby();
-    expect(screen.getByRole("heading", { name: "Set up the baby phone" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Get the baby phone ready" })).toBeInTheDocument();
     expect(screen.getByText("Charging")).toBeInTheDocument();
     expect(screen.getByText("Plugged in")).toBeInTheDocument();
     expect(screen.getByText("Camera and microphone")).toBeInTheDocument();
@@ -101,7 +101,7 @@ describe("Baby screen", () => {
     renderBaby();
     await userEvent.click(screen.getByRole("button", { name: "Start" }));
     expect(await screen.findByText("Tap Start again and choose Allow.")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Set up the baby phone" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Get the baby phone ready" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Waiting for a parent phone" })).toBeNull();
     expect(fake.sent).toEqual([]);
   });

@@ -6,8 +6,8 @@
     "switch": "العربية"
   },
   "theme": {
-    "toLight": "Light mode",
-    "toDark": "Dark mode"
+    "dark": "Dark",
+    "light": "Light"
   },
   "names": {
     "baby": "Baby phone",
@@ -23,15 +23,15 @@
     "busy": "Busy",
     "connect": "Connect",
     "accept": "Accept",
-    "decline": "Decline"
+    "decline": "Decline",
+    "close": "Close"
   },
   "role": {
     "title": "What is this phone for?",
     "baby": "Baby phone",
     "babyHint": "Stays by the cot, plugged in",
     "parent": "Parent phone",
-    "parentHint": "Stays with you",
-    "notMedical": "Nunu is not a medical device."
+    "parentHint": "Stays with you"
   },
   "baby": {
     "start": "Start",
@@ -49,7 +49,7 @@
       "cancelled": "The parent phone cancelled the request.",
       "declined": "The request was declined."
     },
-    "setupTitle": "Set up the baby phone",
+    "setupTitle": "Get the baby phone ready",
     "starting": "Starting…",
     "useFront": "Use front camera",
     "useBack": "Use back camera",
@@ -132,12 +132,8 @@
   },
   "status": {
     "ready": "Ready",
-    "preparing": "Getting ready",
-    "unsupported": "Not supported",
     "live": "Connected",
     "connecting": "Connecting",
-    "searching": "Searching",
-    "offline": "Not connected",
     "attention": "Needs attention",
     "fault": "Problem",
     "unknown": "Unknown"
@@ -166,6 +162,23 @@
     "wake": {
       "name": "Screen may turn off",
       "step": "Plug in the baby phone and keep its screen on."
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "open": "Settings",
+    "language": "Language",
+    "theme": "Theme",
+    "cry": "Crying sensitivity",
+    "move": "Movement sensitivity",
+    "languages": {
+      "ar": "العربية",
+      "en": "English"
+    },
+    "levels": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High"
     }
   }
 }

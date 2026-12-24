@@ -5,7 +5,9 @@ interface CodeDisplayProps {
 }
 
 export const CodeDisplay = ({ code }: CodeDisplayProps) => (
-  <p className={styles.code} data-numeric dir="ltr">
-    {code}
-  </p>
+  <div className={styles.block}>
+    <p className={styles.code} data-numeric dir="ltr">
+      {code}
+    </p>
+  </div>
 );

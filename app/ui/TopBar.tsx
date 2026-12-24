@@ -1,32 +1,14 @@
-import { useI18n } from "../core/useI18n";
-import { useTheme } from "../core/useTheme";
-import { Button } from "./Button";
-import { StatusTile, type StatusTileState } from "./StatusTile";
+import type { ReactNode } from "react";
 import styles from "./TopBar.module.css";
 
 interface TopBarProps {
-  status: StatusTileState;
+  start?: ReactNode;
+  end?: ReactNode;
 }
 
-export const TopBar = ({ status }: TopBarProps) => {
-  const { lang, t, setLanguage } = useI18n();
-  const { theme, setTheme } = useTheme();
-  const targetLanguage = lang === "ar" ? "en" : "ar";
-
-  return (
-    <header className={styles.topBar}>
-      <div className={styles.brand}>
-        <span className={styles.wordmark}>{t("app.name")}</span>
-        <StatusTile state={status} />
-      </div>
-      <div className={styles.actions}>
-        <Button onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
-          {theme === "dark" ? t("theme.toLight") : t("theme.toDark")}
-        </Button>
-        <Button lang={targetLanguage} onClick={() => setLanguage(targetLanguage)}>
-          {t("lang.switch")}
-        </Button>
-      </div>
-    </header>
-  );
-};
+export const TopBar = ({ start, end }: TopBarProps) => (
+  <header className={styles.topBar}>
+    <div className={styles.slot}>{start}</div>
+    <div className={styles.slot}>{end}</div>
+  </header>
+);

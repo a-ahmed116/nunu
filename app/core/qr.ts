@@ -57,7 +57,7 @@ export const renderQr = async (canvas: HTMLCanvasElement, url: string): Promise<
     margin: 2,
     width: 256,
     errorCorrectionLevel: "M",
-    color: { dark: "#0e1a33", light: "#ffffff" },
+    color: { dark: "#1b1030", light: "#ffffff" },
   });
   canvas.style.removeProperty("width");
   canvas.style.removeProperty("height");

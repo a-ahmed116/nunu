@@ -19,8 +19,8 @@
   inset-block-start: var(--dot-y);
   inline-size: 6px;
   block-size: 6px;
-  background: var(--live);
-  border-radius: 1px;
+  background: var(--peach);
+  border-radius: 50%;
   opacity: 0.4;
 }
 
@@ -31,7 +31,7 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  color: var(--black-text);
+  color: var(--night-text);
   background: var(--black-ground);
 }
 
@@ -49,11 +49,11 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  margin: var(--space-3);
+  margin: max(var(--space-4), env(safe-area-inset-top)) max(var(--space-4), env(safe-area-inset-left)) 0;
   padding: var(--space-4);
   font-size: var(--text-sm);
-  background: color-mix(in srgb, var(--black-ground) 72%, transparent);
-  border-radius: var(--radius-tile);
+  background: var(--scrim-strong);
+  border-radius: var(--radius-card);
 }
 
 .statusLine {
@@ -69,9 +69,9 @@
 
 .end {
   align-self: center;
-  min-inline-size: 160px;
-  margin-block-end: calc(var(--space-6) + env(safe-area-inset-bottom));
-  color: var(--black-text);
-  background: color-mix(in srgb, var(--black-ground) 72%, transparent);
-  border-color: var(--black-text);
+  min-inline-size: 60%;
+  margin-block-end: max(var(--space-6), env(safe-area-inset-bottom));
+  color: var(--night-text);
+  background: var(--scrim-strong);
+  border-color: var(--night-secondary);
 }

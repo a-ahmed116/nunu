@@ -1,0 +1,13 @@
+.pill {
+  min-inline-size: 48px;
+  min-block-size: 44px;
+  padding-inline: var(--space-4);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}

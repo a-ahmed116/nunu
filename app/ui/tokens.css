@@ -1,55 +1,105 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --ground: #0e1a33;
-  --field-primary: #1f4fa8;
-  --field-secondary: #142446;
-  --grout: #1a2a4d;
-  --text: #eef2f4;
-  --text-secondary: #b9c6da;
-  --text-on-secondary: #c9d4e4;
-  --outline: #3a4f7a;
-  --live: #3fb6b0;
-  --attention: #d9a441;
+  --ground: #1b1030;
+  --ground-glow: #2a1a4a;
+  --surface: #2a1a4a;
+  --surface-border: #3a2a5e;
+  --text: #ffffff;
+  --text-secondary: #cfc6e6;
+  --accent: #f4a77f;
+  --on-accent: #1b1030;
+  --live: #3ddc97;
+  --attention: #f2b84b;
   --fault: #e0483a;
-  --sheen: rgba(255, 255, 255, 0.07);
+  --outline: rgba(207, 198, 230, 0.4);
+  --track: rgba(207, 198, 230, 0.22);
+  --il-sky-top: #33205c;
+  --il-sky-bottom: #1b1030;
+  --il-floor: #140a25;
+  --il-floor-line: #2c1d52;
+  --il-deep: #0d0719;
+  --il-dusk: #2d2150;
+  --il-violet: #3b2b6b;
+  --il-violet-hi: #4a3a88;
+  --il-lilac: #8e7cc3;
+  --il-lilac-lo: #6a58ae;
+  --il-lilac-hi: #a596d6;
+  --il-soft: #cfc6e6;
+  --il-skin: #e9a07e;
+  --il-skin-shade: #6a4e5f;
+  --il-peach: #f4a77f;
+  --il-peach-hi: #ffd9be;
+  --il-peach-lo: #e08f66;
+  --il-live: #3dd68c;
+  --il-live-ink: #06281a;
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --ground: #f2f4f1;
-  --field-primary: #1f4fa8;
-  --field-secondary: #dce3ee;
-  --grout: #c9d2df;
-  --text: #0e1a33;
-  --text-secondary: #3a4a66;
-  --text-on-secondary: #22324f;
-  --outline: #8c9ab3;
-  --live: #1e7f7a;
+  --ground: #f6f1fb;
+  --ground-glow: #ffffff;
+  --surface: #ffffff;
+  --surface-border: #e0d6f0;
+  --text: #1b1030;
+  --text-secondary: #5a4d78;
+  --accent: #b35c31;
+  --on-accent: #ffffff;
+  --live: #17825a;
   --attention: #8a5e0f;
   --fault: #b3261e;
-  --sheen: rgba(255, 255, 255, 0.12);
+  --outline: rgba(90, 77, 120, 0.45);
+  --track: rgba(90, 77, 120, 0.2);
+  --il-sky-top: #e9def7;
+  --il-sky-bottom: #d6c8ee;
+  --il-floor: #c4b3e4;
+  --il-floor-line: #b4a0da;
+  --il-deep: #3a2a66;
+  --il-dusk: #b9a8df;
+  --il-violet: #a08bd3;
+  --il-violet-hi: #8c77c4;
+  --il-lilac: #7a65b8;
+  --il-lilac-lo: #9887cc;
+  --il-lilac-hi: #6a54ae;
+  --il-soft: #ffffff;
+  --il-skin: #e9a07e;
+  --il-skin-shade: #b5806f;
+  --il-peach: #e58e5f;
+  --il-peach-hi: #ffc9a5;
+  --il-peach-lo: #d07a50;
+  --il-live: #3dd68c;
+  --il-live-ink: #06281a;
 }
 
 :root {
+  --night-ground: #1b1030;
+  --night-text: #ffffff;
+  --night-secondary: #cfc6e6;
+  --peach: #f4a77f;
+  --night-live: #3ddc97;
+  --night-attention: #f2b84b;
+  --night-fault: #c9362a;
+  --night-ink: #1b1030;
   --black-ground: #000000;
-  --black-text: #eef2f4;
-  --text-on-primary: #f5f7fa;
-  --radius-tile: 6px;
-  --grout-width: 2px;
+  --scrim: rgba(27, 16, 48, 0.45);
+  --scrim-strong: rgba(27, 16, 48, 0.7);
+  --radius-card: 20px;
+  --radius-pill: 999px;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
   --space-5: 20px;
   --space-6: 28px;
+  --space-7: 40px;
   --font: "IBM Plex Sans Arabic", "IBM Plex Sans", system-ui, sans-serif;
   --text-sm: 15px;
   --text-body: 17px;
   --text-lead: 16px;
-  --text-title: 28px;
-  --text-display: 44px;
+  --text-title: 26px;
+  --text-code: 68px;
   --line-body: 1.5;
-  --line-heading: 1.3;
+  --line-heading: 1.35;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 *,
@@ -58,30 +108,36 @@
   box-sizing: border-box;
 }
 
+html {
+  background: var(--ground);
+}
+
 body {
   margin: 0;
-  min-height: 100dvh;
-  background: var(--ground);
+  min-block-size: 100dvh;
+  background: radial-gradient(120% 80% at 50% 28%, var(--ground-glow) 0%, var(--ground) 72%) var(--ground);
   color: var(--text);
   font-family: var(--font);
   font-size: var(--text-body);
   line-height: var(--line-body);
-  caret-color: var(--live);
+  caret-color: var(--accent);
+  -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
 
 h1,
+h2,
 p {
   margin: 0;
 }
 
 ::selection {
-  background: var(--field-primary);
-  color: var(--text-on-primary);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 :focus-visible {
-  outline: 3px solid var(--live);
+  outline: 3px solid var(--accent);
   outline-offset: 3px;
 }
 

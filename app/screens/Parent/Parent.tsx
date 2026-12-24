@@ -5,7 +5,7 @@ import { useConnectStore } from "../../core/connectStore";
 import { readQrTokenFromUrl } from "../../core/qr";
 import { ROUTES } from "../../core/routes";
 import { useI18n } from "../../core/useI18n";
-import { Button, CodeDisplay, ConnectionNotice, Notice, Screen, Tile, connectionTileState } from "../../ui";
+import { BackButton, Button, CodeDisplay, ConnectionNotice, Notice, Screen, Title } from "../../ui";
 import styles from "./Parent.module.css";
 import { ParentNearby } from "./ParentNearby";
 import { ParentScanner } from "./ParentScanner";
@@ -20,9 +20,7 @@ export const Parent = () => {
   const [soundBlocked, setSoundBlocked] = useState(false);
   const join = useConnectStore((state) => state.join);
   const leave = useConnectStore((state) => state.leave);
-  const connection = useConnectStore((state) => state.connection);
   const peers = useConnectStore((state) => state.peers);
-  const names = useConnectStore((state) => state.names);
   const links = useConnectStore((state) => state.links);
   const streams = useConnectStore((state) => state.streams);
   const pending = useConnectStore((state) => state.pending);
@@ -57,11 +55,9 @@ export const Parent = () => {
     [connectTo],
   );
 
-  const status = connectionTileState(connection);
-
   if (scanning) {
     return (
-      <Screen status={status}>
+      <Screen start={<BackButton onClick={() => setScanning(false)} />}>
         <ParentScanner onToken={handleScanned} onCancel={() => setScanning(false)} />
       </Screen>
     );
@@ -69,14 +65,15 @@ export const Parent = () => {
 
   if (pending) {
     return (
-      <Screen status={status}>
+      <Screen start={<BackButton onClick={() => cancel(pending.with)} />}>
         <ConnectionNotice />
-        <h1 className={styles.title}>{t("parent.codeTitle")}</h1>
-        <Tile tone="secondary" className={styles.codeTile}>
+        <Title>{t("parent.codeTitle")}</Title>
+        <div className={styles.codeGap}>
           <CodeDisplay code={pending.code} />
-          <p className={styles.codeLine}>{t("parent.codeWaiting")}</p>
-        </Tile>
-        <Button className={styles.isolated} onClick={() => cancel(pending.with)}>
+        </div>
+        <p className={styles.waiting}>{t("parent.codeWaiting")}</p>
+        <div className={styles.spacer} />
+        <Button block onClick={() => cancel(pending.with)}>
           {t("common.cancel")}
         </Button>
       </Screen>
@@ -87,7 +84,6 @@ export const Parent = () => {
     const babyId = partners[0] ?? "";
     return (
       <ParentWatching
-        babyName={names[babyId] ?? t("names.baby")}
         link={links[babyId] ?? "connecting"}
         stream={streams[babyId] ?? null}
         onEnd={() => partners.forEach((id) => end(id))}
@@ -97,12 +93,12 @@ export const Parent = () => {
 
   if (outcome) {
     return (
-      <Screen status={status}>
+      <Screen start={<BackButton onClick={clearOutcome} />}>
         <ConnectionNotice />
-        <Tile tone="secondary" className={styles.dominant}>
+        <div className={styles.center}>
           <h1 className={styles.heading}>{t(`parent.outcome.${outcome}`)}</h1>
-        </Tile>
-        <Button variant="primary" large block onClick={clearOutcome}>
+        </div>
+        <Button variant="primary" block onClick={clearOutcome}>
           {t("common.tryAgain")}
         </Button>
       </Screen>
@@ -110,7 +106,7 @@ export const Parent = () => {
   }
 
   return (
-    <Screen status={status}>
+    <Screen start={<BackButton onClick={() => navigate(ROUTES.HOME)} />}>
       <ConnectionNotice />
       {soundBlocked ? <Notice>{t("parent.soundBlocked")}</Notice> : null}
       <ParentNearby
@@ -118,9 +114,6 @@ export const Parent = () => {
         onConnect={(babyId) => void handleConnect(babyId)}
         onUseQr={() => setScanning(true)}
       />
-      <Button variant="text" className={styles.isolated} onClick={() => navigate(ROUTES.HOME)}>
-        {t("common.back")}
-      </Button>
     </Screen>
   );
 };

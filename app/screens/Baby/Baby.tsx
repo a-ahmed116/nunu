@@ -5,7 +5,7 @@ import { deviceName } from "../../core/deviceName";
 import { ROUTES } from "../../core/routes";
 import { useCountdown } from "../../core/useCountdown";
 import { useI18n } from "../../core/useI18n";
-import { Button, CodeDisplay, ConnectionNotice, Notice, QrCanvas, Screen, StatusTile, Tile, connectionTileState } from "../../ui";
+import { Button, Card, CodeDisplay, ConnectionNotice, Notice, PulseRing, QrCanvas, Screen, Title } from "../../ui";
 import styles from "./Baby.module.css";
 import { BabyReady } from "./BabyReady";
 import { BabyRunning } from "./BabyRunning";
@@ -20,7 +20,6 @@ export const Baby = () => {
   const { started } = device;
   const join = useConnectStore((state) => state.join);
   const leave = useConnectStore((state) => state.leave);
-  const connection = useConnectStore((state) => state.connection);
   const pending = useConnectStore((state) => state.pending);
   const partners = useConnectStore((state) => state.partners);
   const names = useConnectStore((state) => state.names);
@@ -37,21 +36,18 @@ export const Baby = () => {
     return () => leave();
   }, [started, join, leave]);
 
-  const status = connectionTileState(connection);
-
   if (!started) return <BabyReady device={device} onBack={() => navigate(ROUTES.HOME)} />;
 
   if (pending) {
     const parentName = names[pending.with] ?? t("names.parent");
     return (
-      <Screen status={status}>
-        <h1 className={styles.title}>{t("baby.requestTitle")}</h1>
-        <Tile tone="secondary" className={styles.requestTile}>
-          <p className={styles.parentName}>{parentName}</p>
-          <CodeDisplay code={pending.code} />
-          <p className={styles.countdown}>{tf("baby.expiresIn", { n: secondsLeft })}</p>
-        </Tile>
-        <Button variant="primary" large block className={styles.accept} onClick={() => accept(pending.with)}>
+      <Screen>
+        <Title>{t("baby.requestTitle")}</Title>
+        <p className={styles.parentName}>{parentName}</p>
+        <CodeDisplay code={pending.code} />
+        <p className={styles.countdown}>{tf("baby.expiresIn", { n: secondsLeft })}</p>
+        <div className={styles.spacer} />
+        <Button variant="primary" block onClick={() => accept(pending.with)}>
           {t("common.accept")}
         </Button>
         <Button variant="text" className={styles.isolated} onClick={() => decline(pending.with)}>
@@ -77,27 +73,27 @@ export const Baby = () => {
   }
 
   return (
-    <Screen status={status}>
+    <Screen>
       <ConnectionNotice />
       {qr.failed ? <Notice>{t("baby.qrFailed")}</Notice> : null}
       {outcome === "expired" || outcome === "cancelled" ? <Notice>{t(`baby.outcome.${outcome}`)}</Notice> : null}
       {qr.visible && qr.url ? (
-        <Tile tone="light" className={styles.qrTile}>
-          <QrCanvas url={qr.url} />
-          <p className={styles.qrHint}>{t("baby.qrHint")}</p>
-        </Tile>
+        <div className={styles.center}>
+          <Card paper className={styles.qrCard}>
+            <QrCanvas url={qr.url} />
+            <p className={styles.qrHint}>{t("baby.qrHint")}</p>
+          </Card>
+        </div>
       ) : (
-        <Tile tone="primary" className={styles.dominant}>
-          <CameraPreview stream={device.preview} className={styles.preview} />
+        <div className={styles.center}>
+          <PulseRing>
+            <CameraPreview stream={device.preview} className={styles.preview} />
+          </PulseRing>
           <h1 className={styles.heading}>{t("baby.waiting")}</h1>
           <p className={styles.name}>
             {t("baby.thisPhone")}: <bdi>{deviceName("baby")}</bdi>
           </p>
-          <div className={styles.statusRow}>
-            <StatusTile state={status} />
-            <span>{t(`status.${status}`)}</span>
-          </div>
-        </Tile>
+        </div>
       )}
       <Button onClick={qr.toggle}>{qr.visible ? t("baby.hideQr") : t("baby.showQr")}</Button>
     </Screen>

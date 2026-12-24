@@ -1,63 +1,91 @@
-import { faultNameKey, isWarningFault } from "../../../shared/faults";
+import { useCallback, useState } from "react";
+import { faultNameKey, faultStepKey, isWarningFault } from "../../../shared/faults";
 import { useConnectStore } from "../../core/connectStore";
 import type { LinkState } from "../../core/peer";
 import { useI18n } from "../../core/useI18n";
 import { useSoundLevel } from "../../core/useSoundLevel";
 import { useVideoElement } from "../../core/useVideoElement";
-import { Button, LevelMeter, StatusTile, Tile, type StatusTileState } from "../../ui";
+import { Button, CloseIcon, IconButton, LevelMeter, SettingsGroups, SettingsIcon, Sheet } from "../../ui";
 import styles from "./ParentWatching.module.css";
 
 interface ParentWatchingProps {
-  babyName: string;
   link: LinkState;
   stream: MediaStream | null;
   onEnd: () => void;
 }
 
-const tileState: Record<LinkState, StatusTileState> = {
-  connecting: "connecting",
+type PillTone = "live" | "attention" | "fault";
+
+const linkTone: Record<LinkState, PillTone> = {
+  connecting: "attention",
   live: "live",
-  reconnecting: "connecting",
+  reconnecting: "attention",
   lost: "fault",
 };
 
-export const ParentWatching = ({ babyName, link, stream, onEnd }: ParentWatchingProps) => {
+export const ParentWatching = ({ link, stream, onEnd }: ParentWatchingProps) => {
   const { t } = useI18n();
   const { videoRef, hasFrames, soundBlocked, enableSound } = useVideoElement(stream, true);
   const level = useSoundLevel(stream);
   const fault = useConnectStore((state) => state.faults[0]);
   const sirenOn = useConnectStore((state) => state.sirenOn);
   const acknowledgeFault = useConnectStore((state) => state.acknowledgeFault);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
+
+  const warning = fault !== undefined && isWarningFault(fault);
+  const tone: PillTone = fault ? (warning ? "attention" : "fault") : linkTone[link];
 
   return (
     <div className={styles.watch}>
       <video ref={videoRef} className={styles.video} autoPlay playsInline aria-label={t("parent.videoLabel")} />
-      <Tile tone="overlay" className={styles.top}>
-        <div className={styles.statusLine}>
-          <StatusTile state={fault ? (isWarningFault(fault) ? "attention" : "fault") : tileState[link]} />
-          <span className={styles.statusText}>{fault ? t(faultNameKey(fault)) : t(`parent.link.${link}`)}</span>
-          <bdi className={styles.babyName}>{babyName}</bdi>
+      <div className={styles.fadeTop} />
+      <div className={styles.fadeBottom} />
+      <div className={styles.top}>
+        <div className={styles.topRow}>
+          <IconButton className={styles.round} label={t("common.close")} onClick={onEnd}>
+            <CloseIcon />
+          </IconButton>
+          <div className={`${styles.pill} ${styles[tone]}`}>
+            <span className={styles.pillDot} />
+            <span>{fault ? t(faultNameKey(fault)) : t(`parent.link.${link}`)}</span>
+          </div>
+          <IconButton className={styles.round} label={t("settings.open")} onClick={() => setSettingsOpen(true)}>
+            <SettingsIcon />
+          </IconButton>
         </div>
-        <LevelMeter level={level} label={t("parent.soundLevel")} />
-        {sirenOn ? <Button onClick={acknowledgeFault}>{t("parent.stopSiren")}</Button> : null}
-      </Tile>
+        <div className={styles.meter}>
+          <LevelMeter level={level} label={t("parent.soundLevel")} />
+        </div>
+        {fault ? (
+          <div role="alert" className={`${styles.faultCard} ${warning ? styles.warningCard : ""}`}>
+            <p className={styles.faultText}>{t(faultStepKey(fault))}</p>
+            {sirenOn ? (
+              <Button variant="light" onClick={acknowledgeFault}>
+                {t("parent.stopSiren")}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
       <div className={styles.center}>
-        {hasFrames ? null : (
-          <Tile tone="overlay">
-            <p className={styles.centerText}>{t("parent.waitingVideo")}</p>
-          </Tile>
-        )}
+        {hasFrames ? null : <p className={styles.waitingVideo}>{t("parent.waitingVideo")}</p>}
         {soundBlocked ? (
-          <Button variant="primary" large onClick={enableSound}>
+          <Button variant="primary" onClick={enableSound}>
             {t("parent.tapToHear")}
           </Button>
         ) : null}
       </div>
-      <Tile tone="overlay" className={styles.bottom}>
-        <Button className={styles.end} onClick={onEnd}>
+      <div className={styles.bottom}>
+        <Button variant="primary" className={styles.end} onClick={onEnd}>
           {t("common.end")}
         </Button>
-      </Tile>
+      </div>
+      {settingsOpen ? (
+        <Sheet title={t("settings.title")} onClose={closeSettings}>
+          <SettingsGroups plain />
+        </Sheet>
+      ) : null}
     </div>
   );
 };

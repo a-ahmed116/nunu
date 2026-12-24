@@ -1,5 +1,5 @@
 import { useI18n } from "../../core/useI18n";
-import { Button, Notice, Tile } from "../../ui";
+import { Button, Card, Notice } from "../../ui";
 import styles from "./Parent.module.css";
 import { useQrScanner } from "./useQrScanner";
 
@@ -14,10 +14,10 @@ export const ParentScanner = ({ onToken, onCancel }: ParentScannerProps) => {
 
   return (
     <>
-      <Tile tone="secondary" className={styles.scanTile}>
+      <Card className={styles.scanCard}>
         <video ref={videoRef} className={styles.video} playsInline muted aria-label={t("scanner.preview")} />
         <p className={styles.scanLine}>{t("scanner.title")}</p>
-      </Tile>
+      </Card>
       {problem ? <Notice>{t(`scanner.${problem}`)}</Notice> : null}
       <Button onClick={onCancel}>{t("common.cancel")}</Button>
     </>

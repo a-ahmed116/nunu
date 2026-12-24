@@ -3,7 +3,7 @@ import { getTheme, initTheme, setTheme } from "./theme";
 describe("theme", () => {
   beforeEach(() => {
     localStorage.clear();
-    document.head.innerHTML = '<meta name="theme-color" content="#0E1A33" />';
+    document.head.innerHTML = '<meta name="theme-color" content="#1B1030" />';
     initTheme();
   });
 
@@ -15,7 +15,7 @@ describe("theme", () => {
   it("applies light to the document, theme-color meta and storage", () => {
     setTheme("light");
     expect(document.documentElement.dataset.theme).toBe("light");
-    expect(document.querySelector('meta[name="theme-color"]')?.getAttribute("content")).toBe("#F2F4F1");
+    expect(document.querySelector('meta[name="theme-color"]')?.getAttribute("content")).toBe("#F6F1FB");
     expect(localStorage.getItem("nunu.theme")).toBe("light");
   });
 });

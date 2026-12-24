@@ -1,0 +1,17 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-5);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-card);
+  overflow-wrap: anywhere;
+}
+
+.paper {
+  align-items: center;
+  color: #1b1030;
+  background: #ffffff;
+  border-color: #ffffff;
+}

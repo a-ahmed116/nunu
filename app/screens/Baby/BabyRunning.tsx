@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from "re
 import type { ChargingState } from "../../../shared/peerProtocol";
 import { useI18n } from "../../core/useI18n";
 import type { WakeState } from "../../core/wake";
-import { Button, StatusTile } from "../../ui";
+import { Button, StatusDot } from "../../ui";
 import { CameraPreview } from "./CameraPreview";
 import styles from "./BabyRunning.module.css";
 import { useMovingDot } from "./useMovingDot";
@@ -56,15 +56,15 @@ const PreviewLayer = ({ preview, parentCount, charging, wakeState, onEnd, onTouc
       <CameraPreview stream={preview} className={styles.video} />
       <div className={styles.status}>
         <div className={styles.statusLine}>
-          <StatusTile state="live" />
+          <StatusDot state="live" />
           <span className={styles.statusText}>{tp("baby.running.connected", parentCount)}</span>
         </div>
         <div className={styles.statusLine}>
-          <StatusTile state={charging === "unknown" ? "unknown" : plugged ? "ready" : "attention"} />
+          <StatusDot state={charging === "unknown" ? "unknown" : plugged ? "ready" : "attention"} />
           <span>{t(`baby.checks.charging.${plugged ? "charging" : charging === "not_charging" ? "notCharging" : "unknown"}`)}</span>
         </div>
         <div className={styles.statusLine}>
-          <StatusTile state={wakeState === "held" ? "ready" : "fault"} />
+          <StatusDot state={wakeState === "held" ? "ready" : "attention"} />
           <span>{t(wakeState === "held" ? "baby.running.screenHeld" : "baby.running.screenNotHeld")}</span>
         </div>
       </div>

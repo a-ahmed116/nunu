@@ -2,7 +2,7 @@ export type Theme = "dark" | "light";
 
 const STORAGE_KEY = "nunu.theme";
 const DEFAULT_THEME: Theme = "dark";
-const GROUND_COLORS: Record<Theme, string> = { dark: "#0E1A33", light: "#F2F4F1" };
+const GROUND_COLORS: Record<Theme, string> = { dark: "#1B1030", light: "#F6F1FB" };
 const listeners = new Set<() => void>();
 
 const isTheme = (value: unknown): value is Theme => value === "dark" || value === "light";

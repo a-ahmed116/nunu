@@ -1,21 +1,16 @@
 .meter {
-  display: flex;
-  flex: 1;
-  gap: var(--grout-width);
-  min-inline-size: 0;
+  inline-size: 100%;
+  block-size: 4px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.22);
+  border-radius: var(--radius-pill);
 }
 
-.segment,
-.lit {
-  flex: 1;
-  block-size: 16px;
-  border-radius: 2px;
-}
-
-.segment {
-  background: var(--grout);
-}
-
-.lit {
-  background: var(--live);
+.fill {
+  display: block;
+  inline-size: var(--level);
+  block-size: 100%;
+  background: var(--peach);
+  border-radius: inherit;
+  transition: inline-size 90ms linear;
 }

@@ -1,12 +1,13 @@
 .notice {
   padding: var(--space-3) var(--space-4);
   font-size: var(--text-sm);
+  font-weight: 600;
   color: var(--text);
-  background: var(--field-secondary);
-  border-inline-start: 4px solid var(--attention);
-  border-radius: var(--radius-tile);
+  background: var(--surface);
+  border: 1.5px solid var(--attention);
+  border-radius: var(--radius-card);
 }
 
 .fault {
-  border-inline-start-color: var(--fault);
+  border-color: var(--fault);
 }

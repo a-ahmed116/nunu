@@ -1,10 +1,9 @@
-.tile {
+.dot {
   display: inline-block;
   flex: none;
   inline-size: 12px;
   block-size: 12px;
-  border-radius: 3px;
-  background-image: linear-gradient(135deg, var(--sheen) 0%, transparent 55%);
+  border-radius: 50%;
 }
 
 .ready,
@@ -12,12 +11,6 @@
   background-color: var(--live);
 }
 
-.searching {
-  background-color: var(--live);
-  animation: pulse 4s ease-in-out infinite;
-}
-
-.offline,
 .fault {
   background-color: var(--fault);
 }
@@ -26,15 +19,13 @@
   background-color: var(--attention);
 }
 
-.preparing,
 .connecting {
   background-color: var(--attention);
   animation: pulse 2.4s ease-in-out infinite;
 }
 
-.unsupported,
 .unknown {
-  background-color: var(--outline);
+  background-color: var(--text-secondary);
 }
 
 @keyframes pulse {
@@ -44,13 +35,5 @@
   }
   50% {
     opacity: 0.35;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .preparing,
-  .connecting,
-  .searching {
-    animation: none;
   }
 }
