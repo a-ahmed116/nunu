@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0E1A33" />
+    <meta name="description" content="Nunu" />
+    <title>نونو</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
+    <script>
+      try {
+        var root = document.documentElement;
+        var lang = localStorage.getItem("nunu.lang");
+        var theme = localStorage.getItem("nunu.theme");
+        if (lang === "en" || lang === "ar") {
+          root.lang = lang;
+          root.dir = lang === "ar" ? "rtl" : "ltr";
+        }
+        if (theme === "light" || theme === "dark") {
+          root.dataset.theme = theme;
+          document.querySelector('meta[name="theme-color"]').setAttribute("content", theme === "light" ? "#F2F4F1" : "#0E1A33");
+        }
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/main.tsx"></script>
+  </body>
+</html>

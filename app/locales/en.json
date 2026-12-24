@@ -1,0 +1,18 @@
+{
+  "app": { "name": "Nunu" },
+  "lang": { "switch": "العربية" },
+  "theme": { "toLight": "Light mode", "toDark": "Dark mode" },
+  "home": {
+    "title": "Two phones become a baby monitor",
+    "subtitle": "On one Wi‑Fi, with no accounts and no recordings.",
+    "soon": "Coming soon",
+    "soonDetail": "This is a test version. It does not monitor your baby yet.",
+    "notMedical": "Nunu is not a medical device."
+  },
+  "offline": {
+    "ready": "Ready to open without internet",
+    "preparing": "Getting ready to open without internet…",
+    "unsupported": "This browser can't open the app without internet"
+  },
+  "status": { "ready": "Ready", "preparing": "Getting ready", "unsupported": "Not supported" }
+}
