@@ -16,6 +16,7 @@
 
 .tile {
   justify-content: flex-end;
+  text-decoration: none;
   gap: var(--space-2);
 }
 

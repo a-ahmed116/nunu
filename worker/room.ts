@@ -15,7 +15,6 @@ import {
   handleMessage,
   handleTick,
   nextDeadline,
-  type GraceEntry,
   type LogicResult,
   type PeerState,
   type RateState,
@@ -43,8 +42,10 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const readAttachment = (socket: WebSocket): SocketAttachment | null => {
   const value: unknown = socket.deserializeAttachment();
   if (!isRecord(value) || (value.kind !== "net" && value.kind !== "qr")) return null;
-  const peer = isRecord(value.peer) ? (value.peer as unknown as PeerState) : null;
-  return { kind: value.kind, peer };
+  if (!isRecord(value.peer)) return { kind: value.kind, peer: null };
+  const stored = value.peer as unknown as PeerState;
+  const lost = isRecord(stored.lost) ? stored.lost : {};
+  return { kind: value.kind, peer: { ...stored, lost } };
 };
 
 const trySend = (socket: WebSocket, message: ServerMessage): void => {
@@ -64,7 +65,6 @@ const tryClose = (socket: WebSocket, code: number, reason: string): void => {
 };
 
 export class Room extends DurableObject<Env> {
-  private grace: Record<string, GraceEntry> = {};
   private rate: Record<string, RateState> = {};
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -152,6 +152,7 @@ export class Room extends DurableObject<Env> {
     const attachment = readAttachment(socket);
     if (!attachment?.peer) return;
     const registry = this.load();
+    registry.state.peers[attachment.peer.id] ??= attachment.peer;
     const result = handleClose(registry.state, attachment.peer.id, Date.now());
     socket.serializeAttachment({ kind: attachment.kind, peer: null } satisfies SocketAttachment);
     registry.sockets.delete(attachment.peer.id);
@@ -159,7 +160,7 @@ export class Room extends DurableObject<Env> {
   }
 
   private load(): Registry {
-    const state: RoomState = { ...emptyRoomState(), grace: this.grace, rate: this.rate };
+    const state: RoomState = { ...emptyRoomState(), rate: this.rate };
     const sockets = new Map<string, WebSocket>();
     const kinds = new Map<string, RoomKind>();
     for (const socket of this.ctx.getWebSockets()) {
@@ -174,7 +175,6 @@ export class Room extends DurableObject<Env> {
 
   private async apply(registry: Registry, result: LogicResult): Promise<void> {
     const { sockets, kinds, state: before } = registry;
-    this.grace = result.state.grace;
     this.rate = result.state.rate;
     for (const [id, peer] of Object.entries(result.state.peers)) {
       const socket = sockets.get(id);

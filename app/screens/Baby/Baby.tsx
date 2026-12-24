@@ -1,29 +1,23 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useNavigate } from "react-router";
 import { useConnectStore } from "../../core/connectStore";
 import { deviceName } from "../../core/deviceName";
 import { ROUTES } from "../../core/routes";
 import { useCountdown } from "../../core/useCountdown";
 import { useI18n } from "../../core/useI18n";
-import { useOfflineState } from "../../core/useOfflineState";
-import {
-  Button,
-  CodeDisplay,
-  ConnectionNotice,
-  Notice,
-  QrCanvas,
-  Screen,
-  StatusTile,
-  Tile,
-  connectionTileState,
-} from "../../ui";
+import { Button, CodeDisplay, ConnectionNotice, Notice, QrCanvas, Screen, StatusTile, Tile, connectionTileState } from "../../ui";
 import styles from "./Baby.module.css";
+import { BabyReady } from "./BabyReady";
+import { BabyRunning } from "./BabyRunning";
+import { CameraPreview } from "./CameraPreview";
+import { useBabyDevice } from "./useBabyDevice";
 import { useBabyQr } from "./useBabyQr";
 
 export const Baby = () => {
   const { t, tf } = useI18n();
   const navigate = useNavigate();
-  const [started, setStarted] = useState(false);
+  const device = useBabyDevice();
+  const { started } = device;
   const join = useConnectStore((state) => state.join);
   const leave = useConnectStore((state) => state.leave);
   const connection = useConnectStore((state) => state.connection);
@@ -34,9 +28,8 @@ export const Baby = () => {
   const accept = useConnectStore((state) => state.accept);
   const decline = useConnectStore((state) => state.decline);
   const end = useConnectStore((state) => state.end);
-  const offlineState = useOfflineState();
   const qr = useBabyQr();
-  const secondsLeft = useCountdown(pending?.expiresAt ?? null);
+  const secondsLeft = useCountdown(pending?.receivedAt ?? null);
 
   useEffect(() => {
     if (!started) return;
@@ -46,21 +39,7 @@ export const Baby = () => {
 
   const status = connectionTileState(connection);
 
-  if (!started) {
-    return (
-      <Screen status={offlineState}>
-        <h1 className={styles.title}>{t("baby.title")}</h1>
-        <p className={styles.lead}>{t("baby.readyHint")}</p>
-        <div className={styles.spacer} />
-        <Button variant="primary" large block onClick={() => setStarted(true)}>
-          {t("baby.start")}
-        </Button>
-        <Button variant="text" className={styles.isolated} onClick={() => navigate(ROUTES.HOME)}>
-          {t("common.back")}
-        </Button>
-      </Screen>
-    );
-  }
+  if (!started) return <BabyReady device={device} onBack={() => navigate(ROUTES.HOME)} />;
 
   if (pending) {
     const parentName = names[pending.with] ?? t("names.parent");
@@ -84,24 +63,16 @@ export const Baby = () => {
 
   if (partners.length > 0) {
     return (
-      <Screen status={status}>
-        <ConnectionNotice />
-        <Tile tone="primary" className={styles.dominant}>
-          <h1 className={styles.heading}>{t("baby.connected")}</h1>
-          <ul className={styles.list} aria-label={t("baby.parentPhones")}>
-            {partners.map((id) => (
-              <li key={id}>{names[id] ?? t("names.parent")}</li>
-            ))}
-          </ul>
-          <div className={styles.statusRow}>
-            <StatusTile state={status} />
-            <span>{t(`status.${status}`)}</span>
-          </div>
-        </Tile>
-        <Button variant="text" className={styles.isolated} onClick={() => partners.forEach((id) => end(id))}>
-          {t("common.end")}
-        </Button>
-      </Screen>
+      <BabyRunning
+        preview={device.preview}
+        parentCount={partners.length}
+        charging={device.charging}
+        wakeState={device.wakeState}
+        onEnd={() => {
+          partners.forEach((id) => end(id));
+          navigate(ROUTES.HOME);
+        }}
+      />
     );
   }
 
@@ -117,6 +88,7 @@ export const Baby = () => {
         </Tile>
       ) : (
         <Tile tone="primary" className={styles.dominant}>
+          <CameraPreview stream={device.preview} className={styles.preview} />
           <h1 className={styles.heading}>{t("baby.waiting")}</h1>
           <p className={styles.name}>
             {t("baby.thisPhone")}: <bdi>{deviceName("baby")}</bdi>

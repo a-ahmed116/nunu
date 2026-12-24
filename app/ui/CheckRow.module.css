@@ -1,0 +1,31 @@
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+}
+
+.row + .row {
+  border-block-start: var(--grout-width) solid var(--grout);
+}
+
+.row > :first-child {
+  margin-block-start: 6px;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.label {
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+
+.detail {
+  font-size: var(--text-sm);
+  line-height: var(--line-body);
+}

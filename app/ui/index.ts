@@ -1,7 +1,9 @@
 export { Button } from "./Button";
+export { CheckRow } from "./CheckRow";
 export { CodeDisplay } from "./CodeDisplay";
 export { ConnectionNotice } from "./ConnectionNotice";
 export { CotIcon, PhoneWavesIcon } from "./icons";
+export { LevelMeter } from "./LevelMeter";
 export { Notice } from "./Notice";
 export { QrCanvas } from "./QrCanvas";
 export { Screen } from "./Screen";

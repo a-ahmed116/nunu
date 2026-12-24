@@ -17,8 +17,13 @@
   animation: pulse 4s ease-in-out infinite;
 }
 
-.offline {
+.offline,
+.fault {
   background-color: var(--fault);
+}
+
+.attention {
+  background-color: var(--attention);
 }
 
 .preparing,
@@ -27,7 +32,8 @@
   animation: pulse 2.4s ease-in-out infinite;
 }
 
-.unsupported {
+.unsupported,
+.unknown {
   background-color: var(--outline);
 }
 

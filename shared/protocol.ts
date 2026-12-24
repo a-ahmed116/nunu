@@ -15,6 +15,8 @@ export const MAX_NAME_LENGTH = 40;
 export const MAX_SDP_LENGTH = 60 * 1024;
 export const MAX_MESSAGE_BYTES = 64 * 1024;
 export const MAX_PEERS_LISTED = 10;
+export const CODE_TTL_MS = 60_000;
+export const RESUME_GRACE_MS = 30_000;
 
 export interface PushSubscriptionJson {
   endpoint: string;

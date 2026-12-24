@@ -3,7 +3,7 @@ import type { ConnectionState } from "../core/signaling";
 import { useI18n } from "../core/useI18n";
 import styles from "./StatusTile.module.css";
 
-export type StatusTileState = OfflineState | "live" | "connecting" | "searching" | "offline";
+export type StatusTileState = OfflineState | "live" | "connecting" | "searching" | "offline" | "attention" | "fault" | "unknown";
 
 interface StatusTileProps {
   state: StatusTileState;

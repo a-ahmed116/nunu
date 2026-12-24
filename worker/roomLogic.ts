@@ -1,5 +1,7 @@
-import type {
-  ClientMessage,
+import {
+  CODE_TTL_MS,
+  RESUME_GRACE_MS,
+  type ClientMessage,
   ErrorCode,
   Lang,
   PeerListItem,
@@ -8,8 +10,7 @@ import type {
   ServerMessage,
 } from "../shared/protocol";
 
-export const CODE_TTL_MS = 60_000;
-export const RESUME_GRACE_MS = 30_000;
+export { CODE_TTL_MS, RESUME_GRACE_MS };
 export const MAX_PARENTS_PER_BABY = 3;
 export const MAX_SOCKETS = 10;
 export const MESSAGES_PER_MINUTE = 30;
@@ -29,12 +30,8 @@ export interface PeerState {
   lang: Lang;
   visible: boolean;
   sessionWith: string[];
+  lost: Record<string, number>;
   pending: PendingCode | null;
-}
-
-export interface GraceEntry {
-  peer: PeerState;
-  until: number;
 }
 
 export interface RateState {
@@ -46,7 +43,6 @@ export interface RateState {
 
 export interface RoomState {
   peers: Record<string, PeerState>;
-  grace: Record<string, GraceEntry>;
   rate: Record<string, RateState>;
 }
 
@@ -70,7 +66,7 @@ interface Draft {
 
 type HelloMessage = Extract<ClientMessage, { t: "hello" }>;
 
-export const emptyRoomState = (): RoomState => ({ peers: {}, grace: {}, rate: {} });
+export const emptyRoomState = (): RoomState => ({ peers: {}, rate: {} });
 
 export const randomCode = (): string => {
   const limit = 4_294_960_000;
@@ -87,16 +83,25 @@ const send = (draft: Draft, to: string, message: ServerMessage): void => {
 
 const sendError = (draft: Draft, to: string, code: ErrorCode): void => send(draft, to, { t: "error", code });
 
+const forget = (peer: PeerState, id: string): void => {
+  peer.sessionWith = peer.sessionWith.filter((other) => other !== id);
+  delete peer.lost[id];
+};
+
+const activeCount = (peer: PeerState): number => peer.sessionWith.filter((id) => peer.lost[id] === undefined).length;
+
 const pruneDangling = (draft: Draft): void => {
   const { s } = draft;
-  const known = (id: string): boolean => s.peers[id] !== undefined || s.grace[id] !== undefined;
   for (const peer of Object.values(s.peers)) {
-    const kept = peer.sessionWith.filter(known);
+    const kept = peer.sessionWith.filter((id) => s.peers[id] !== undefined || peer.lost[id] !== undefined);
     if (kept.length !== peer.sessionWith.length) {
       peer.sessionWith = kept;
       draft.dirty = true;
     }
-    if (peer.pending && !known(peer.pending.parentId)) {
+    for (const id of Object.keys(peer.lost)) {
+      if (!peer.sessionWith.includes(id)) delete peer.lost[id];
+    }
+    if (peer.pending && s.peers[peer.pending.parentId] === undefined) {
       send(draft, peer.id, { t: "cancelled", with: peer.pending.parentId });
       peer.pending = null;
       draft.dirty = true;
@@ -111,7 +116,7 @@ const open = (state: RoomState, now: number, makeCode: () => string = randomCode
 };
 
 const isBusy = (peer: PeerState): boolean =>
-  peer.role === "baby" && (peer.sessionWith.length >= MAX_PARENTS_PER_BABY || peer.pending !== null);
+  peer.role === "baby" && (activeCount(peer) >= MAX_PARENTS_PER_BABY || peer.pending !== null);
 
 export const peerList = (state: RoomState, forId: string): PeerListItem[] =>
   Object.values(state.peers)
@@ -129,15 +134,13 @@ const finish = (draft: Draft): LogicResult => {
   return { state: draft.s, out: draft.out };
 };
 
-const findPeer = (s: RoomState, id: string): PeerState | undefined => s.peers[id] ?? s.grace[id]?.peer;
-
 const unlink = (s: RoomState, a: string, b: string): void => {
   for (const [from, to] of [
     [a, b],
     [b, a],
   ] as const) {
-    const peer = findPeer(s, from);
-    if (peer) peer.sessionWith = peer.sessionWith.filter((id) => id !== to);
+    const peer = s.peers[from];
+    if (peer) forget(peer, to);
   }
 };
 
@@ -150,7 +153,7 @@ const cancelPendingInvolving = (draft: Draft, id: string): void => {
       draft.dirty = true;
     }
   }
-  const leaving = findPeer(s, id);
+  const leaving = s.peers[id];
   if (leaving?.pending) {
     send(draft, leaving.pending.parentId, { t: "cancelled", with: id });
     leaving.pending = null;
@@ -161,10 +164,7 @@ const cancelPendingInvolving = (draft: Draft, id: string): void => {
 const dropIdentity = (draft: Draft, id: string): void => {
   const { s } = draft;
   cancelPendingInvolving(draft, id);
-  for (const peer of Object.values(s.peers)) {
-    peer.sessionWith = peer.sessionWith.filter((other) => other !== id);
-  }
-  delete s.grace[id];
+  for (const peer of Object.values(s.peers)) forget(peer, id);
   delete s.peers[id];
   delete s.rate[id];
   draft.dirty = true;
@@ -181,8 +181,13 @@ const expireDue = (draft: Draft): void => {
       draft.dirty = true;
     }
   }
-  for (const [id, entry] of Object.entries(s.grace)) {
-    if (entry.until <= now) dropIdentity(draft, id);
+  for (const peer of Object.values(s.peers)) {
+    for (const [id, lostAt] of Object.entries(peer.lost)) {
+      if (now - lostAt >= RESUME_GRACE_MS) {
+        forget(peer, id);
+        draft.dirty = true;
+      }
+    }
   }
 };
 
@@ -208,30 +213,43 @@ const consumeRate = (draft: Draft, id: string, isConnect: boolean): ErrorCode | 
 export const nextDeadline = (state: RoomState): number | null => {
   const deadlines = [
     ...Object.values(state.peers).flatMap((peer) => (peer.pending ? [peer.pending.expiresAt] : [])),
-    ...Object.values(state.grace).map((entry) => entry.until),
+    ...Object.values(state.peers).flatMap((peer) => Object.values(peer.lost).map((lostAt) => lostAt + RESUME_GRACE_MS)),
   ];
   return deadlines.length > 0 ? Math.min(...deadlines) : null;
 };
 
 export const handleHello = (state: RoomState, hello: HelloMessage, kind: RoomKind, now: number): LogicResult => {
   const draft = open(state, now);
+  expireDue(draft);
   const { s } = draft;
-  const previous = findPeer(s, hello.id);
+  const previous = s.peers[hello.id];
   if (previous && previous.role !== hello.role) dropIdentity(draft, hello.id);
-  const resumed = findPeer(s, hello.id);
-  delete s.grace[hello.id];
+  const resumed = s.peers[hello.id];
+  const sessionWith = resumed ? [...resumed.sessionWith] : [];
+  const lost = resumed ? { ...resumed.lost } : {};
+  for (const other of Object.values(s.peers)) {
+    if (other.id === hello.id || other.lost[hello.id] === undefined) continue;
+    if (other.role === "baby" && activeCount(other) >= MAX_PARENTS_PER_BABY) continue;
+    delete other.lost[hello.id];
+    if (!sessionWith.includes(other.id)) sessionWith.push(other.id);
+  }
   s.peers[hello.id] = {
     id: hello.id,
     role: hello.role,
     name: hello.name,
     lang: hello.lang,
     visible: hello.visible,
-    sessionWith: resumed ? resumed.sessionWith.filter((id) => findPeer(s, id) !== undefined) : [],
+    sessionWith,
+    lost,
     pending: resumed?.pending ?? null,
   };
   send(draft, hello.id, { t: "welcome", id: hello.id, room: kind });
+  for (const partner of sessionWith) {
+    if (s.peers[partner] === undefined || lost[partner] !== undefined) continue;
+    send(draft, hello.id, { t: "accepted", with: partner });
+    send(draft, partner, { t: "accepted", with: hello.id });
+  }
   draft.dirty = true;
-  expireDue(draft);
   return finish(draft);
 };
 
@@ -241,7 +259,7 @@ const connect = (draft: Draft, sender: PeerState, to: string): void => {
   if (sender.role !== "parent") return sendError(draft, sender.id, "bad_message");
   if (!baby || baby.role !== "baby") return sendError(draft, sender.id, "unknown_peer");
   if (sender.sessionWith.includes(baby.id)) return sendError(draft, sender.id, "bad_message");
-  if (baby.sessionWith.length >= MAX_PARENTS_PER_BABY) return sendError(draft, sender.id, "baby_full");
+  if (activeCount(baby) >= MAX_PARENTS_PER_BABY) return sendError(draft, sender.id, "baby_full");
   const parentBusy = Object.values(s.peers).some((peer) => peer.pending?.parentId === sender.id);
   if (baby.pending || parentBusy) return sendError(draft, sender.id, "pending_code");
   const expiresAt = now + CODE_TTL_MS;
@@ -372,10 +390,13 @@ export const handleClose = (state: RoomState, id: string, now: number): LogicRes
   expireDue(draft);
   const peer = draft.s.peers[id];
   if (!peer) return finish(draft);
+  cancelPendingInvolving(draft, id);
   delete draft.s.peers[id];
-  draft.s.grace[id] = { peer, until: now + RESUME_GRACE_MS };
-  for (const partner of peer.sessionWith) {
-    send(draft, partner, { t: "peer-left", id, clean: false });
+  for (const partnerId of peer.sessionWith) {
+    const partner = draft.s.peers[partnerId];
+    if (!partner) continue;
+    partner.lost[id] = now;
+    send(draft, partnerId, { t: "peer-left", id, clean: false });
   }
   draft.dirty = true;
   return finish(draft);

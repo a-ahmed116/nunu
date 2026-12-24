@@ -1,25 +1,30 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
+import { playTestTone, setAudioSessionType } from "../../core/audio";
 import { useConnectStore } from "../../core/connectStore";
 import { readQrTokenFromUrl } from "../../core/qr";
 import { ROUTES } from "../../core/routes";
 import { useI18n } from "../../core/useI18n";
-import { Button, CodeDisplay, ConnectionNotice, Screen, StatusTile, Tile, connectionTileState } from "../../ui";
+import { Button, CodeDisplay, ConnectionNotice, Notice, Screen, Tile, connectionTileState } from "../../ui";
 import styles from "./Parent.module.css";
 import { ParentNearby } from "./ParentNearby";
 import { ParentScanner } from "./ParentScanner";
+import { ParentWatching } from "./ParentWatching";
 
 export const Parent = () => {
-  const { t, tf } = useI18n();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [qrToken, setQrToken] = useState<string | null>(() => readQrTokenFromUrl(searchParams.toString()));
   const [scanning, setScanning] = useState(false);
+  const [soundBlocked, setSoundBlocked] = useState(false);
   const join = useConnectStore((state) => state.join);
   const leave = useConnectStore((state) => state.leave);
   const connection = useConnectStore((state) => state.connection);
   const peers = useConnectStore((state) => state.peers);
   const names = useConnectStore((state) => state.names);
+  const links = useConnectStore((state) => state.links);
+  const streams = useConnectStore((state) => state.streams);
   const pending = useConnectStore((state) => state.pending);
   const partners = useConnectStore((state) => state.partners);
   const outcome = useConnectStore((state) => state.outcome);
@@ -37,6 +42,20 @@ export const Parent = () => {
     setScanning(false);
     setQrToken(token);
   }, []);
+
+  const handleConnect = useCallback(
+    async (babyId: string) => {
+      setSoundBlocked(false);
+      setAudioSessionType("playback");
+      if (!(await playTestTone())) {
+        setSoundBlocked(true);
+        return;
+      }
+      if (useConnectStore.getState().connection !== "open") return;
+      connectTo(babyId);
+    },
+    [connectTo],
+  );
 
   const status = connectionTileState(connection);
 
@@ -65,21 +84,14 @@ export const Parent = () => {
   }
 
   if (partners.length > 0) {
-    const babyName = names[partners[0] ?? ""] ?? t("names.baby");
+    const babyId = partners[0] ?? "";
     return (
-      <Screen status={status}>
-        <ConnectionNotice />
-        <Tile tone="primary" className={styles.dominant}>
-          <h1 className={styles.heading}>{tf("parent.connectedTo", { name: babyName })}</h1>
-          <div className={styles.statusRow}>
-            <StatusTile state={status} />
-            <span>{t(`status.${status}`)}</span>
-          </div>
-        </Tile>
-        <Button variant="text" className={styles.isolated} onClick={() => partners.forEach((id) => end(id))}>
-          {t("common.end")}
-        </Button>
-      </Screen>
+      <ParentWatching
+        babyName={names[babyId] ?? t("names.baby")}
+        link={links[babyId] ?? "connecting"}
+        stream={streams[babyId] ?? null}
+        onEnd={() => partners.forEach((id) => end(id))}
+      />
     );
   }
 
@@ -100,9 +112,10 @@ export const Parent = () => {
   return (
     <Screen status={status}>
       <ConnectionNotice />
+      {soundBlocked ? <Notice>{t("parent.soundBlocked")}</Notice> : null}
       <ParentNearby
         babies={peers.filter((peer) => peer.role === "baby")}
-        onConnect={connectTo}
+        onConnect={(babyId) => void handleConnect(babyId)}
         onUseQr={() => setScanning(true)}
       />
       <Button variant="text" className={styles.isolated} onClick={() => navigate(ROUTES.HOME)}>

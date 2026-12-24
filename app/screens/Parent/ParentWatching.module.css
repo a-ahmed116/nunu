@@ -1,0 +1,73 @@
+.watch {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  padding-block-end: calc(var(--space-3) + env(safe-area-inset-bottom));
+  background: var(--black-ground);
+}
+
+.video {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+  background: var(--black-ground);
+}
+
+.top,
+.center,
+.bottom {
+  position: relative;
+  z-index: 1;
+}
+
+.top {
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+
+.statusLine {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.statusText {
+  font-size: var(--text-body);
+  font-weight: 700;
+}
+
+.babyName {
+  min-inline-size: 0;
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--grout-width);
+}
+
+.centerText {
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+
+.bottom {
+  flex-direction: row;
+  justify-content: flex-end;
+  padding: var(--space-3);
+}
+
+.end {
+  min-inline-size: 120px;
+}

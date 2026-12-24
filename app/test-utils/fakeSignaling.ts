@@ -28,6 +28,7 @@ export const createFakeSignaling = (): FakeSignaling => {
       return () => stateListeners.delete(listener);
     },
     getState: () => state,
+    dropConnection: () => undefined,
     close: () => undefined,
   };
 

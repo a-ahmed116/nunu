@@ -9,6 +9,10 @@ import { Parent } from "./Parent";
 let fake: FakeSignaling;
 
 vi.mock("../../core/signaling", () => ({ createSignaling: () => fake.client }));
+vi.mock("../../core/audio", () => ({
+  setAudioSessionType: () => undefined,
+  playTestTone: async () => true,
+}));
 
 const BABY_ONE = "00000000-0000-4000-8000-0000000000b1";
 const BABY_TWO = "00000000-0000-4000-8000-0000000000b2";

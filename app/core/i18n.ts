@@ -78,3 +78,18 @@ export const tf = (key: string, params: Record<string, string | number>): string
     const value = params[name];
     return value === undefined ? match : `${ISOLATE_START}${value}${ISOLATE_END}`;
   });
+
+export type PluralCategory = "one" | "two" | "few" | "other";
+
+export const pluralCategory = (count: number, language: Language = currentLanguage): PluralCategory => {
+  if (count === 1) return "one";
+  if (language === "ar" && count === 2) return "two";
+  if (language === "ar" && count >= 3 && count <= 10) return "few";
+  return "other";
+};
+
+export const tp = (key: string, count: number): string => {
+  const specific = `${key}.${pluralCategory(count)}`;
+  const resolved = lookup(dictionaries[currentLanguage], specific) === undefined ? `${key}.other` : specific;
+  return tf(resolved, { n: count });
+};

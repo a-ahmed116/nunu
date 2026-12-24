@@ -31,6 +31,8 @@
 }
 
 :root {
+  --black-ground: #000000;
+  --black-text: #eef2f4;
   --text-on-primary: #f5f7fa;
   --radius-tile: 6px;
   --grout-width: 2px;

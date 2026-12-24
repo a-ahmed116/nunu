@@ -34,8 +34,6 @@
     "notMedical": "Nunu is not a medical device."
   },
   "baby": {
-    "title": "Baby phone",
-    "readyHint": "Leave this phone beside the cot, plugged in.",
     "start": "Start",
     "waiting": "Waiting for a parent phone",
     "thisPhone": "This phone",
@@ -46,12 +44,49 @@
     "qrFailed": "Couldn't make the QR code. Try again.",
     "requestTitle": "A parent phone wants to connect",
     "expiresIn": "This code expires in {n} s",
-    "connected": "Connected",
-    "parentPhones": "Parent phones",
     "outcome": {
       "expired": "The last request timed out.",
       "cancelled": "The parent phone cancelled the request.",
       "declined": "The request was declined."
+    },
+    "setupTitle": "Set up the baby phone",
+    "starting": "Starting…",
+    "useFront": "Use front camera",
+    "useBack": "Use back camera",
+    "previewLabel": "Camera preview",
+    "checks": {
+      "charging": {
+        "label": "Charging",
+        "charging": "Plugged in",
+        "notCharging": "Not plugged in — plug it in to keep it running",
+        "unknown": "Can't tell on this phone"
+      },
+      "camera": {
+        "label": "Camera and microphone",
+        "allowed": "Allowed",
+        "prompt": "Tap Start, then Allow",
+        "deniedAndroid": "Camera is blocked for this site. Tap the icon next to the address and allow the camera, then tap Start.",
+        "deniedIphone": "Tap Start again and choose Allow.",
+        "notFound": "No camera was found on this phone. Use the other phone as the baby phone.",
+        "inUse": "Another app is using the camera. Close it, then tap Start.",
+        "unknown": "The camera didn't start. Tap Start to try again."
+      },
+      "screen": {
+        "label": "Screen stays on",
+        "ok": "Will stay on",
+        "fault": "This phone won't keep its screen on. Plug it in; if it still turns off, use the other phone as the baby phone."
+      }
+    },
+    "running": {
+      "show": "Show the camera preview",
+      "connected": {
+        "one": "Connected to 1 parent phone",
+        "two": "Connected to {n} parent phones",
+        "few": "Connected to {n} parent phones",
+        "other": "Connected to {n} parent phones"
+      },
+      "screenHeld": "Screen is staying on",
+      "screenNotHeld": "Screen may turn off"
     }
   },
   "parent": {
@@ -61,12 +96,22 @@
     "useQr": "Use QR code",
     "codeTitle": "Check that the baby phone shows the same code",
     "codeWaiting": "Waiting for the baby phone to accept…",
-    "connectedTo": "Connected to {name}",
     "outcome": {
       "declined": "The baby phone declined.",
       "expired": "The code expired.",
       "cancelled": "The baby phone is no longer available."
-    }
+    },
+    "link": {
+      "connecting": "Connecting…",
+      "live": "Live",
+      "reconnecting": "Reconnecting…",
+      "lost": "Connection lost"
+    },
+    "waitingVideo": "Waiting for video…",
+    "tapToHear": "Tap to hear the baby",
+    "soundLevel": "Sound level",
+    "videoLabel": "Live video from the baby phone",
+    "soundBlocked": "Sound is blocked. Turn the volume up and tap Connect again."
   },
   "scanner": {
     "title": "Point the camera at the QR code on the baby phone",
@@ -91,6 +136,9 @@
     "live": "Connected",
     "connecting": "Connecting",
     "searching": "Searching",
-    "offline": "Not connected"
+    "offline": "Not connected",
+    "attention": "Needs attention",
+    "fault": "Problem",
+    "unknown": "Unknown"
   }
 }

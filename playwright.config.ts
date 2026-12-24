@@ -12,6 +12,13 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}`,
     channel: process.env.PW_CHANNEL || undefined,
     trace: "retain-on-failure",
+    launchOptions: {
+      args: [
+        "--use-fake-ui-for-media-stream",
+        "--use-fake-device-for-media-stream",
+        "--autoplay-policy=no-user-gesture-required",
+      ],
+    },
   },
   webServer: {
     command: `npm run dev -- --port ${PORT} --strictPort`,

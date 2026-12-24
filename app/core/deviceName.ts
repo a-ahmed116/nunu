@@ -9,6 +9,8 @@ export const detectDevice = (userAgent: string): DeviceKind => {
   return "other";
 };
 
+export const currentDevice = (): DeviceKind => detectDevice(navigator.userAgent);
+
 export const deviceName = (role: Role, userAgent: string = navigator.userAgent): string => {
   const label = t(`names.${role}`);
   const device = detectDevice(userAgent);

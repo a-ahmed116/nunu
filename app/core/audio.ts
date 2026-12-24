@@ -1,0 +1,121 @@
+export type AudioSessionKind = "playback" | "play-and-record";
+
+interface AudioSessionApi {
+  type: string;
+}
+
+interface AudioSessionNavigator {
+  audioSession?: AudioSessionApi;
+}
+
+export interface BabyMix {
+  outputTrack: MediaStreamTrack;
+  context: AudioContext;
+  playBuffer: (buffer: AudioBuffer) => void;
+  close: () => void;
+}
+
+export interface LevelMeter {
+  read: () => number;
+  close: () => void;
+}
+
+const TONE_FREQUENCY_HZ = 440;
+const TONE_DURATION_S = 0.3;
+const TONE_GAIN = 0.05;
+const METER_FLOOR_DB = -60;
+
+let sharedContext: AudioContext | null = null;
+
+const getContext = (): AudioContext | null => {
+  if (typeof AudioContext === "undefined") return null;
+  sharedContext ??= new AudioContext();
+  return sharedContext;
+};
+
+export const setAudioSessionType = (type: AudioSessionKind): void => {
+  const session = (navigator as Navigator & AudioSessionNavigator).audioSession;
+  if (session) session.type = type;
+};
+
+export const unlockAudio = async (): Promise<AudioContext | null> => {
+  const context = getContext();
+  if (!context) return null;
+  if (context.state !== "running") {
+    try {
+      await context.resume();
+    } catch {
+      return null;
+    }
+  }
+  return context.state === "running" ? context : null;
+};
+
+export const createBabyMix = async (micStream: MediaStream): Promise<BabyMix> => {
+  const context = await unlockAudio();
+  if (!context) throw new Error("audio_blocked");
+  const source = context.createMediaStreamSource(micStream);
+  const destination = context.createMediaStreamDestination();
+  source.connect(destination);
+  const outputTrack = destination.stream.getAudioTracks()[0];
+  if (!outputTrack) throw new Error("audio_no_output");
+  return {
+    outputTrack,
+    context,
+    playBuffer: (buffer) => {
+      const player = context.createBufferSource();
+      player.buffer = buffer;
+      player.connect(destination);
+      player.start();
+    },
+    close: () => {
+      source.disconnect();
+      outputTrack.stop();
+    },
+  };
+};
+
+export const createLevelMeter = (stream: MediaStream): LevelMeter | null => {
+  const context = getContext();
+  if (!context || stream.getAudioTracks().length === 0) return null;
+  const source = context.createMediaStreamSource(stream);
+  const analyser = context.createAnalyser();
+  analyser.fftSize = 1024;
+  source.connect(analyser);
+  const samples = new Float32Array(analyser.fftSize);
+  return {
+    read: () => {
+      analyser.getFloatTimeDomainData(samples);
+      let sum = 0;
+      for (const sample of samples) sum += sample * sample;
+      const rms = Math.sqrt(sum / samples.length);
+      const decibels = 20 * Math.log10(Math.max(rms, 1e-6));
+      return Math.min(1, Math.max(0, (decibels - METER_FLOOR_DB) / -METER_FLOOR_DB));
+    },
+    close: () => {
+      source.disconnect();
+      analyser.disconnect();
+    },
+  };
+};
+
+export const playTestTone = async (): Promise<boolean> => {
+  const context = await unlockAudio();
+  if (!context) return false;
+  const oscillator = context.createOscillator();
+  const gain = context.createGain();
+  const start = context.currentTime;
+  oscillator.frequency.value = TONE_FREQUENCY_HZ;
+  gain.gain.setValueAtTime(0, start);
+  gain.gain.linearRampToValueAtTime(TONE_GAIN, start + 0.03);
+  gain.gain.linearRampToValueAtTime(0, start + TONE_DURATION_S);
+  oscillator.connect(gain);
+  gain.connect(context.destination);
+  oscillator.addEventListener("ended", () => {
+    oscillator.disconnect();
+    gain.disconnect();
+  });
+  oscillator.start(start);
+  oscillator.stop(start + TONE_DURATION_S);
+  return true;
+};

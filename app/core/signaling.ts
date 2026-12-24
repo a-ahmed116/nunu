@@ -26,6 +26,7 @@ export interface SignalingClient {
   subscribe: (listener: (message: ServerMessage) => void) => () => void;
   subscribeState: (listener: (state: ConnectionState) => void) => () => void;
   getState: () => ConnectionState;
+  dropConnection: () => void;
   close: () => void;
 }
 
@@ -33,6 +34,7 @@ export const PING_INTERVAL_MS = 5000;
 export const RECONNECT_MIN_MS = 500;
 export const RECONNECT_MAX_MS = 5000;
 const CLOSE_ROOM_FULL = 4001;
+const CLOSE_DEBUG_DROP = 4002;
 
 const socketUrl = (qrToken: string | undefined): string => {
   const protocol = location.protocol === "https:" ? "wss:" : "ws:";
@@ -130,6 +132,7 @@ export const createSignaling = (options: SignalingOptions): SignalingClient => {
   return {
     send,
     getState: () => state,
+    dropConnection: () => socket?.close(CLOSE_DEBUG_DROP, "debug"),
     subscribe: (listener) => {
       messageListeners.add(listener);
       return () => messageListeners.delete(listener);

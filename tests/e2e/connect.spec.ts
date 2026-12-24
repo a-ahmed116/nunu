@@ -37,7 +37,7 @@ test.describe("connecting two phones", () => {
     await Promise.all(openContexts.splice(0).map((context) => context.close()));
   });
 
-  test("parent connects, baby accepts, both show Connected", async ({ browser }) => {
+  test("parent connects, baby accepts, both go live", async ({ browser }) => {
     const baby = await startBaby(browser);
     const parent = await openPhone(browser, "/parent");
     await connectFromParent(parent);
@@ -45,8 +45,8 @@ test.describe("connecting two phones", () => {
 
     await baby.getByRole("button", { name: "Accept" }).click();
 
-    await expect(baby.getByRole("heading", { name: "Connected" })).toBeVisible();
-    await expect(parent.getByRole("heading", { name: /^Connected to/ })).toBeVisible();
+    await expect(baby.getByRole("button", { name: "Show the camera preview" })).toBeVisible();
+    await expect(parent.getByRole("button", { name: "End" })).toBeVisible();
   });
 
   test("baby declines and the parent is told", async ({ browser }) => {
@@ -77,7 +77,7 @@ test.describe("connecting two phones", () => {
 
     await baby.getByRole("button", { name: "Accept" }).click();
 
-    await expect(baby.getByRole("heading", { name: "Connected" })).toBeVisible();
-    await expect(parent.getByRole("heading", { name: /^Connected to/ })).toBeVisible();
+    await expect(baby.getByRole("button", { name: "Show the camera preview" })).toBeVisible();
+    await expect(parent.getByRole("button", { name: "End" })).toBeVisible();
   });
 });

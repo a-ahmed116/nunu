@@ -224,9 +224,9 @@ Seven phases, each ending in something that runs on real phones.
 
 **2. Live video and sound**
 
-- [ ] Camera and mic, WebRTC with `stun.cloudflare.com`, Baby and Parent screens
-- [ ] Wake lock, audio session modes, startup check, reconnect after short drops
-- [ ] Dark baby screen with moving dot
+- [x] Camera and mic, WebRTC with local candidates only (no STUN, see DECISIONS.md), Baby and Parent screens
+- [x] Wake lock, audio session modes, startup check, reconnect after short drops
+- [x] Dark baby screen with moving dot
 
 * Done when: a 2-hour session on Android ↔ iPhone in both directions runs with under 0.5 s delay and no screen turning off.
 

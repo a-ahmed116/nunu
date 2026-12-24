@@ -206,11 +206,11 @@ describe("rate limiting", () => {
   });
 });
 
-describe("lost grace memory", () => {
-  it("prunes session references to phones that are neither live nor in grace", () => {
+describe("lost memory", () => {
+  it("prunes session references to phones that are neither live nor remembered as lost", () => {
     const state = connected();
-    const lost: RoomState = { ...state, peers: { [BABY]: state.peers[BABY]! } };
-    const tick = handleTick(lost, T0 + 1);
+    const orphaned: RoomState = { ...state, peers: { [BABY]: state.peers[BABY]! } };
+    const tick = handleTick(orphaned, T0 + 1);
     expect(tick.state.peers[BABY]?.sessionWith).toEqual([]);
   });
 });
@@ -220,7 +220,6 @@ describe("leaving", () => {
     const left = send(connected(), PARENT, { t: "bye" });
     expect(messagesTo(left.out, BABY, "peer-left")).toEqual([{ t: "peer-left", id: PARENT, clean: true }]);
     expect(left.state.peers[PARENT]).toBeUndefined();
-    expect(left.state.grace[PARENT]).toBeUndefined();
     expect(left.state.peers[BABY]?.sessionWith).toEqual([]);
   });
 
@@ -238,24 +237,70 @@ describe("leaving", () => {
     expect(ended.state.peers[PARENT]).toBeDefined();
   });
 
-  it("an unclean close notifies partners with clean false and keeps the session for 30 s", () => {
+  it("an unclean close notifies partners with clean false and remembers the lost phone on the partner", () => {
     const closed = handleClose(connected(), PARENT, T0 + 100);
     expect(messagesTo(closed.out, BABY, "peer-left")).toEqual([{ t: "peer-left", id: PARENT, clean: false }]);
     expect(closed.state.peers[PARENT]).toBeUndefined();
     expect(closed.state.peers[BABY]?.sessionWith).toEqual([PARENT]);
+    expect(closed.state.peers[BABY]?.lost).toEqual({ [PARENT]: T0 + 100 });
     expect(nextDeadline(closed.state)).toBe(T0 + 100 + RESUME_GRACE_MS);
     const listForBaby = messagesTo(closed.out, BABY, "peers")[0];
     if (listForBaby?.t !== "peers") throw new Error("expected peers");
     expect(listForBaby.list).toEqual([]);
   });
 
-  it("the same clientId reconnecting within 30 s keeps its session", () => {
+  it("the same clientId reconnecting within 30 s restores the pair and tells both sides", () => {
     const closed = handleClose(connected(), PARENT, T0 + 100);
     const back = join(closed.state, PARENT, "parent", T0 + 10_000);
     expect(back.state.peers[PARENT]?.sessionWith).toEqual([BABY]);
-    expect(back.state.grace[PARENT]).toBeUndefined();
+    expect(back.state.peers[BABY]?.lost).toEqual({});
+    expect(messagesTo(back.out, PARENT, "accepted")).toEqual([{ t: "accepted", with: BABY }]);
+    expect(messagesTo(back.out, BABY, "accepted")).toEqual([{ t: "accepted", with: PARENT }]);
     const offer = send(back.state, PARENT, { t: "offer", to: BABY, sdp: "v=0" }, T0 + 10_100);
     expect(messagesTo(offer.out, BABY, "offer")).toHaveLength(1);
+  });
+
+  it("a baby that drops uncleanly is restored the same way from the parent's memory", () => {
+    const closed = handleClose(connected(), BABY, T0 + 100);
+    expect(messagesTo(closed.out, PARENT, "peer-left")).toEqual([{ t: "peer-left", id: BABY, clean: false }]);
+    const back = join(closed.state, BABY, "baby", T0 + 5000);
+    expect(back.state.peers[BABY]?.sessionWith).toEqual([PARENT]);
+    expect(messagesTo(back.out, PARENT, "accepted")).toEqual([{ t: "accepted", with: BABY }]);
+  });
+
+  it("restores the pair after a simulated hibernation that keeps only attachments", () => {
+    const closed = handleClose(connected(), PARENT, T0 + 100);
+    const fromAttachments: RoomState = { peers: JSON.parse(JSON.stringify(closed.state.peers)), rate: {} };
+    const back = join(fromAttachments, PARENT, "parent", T0 + 20_000);
+    expect(back.state.peers[PARENT]?.sessionWith).toEqual([BABY]);
+    expect(messagesTo(back.out, BABY, "accepted")).toEqual([{ t: "accepted", with: PARENT }]);
+  });
+
+  it("does not restore after 30 s and prunes the entry lazily on the next event", () => {
+    const closed = handleClose(connected(), PARENT, T0);
+    const late = join(closed.state, PARENT, "parent", T0 + RESUME_GRACE_MS + 1);
+    expect(late.state.peers[PARENT]?.sessionWith).toEqual([]);
+    expect(messagesTo(late.out, PARENT, "accepted")).toEqual([]);
+    expect(late.state.peers[BABY]?.sessionWith).toEqual([]);
+    expect(late.state.peers[BABY]?.lost).toEqual({});
+  });
+
+  it("does not show a baby busy because of a lost parent", () => {
+    let state = room([BABY, "baby"], [PARENT, "parent"], [PARENT_2, "parent"], [PARENT_3, "parent"], [PARENT_4, "parent"]);
+    for (const parent of [PARENT, PARENT_2, PARENT_3]) {
+      const asked = send(state, parent, { t: "connect", to: BABY });
+      state = send(asked.state, BABY, { t: "accept", from: parent }).state;
+    }
+    expect(send(state, PARENT_4, { t: "connect", to: BABY }).out.map((o) => o.message)).toContainEqual({
+      t: "error",
+      code: "baby_full",
+    });
+    const closed = handleClose(state, PARENT_3, T0 + 10);
+    const list = messagesTo(closed.out, PARENT_4, "peers")[0];
+    if (list?.t !== "peers") throw new Error("expected peers");
+    expect(list.list.find((p) => p.id === BABY)?.busy).toBe(false);
+    const asked = send(closed.state, PARENT_4, { t: "connect", to: BABY }, T0 + 20);
+    expect(messagesTo(asked.out, PARENT_4, "code")).toHaveLength(1);
   });
 
   it("a reconnect while the old socket is still live replaces it and keeps the session", () => {
@@ -264,12 +309,20 @@ describe("leaving", () => {
     expect(messagesTo(again.out, BABY, "peer-left")).toEqual([]);
   });
 
-  it("drops the identity after 30 s without a reconnect", () => {
+  it("forgets the lost phone on the room alarm after 30 s", () => {
     const closed = handleClose(connected(), PARENT, T0);
     const tick = handleTick(closed.state, T0 + RESUME_GRACE_MS);
-    expect(tick.state.grace[PARENT]).toBeUndefined();
     expect(tick.state.peers[BABY]?.sessionWith).toEqual([]);
+    expect(tick.state.peers[BABY]?.lost).toEqual({});
+    expect(nextDeadline(tick.state)).toBeNull();
     const back = join(tick.state, PARENT, "parent", T0 + RESUME_GRACE_MS + 1);
     expect(back.state.peers[PARENT]?.sessionWith).toEqual([]);
+  });
+
+  it("ending a session with a lost partner forgets it", () => {
+    const closed = handleClose(connected(), PARENT, T0);
+    const ended = send(closed.state, BABY, { t: "end", with: PARENT }, T0 + 1000);
+    expect(ended.state.peers[BABY]?.sessionWith).toEqual([]);
+    expect(ended.state.peers[BABY]?.lost).toEqual({});
   });
 });

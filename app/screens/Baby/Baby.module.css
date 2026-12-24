@@ -93,3 +93,27 @@
 .spacer {
   flex: 1;
 }
+
+.checksTile {
+  padding-block: var(--space-2);
+}
+
+.checks {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.centered {
+  align-self: center;
+}
+
+.preview {
+  inline-size: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: var(--ground);
+  border-radius: var(--radius-tile);
+}

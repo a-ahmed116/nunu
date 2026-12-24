@@ -1,0 +1,21 @@
+.meter {
+  display: flex;
+  flex: 1;
+  gap: var(--grout-width);
+  min-inline-size: 0;
+}
+
+.segment,
+.lit {
+  flex: 1;
+  block-size: 16px;
+  border-radius: 2px;
+}
+
+.segment {
+  background: var(--grout);
+}
+
+.lit {
+  background: var(--live);
+}
