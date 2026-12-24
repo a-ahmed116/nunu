@@ -27,7 +27,7 @@
   --live: #1e7f7a;
   --attention: #8a5e0f;
   --fault: #b3261e;
-  --sheen: rgba(255, 255, 255, 0.35);
+  --sheen: rgba(255, 255, 255, 0.12);
 }
 
 :root {
