@@ -7,11 +7,22 @@
   background-image: linear-gradient(135deg, var(--sheen) 0%, transparent 55%);
 }
 
-.ready {
+.ready,
+.live {
   background-color: var(--live);
 }
 
-.preparing {
+.searching {
+  background-color: var(--live);
+  animation: pulse 4s ease-in-out infinite;
+}
+
+.offline {
+  background-color: var(--fault);
+}
+
+.preparing,
+.connecting {
   background-color: var(--attention);
   animation: pulse 2.4s ease-in-out infinite;
 }
@@ -31,7 +42,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .preparing {
+  .preparing,
+  .connecting,
+  .searching {
     animation: none;
   }
 }

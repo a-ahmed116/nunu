@@ -9,3 +9,5 @@ coverage
 .impeccable/live/runtime
 *.tsbuildinfo
 .impeccable/hook.cache.json
+test-results
+playwright-report

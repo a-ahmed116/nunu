@@ -1,0 +1,97 @@
+.title {
+  margin-block: var(--space-6) var(--space-2);
+  font-size: var(--text-title);
+  font-weight: 700;
+  line-height: var(--line-heading);
+  text-wrap: balance;
+}
+
+.list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--grout-width);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-block: var(--space-4);
+}
+
+.rowText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.rowName {
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+
+.rowNote {
+  font-size: var(--text-sm);
+}
+
+.dominant {
+  flex: 1;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  min-block-size: 280px;
+}
+
+.heading {
+  font-size: 32px;
+  font-weight: 700;
+  line-height: var(--line-heading);
+  text-wrap: balance;
+}
+
+.statusRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.codeTile {
+  gap: var(--space-2);
+}
+
+.codeLine {
+  font-size: var(--text-lead);
+  font-weight: 600;
+  text-align: center;
+}
+
+.video {
+  inline-size: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  background: var(--ground);
+  border-radius: var(--radius-tile);
+}
+
+.scanTile {
+  flex: 1;
+  gap: var(--space-4);
+  padding: var(--space-3);
+}
+
+.scanLine {
+  padding-inline: var(--space-2);
+  font-size: var(--text-lead);
+  font-weight: 600;
+}
+
+.isolated {
+  align-self: center;
+  margin-block-start: var(--space-6);
+}

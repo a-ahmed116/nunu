@@ -215,10 +215,10 @@ Seven phases, each ending in something that runs on real phones.
 
 **1. Connecting**
 
-- [ ] `Room` object with hibernating WebSockets, auto-response pings, attachments
-- [ ] Network key from IPv4 or IPv6 /64, HMAC-hashed
-- [ ] `peers`, `connect`, `code`, `accept`, `offer`, `answer`, `bye`, with limits
-- [ ] Nearby devices, Code and Accept screens; QR token flow
+- [x] `Room` object with hibernating WebSockets, auto-response pings, attachments
+- [x] Network key from IPv4 or IPv6 /64, HMAC-hashed
+- [x] `peers`, `connect`, `code`, `accept`, `offer`, `answer`, `bye`, with limits
+- [x] Nearby devices, Code and Accept screens; QR token flow
 
 * Done when: two phones on one Wi-Fi see each other within 2 s and connect after Accept; a third phone on another network never appears.
 

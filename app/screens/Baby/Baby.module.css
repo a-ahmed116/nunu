@@ -1,0 +1,95 @@
+.title {
+  margin-block: var(--space-6) var(--space-1);
+  font-size: var(--text-title);
+  font-weight: 700;
+  line-height: var(--line-heading);
+  text-wrap: balance;
+}
+
+.lead {
+  margin-block-end: var(--space-4);
+  font-size: var(--text-lead);
+  color: var(--text-secondary);
+}
+
+.dominant {
+  flex: 1;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  min-block-size: 280px;
+}
+
+.heading {
+  font-size: 36px;
+  font-weight: 700;
+  line-height: var(--line-heading);
+}
+
+.heading,
+.name {
+  text-wrap: balance;
+}
+
+.name {
+  font-size: var(--text-body);
+}
+
+.statusRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.qrTile {
+  flex: 1;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-4);
+  min-block-size: 280px;
+}
+
+.qrHint {
+  font-size: var(--text-body);
+  font-weight: 600;
+  text-align: center;
+}
+
+.requestTile {
+  gap: var(--space-2);
+  align-items: stretch;
+}
+
+.parentName {
+  font-size: var(--text-lead);
+  font-weight: 600;
+  text-align: center;
+}
+
+.countdown {
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.accept {
+  margin-block-start: var(--space-3);
+}
+
+.isolated {
+  align-self: center;
+  margin-block-start: var(--space-6);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-body);
+}
+
+.spacer {
+  flex: 1;
+}

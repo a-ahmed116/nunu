@@ -1,0 +1,42 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 48px;
+  padding-inline: var(--space-4);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+  text-decoration: none;
+  background: transparent;
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-tile);
+  cursor: pointer;
+}
+
+.button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.primary {
+  color: var(--text-on-primary);
+  background: var(--field-primary);
+  border-color: var(--field-primary);
+}
+
+.large {
+  min-block-size: 64px;
+  font-size: 20px;
+}
+
+.block {
+  inline-size: 100%;
+}
+
+.text {
+  border-color: transparent;
+  color: var(--text-secondary);
+  font-weight: 500;
+}

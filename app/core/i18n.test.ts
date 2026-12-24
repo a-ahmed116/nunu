@@ -1,6 +1,6 @@
 import ar from "../locales/ar.json";
 import en from "../locales/en.json";
-import { getLanguage, initLanguage, setLanguage, t } from "./i18n";
+import { getLanguage, initLanguage, setLanguage, t, tf } from "./i18n";
 
 const flattenKeys = (node: object, prefix = ""): string[] =>
   Object.entries(node).flatMap(([key, value]) =>
@@ -17,7 +17,7 @@ describe("i18n", () => {
     expect(getLanguage()).toBe("ar");
     expect(document.documentElement.lang).toBe("ar");
     expect(document.documentElement.dir).toBe("rtl");
-    expect(t("home.soon")).toBe("قريبًا");
+    expect(t("role.title")).toBe("لأي غرض هذا الهاتف؟");
   });
 
   it("switches to English, sets ltr, persists and updates the title", () => {
@@ -25,7 +25,7 @@ describe("i18n", () => {
     expect(document.documentElement.lang).toBe("en");
     expect(document.documentElement.dir).toBe("ltr");
     expect(localStorage.getItem("nunu.lang")).toBe("en");
-    expect(t("home.soon")).toBe("Coming soon");
+    expect(t("role.title")).toBe("What is this phone for?");
     expect(document.title).toBe("Nunu");
   });
 
@@ -33,6 +33,11 @@ describe("i18n", () => {
     localStorage.setItem("nunu.lang", "fr");
     initLanguage();
     expect(getLanguage()).toBe("ar");
+  });
+
+  it("fills placeholders with bidi-isolated values", () => {
+    setLanguage("en");
+    expect(tf("baby.expiresIn", { n: 42 })).toBe("This code expires in \u206842\u2069 s");
   });
 
   it("returns the key when it is missing everywhere", () => {

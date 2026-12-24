@@ -1,10 +1,16 @@
 import type { OfflineState } from "../core/offline";
+import type { ConnectionState } from "../core/signaling";
 import { useI18n } from "../core/useI18n";
 import styles from "./StatusTile.module.css";
 
+export type StatusTileState = OfflineState | "live" | "connecting" | "searching" | "offline";
+
 interface StatusTileProps {
-  state: OfflineState;
+  state: StatusTileState;
 }
+
+export const connectionTileState = (connection: ConnectionState): StatusTileState =>
+  connection === "open" ? "live" : connection === "connecting" ? "connecting" : "offline";
 
 export const StatusTile = ({ state }: StatusTileProps) => {
   const { t } = useI18n();

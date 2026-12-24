@@ -1,0 +1,85 @@
+import { act, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
+import { useConnectStore } from "../../core/connectStore";
+import { initLanguage, setLanguage } from "../../core/i18n";
+import { createFakeSignaling, type FakeSignaling } from "../../test-utils/fakeSignaling";
+import { Parent } from "./Parent";
+
+let fake: FakeSignaling;
+
+vi.mock("../../core/signaling", () => ({ createSignaling: () => fake.client }));
+
+const BABY_ONE = "00000000-0000-4000-8000-0000000000b1";
+const BABY_TWO = "00000000-0000-4000-8000-0000000000b2";
+
+const renderParent = (path = "/parent") =>
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <Parent />
+    </MemoryRouter>,
+  );
+
+describe("Parent screen", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    initLanguage();
+    setLanguage("en");
+    fake = createFakeSignaling();
+  });
+
+  afterEach(() => {
+    act(() => useConnectStore.getState().leave());
+  });
+
+  it("shows the empty state while no baby phone is listed", () => {
+    renderParent();
+    act(() => fake.emit({ t: "peers", list: [] }));
+    expect(screen.getByRole("heading", { name: "Baby phones nearby" })).toBeInTheDocument();
+    expect(screen.getByText("Open Nunu on the baby phone and tap Start")).toBeInTheDocument();
+    expect(screen.getByText("Searching…")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Use QR code" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
+  });
+
+  it("lists baby phones, disables busy ones and shows the code after Connect", async () => {
+    renderParent();
+    act(() =>
+      fake.emit({
+        t: "peers",
+        list: [
+          { id: BABY_ONE, role: "baby", name: "Baby phone (iPhone)", busy: false },
+          { id: BABY_TWO, role: "baby", name: "Baby phone (Android)", busy: true },
+          { id: "00000000-0000-4000-8000-0000000000a9", role: "parent", name: "Parent phone", busy: false },
+        ],
+      }),
+    );
+    expect(screen.queryByText("Open Nunu on the baby phone and tap Start")).toBeNull();
+    const rows = screen.getAllByRole("listitem");
+    expect(rows).toHaveLength(2);
+    expect(within(rows[0]!).getByText("Baby phone (iPhone)")).toBeInTheDocument();
+    expect(within(rows[0]!).queryByText("Busy")).toBeNull();
+    expect(within(rows[1]!).getByText("Busy")).toBeInTheDocument();
+    expect(within(rows[1]!).getByRole("button", { name: "Connect" })).toBeDisabled();
+
+    await userEvent.click(within(rows[0]!).getByRole("button", { name: "Connect" }));
+    expect(fake.sent).toContainEqual({ t: "connect", to: BABY_ONE });
+
+    act(() => fake.emit({ t: "code", code: "0427", with: BABY_ONE, role: "baby", expiresAt: Date.now() + 60_000 }));
+    expect(screen.getByText("Check that the baby phone shows the same code")).toBeInTheDocument();
+    const code = screen.getByText("0427");
+    expect(code).toHaveAttribute("dir", "ltr");
+    expect(code).toHaveAttribute("data-numeric");
+
+    act(() => fake.emit({ t: "declined", with: BABY_ONE }));
+    expect(screen.getByText("The baby phone declined.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(screen.getByRole("heading", { name: "Baby phones nearby" })).toBeInTheDocument();
+  });
+
+  it("tells the parent when the signaling server cannot be reached", () => {
+    renderParent();
+    act(() => fake.setConnection("closed"));
+    expect(screen.getByRole("alert")).toHaveTextContent("Can't reach Nunu. Check the internet connection.");
+  });
+});

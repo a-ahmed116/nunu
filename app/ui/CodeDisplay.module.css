@@ -1,0 +1,9 @@
+.code {
+  margin-block: var(--space-4);
+  font-size: calc(var(--text-display) * 1.6);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.12em;
+  text-align: center;
+  color: var(--text);
+}

@@ -16,10 +16,11 @@ export default defineConfig({
         },
       },
       {
+        resolve: { alias: { "cloudflare:workers": new URL("./worker/test/cloudflareWorkersStub.ts", import.meta.url).pathname } },
         test: {
           name: "worker",
           environment: "node",
-          include: ["worker/**/*.test.ts"],
+          include: ["worker/**/*.test.ts", "shared/**/*.test.ts"],
         },
       },
     ],

@@ -1,0 +1,12 @@
+.notice {
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--text);
+  background: var(--field-secondary);
+  border-inline-start: 4px solid var(--attention);
+  border-radius: var(--radius-tile);
+}
+
+.fault {
+  border-inline-start-color: var(--fault);
+}

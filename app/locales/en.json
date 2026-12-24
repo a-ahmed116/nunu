@@ -1,18 +1,96 @@
 {
-  "app": { "name": "Nunu" },
-  "lang": { "switch": "العربية" },
-  "theme": { "toLight": "Light mode", "toDark": "Dark mode" },
-  "home": {
-    "title": "Two phones become a baby monitor",
-    "subtitle": "On one Wi‑Fi, with no accounts and no recordings.",
-    "soon": "Coming soon",
-    "soonDetail": "This is a test version. It does not monitor your baby yet.",
+  "app": {
+    "name": "Nunu"
+  },
+  "lang": {
+    "switch": "العربية"
+  },
+  "theme": {
+    "toLight": "Light mode",
+    "toDark": "Dark mode"
+  },
+  "names": {
+    "baby": "Baby phone",
+    "parent": "Parent phone",
+    "iphone": "iPhone",
+    "android": "Android"
+  },
+  "common": {
+    "back": "Back",
+    "cancel": "Cancel",
+    "tryAgain": "Try again",
+    "end": "End",
+    "busy": "Busy",
+    "connect": "Connect",
+    "accept": "Accept",
+    "decline": "Decline"
+  },
+  "role": {
+    "title": "What is this phone for?",
+    "baby": "Baby phone",
+    "babyHint": "Stays by the cot, plugged in",
+    "parent": "Parent phone",
+    "parentHint": "Stays with you",
     "notMedical": "Nunu is not a medical device."
   },
-  "offline": {
-    "ready": "Ready to open without internet",
-    "preparing": "Getting ready to open without internet…",
-    "unsupported": "This browser can't open the app without internet"
+  "baby": {
+    "title": "Baby phone",
+    "readyHint": "Leave this phone beside the cot, plugged in.",
+    "start": "Start",
+    "waiting": "Waiting for a parent phone",
+    "thisPhone": "This phone",
+    "showQr": "Show QR code",
+    "hideQr": "Hide QR code",
+    "qrHint": "Scan with the parent phone in Nunu",
+    "qrLabel": "QR code to connect a parent phone",
+    "qrFailed": "Couldn't make the QR code. Try again.",
+    "requestTitle": "A parent phone wants to connect",
+    "expiresIn": "This code expires in {n} s",
+    "connected": "Connected",
+    "parentPhones": "Parent phones",
+    "outcome": {
+      "expired": "The last request timed out.",
+      "cancelled": "The parent phone cancelled the request.",
+      "declined": "The request was declined."
+    }
   },
-  "status": { "ready": "Ready", "preparing": "Getting ready", "unsupported": "Not supported" }
+  "parent": {
+    "nearbyTitle": "Baby phones nearby",
+    "emptyTitle": "Open Nunu on the baby phone and tap Start",
+    "searching": "Searching…",
+    "useQr": "Use QR code",
+    "codeTitle": "Check that the baby phone shows the same code",
+    "codeWaiting": "Waiting for the baby phone to accept…",
+    "connectedTo": "Connected to {name}",
+    "outcome": {
+      "declined": "The baby phone declined.",
+      "expired": "The code expired.",
+      "cancelled": "The baby phone is no longer available."
+    }
+  },
+  "scanner": {
+    "title": "Point the camera at the QR code on the baby phone",
+    "denied": "Nunu needs the camera to scan. Allow camera access and try again.",
+    "invalid": "This is not a Nunu QR code. Try again.",
+    "preview": "Camera preview"
+  },
+  "errors": {
+    "offline": "Can't reach Nunu. Check the internet connection.",
+    "rate_limited": "Too many requests. Wait a moment and try again.",
+    "room_full": "Too many phones on this network. Close Nunu on another phone and try again.",
+    "too_large": "That message was too large.",
+    "baby_full": "This baby phone already has 3 parent phones.",
+    "pending_code": "Another request is already waiting. Try again in a minute.",
+    "unknown_peer": "That phone is no longer here. Try again.",
+    "bad_message": "Something went wrong. Try again."
+  },
+  "status": {
+    "ready": "Ready",
+    "preparing": "Getting ready",
+    "unsupported": "Not supported",
+    "live": "Connected",
+    "connecting": "Connecting",
+    "searching": "Searching",
+    "offline": "Not connected"
+  }
 }

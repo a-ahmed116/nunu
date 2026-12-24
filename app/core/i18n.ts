@@ -69,3 +69,12 @@ export const initLanguage = (): void => {
   currentLanguage = readStoredLanguage();
   applyToDocument(currentLanguage);
 };
+
+const ISOLATE_START = "\u2068";
+const ISOLATE_END = "\u2069";
+
+export const tf = (key: string, params: Record<string, string | number>): string =>
+  t(key).replace(/\{(\w+)\}/g, (match, name: string) => {
+    const value = params[name];
+    return value === undefined ? match : `${ISOLATE_START}${value}${ISOLATE_END}`;
+  });
