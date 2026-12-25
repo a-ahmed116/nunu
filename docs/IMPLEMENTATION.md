@@ -232,9 +232,9 @@ Seven phases, each ending in something that runs on real phones.
 
 **3. Safety layer**
 
-- [ ] Connection watchdog and fault siren within 10 s
-- [ ] Camera, mic, wake lock and charging fault detection
-- [ ] Settings screen (safety notice removed by the owner, see DECISIONS.md)
+- [x] Connection watchdog and fault siren within 10 s
+- [x] Camera, mic, wake lock and charging fault detection
+- [x] Settings screen (safety notice removed by the owner, see DECISIONS.md)
 
 * Done when: each fault in the test list sounds the siren within 10 s and names itself.
 
