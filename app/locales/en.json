@@ -54,7 +54,8 @@
         "other": "Connected to {n} parent phones"
       },
       "screenNotHeld": "Screen may turn off",
-      "tapToShow": "Tap to show the camera"
+      "tapToShow": "Tap to show the camera",
+      "tapToStopFlash": "Tap to turn off the light"
     },
     "mediaError": {
       "title": "The camera didn't turn on",

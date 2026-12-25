@@ -7,7 +7,7 @@ const EXPOSURE_FROM = 0.4;
 const EXPOSURE_SPAN = 0.3;
 const NIGHT_LIGHT_FROM = 0.7;
 const NIGHT_LIGHT_SPAN = 0.3;
-const NIGHT_LIGHT_MAX_OPACITY = 0.9;
+const NIGHT_LIGHT_MAX_OPACITY = 1;
 
 export interface BabyLightState {
   light: number;
@@ -19,6 +19,7 @@ export interface BabyLight {
   setLevel: (level: number) => void;
   setTorch: (on: boolean) => void;
   getState: () => BabyLightState;
+  subscribeScreenFlash: (listener: (on: boolean) => void) => () => void;
   stop: () => void;
 }
 
@@ -37,6 +38,7 @@ export const createBabyLight = (videoTrack: MediaStreamTrack): BabyLight => {
   let exposure = 0;
   let torchOn = false;
   let torchTimer: number | undefined;
+  const screenFlashListeners = new Set<(on: boolean) => void>();
 
   const apply = async (constraint: Record<string, unknown>): Promise<boolean> => {
     try {
@@ -59,11 +61,14 @@ export const createBabyLight = (videoTrack: MediaStreamTrack): BabyLight => {
   };
 
   const setTorch = (on: boolean): void => {
-    if (!capabilities.torch) return;
     window.clearTimeout(torchTimer);
     if (on) torchTimer = window.setTimeout(() => setTorch(false), TORCH_AUTO_OFF_MS);
     if (!on && !torchOn) return;
     torchOn = on;
+    if (!capabilities.torch) {
+      screenFlashListeners.forEach((listener) => listener(on));
+      return;
+    }
     void apply({ torch: on }).then((applied) => {
       if (!applied && on) torchOn = false;
     });
@@ -74,9 +79,13 @@ export const createBabyLight = (videoTrack: MediaStreamTrack): BabyLight => {
     setTorch,
     getState: () => ({
       light,
-      torch: capabilities.torch ? (torchOn ? "on" : "off") : "unsupported",
+      torch: torchOn ? "on" : "off",
       exposure: range !== null,
     }),
+    subscribeScreenFlash: (listener) => {
+      screenFlashListeners.add(listener);
+      return () => screenFlashListeners.delete(listener);
+    },
     stop: () => {
       setLevel(0);
       setTorch(false);

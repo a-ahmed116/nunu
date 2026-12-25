@@ -20,6 +20,8 @@ export const Baby = () => {
   const partners = useConnectStore((state) => state.partners);
   const outcome = useConnectStore((state) => state.outcome);
   const lightLevel = useConnectStore((state) => state.lightLevel);
+  const screenFlash = useConnectStore((state) => state.screenFlash);
+  const stopFlash = useConnectStore((state) => state.stopFlash);
   const accept = useConnectStore((state) => state.accept);
   const decline = useConnectStore((state) => state.decline);
   const end = useConnectStore((state) => state.end);
@@ -86,6 +88,8 @@ export const Baby = () => {
         battery={device.battery}
         wakeState={device.wakeState ?? "refused"}
         lightLevel={lightLevel}
+        screenFlash={screenFlash}
+        onStopFlash={stopFlash}
         onEnd={() => {
           partners.forEach((id) => end(id));
           goHome();

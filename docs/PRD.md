@@ -98,7 +98,7 @@ The baby phone’s screen goes dark during a session so it doesn’t light the r
 - **Dark screen:** pure black with one tiny dim dot that shows it’s running; a tap shows the preview for 10 s. On OLED screens black gives off no light; on LCD screens a faint glow remains.
 - **Burn-in guard:** the dot moves a little every 2 minutes.
 - **Seeing in the dark:** the parent’s light slider first brightens the picture in software, then raises camera exposure (Android only), then fades in the baby phone’s screen as a soft red or warm night-light.
-- **Flash:** a separate button that turns off after 60 s. Point the phone so it lights a wall, never the baby.
+- **Flash:** a separate button that turns off after 60 s. Where the browser can’t use the camera flash (iOS 15, for example), the baby phone’s screen turns full white instead; a tap on it turns it off. Point the phone so it lights a wall, never the baby.
 
 The screen-awake hold is automatic; the app warns if the phone refuses it, for example in battery saver.
 

@@ -19,10 +19,21 @@ interface BabyRunningProps {
   battery: BatteryReading;
   wakeState: WakeState;
   lightLevel: number;
+  screenFlash: boolean;
+  onStopFlash: () => void;
   onEnd: () => void;
 }
 
-export const BabyRunning = ({ preview, parentCount, battery, wakeState, lightLevel, onEnd }: BabyRunningProps) => {
+export const BabyRunning = ({
+  preview,
+  parentCount,
+  battery,
+  wakeState,
+  lightLevel,
+  screenFlash,
+  onStopFlash,
+  onEnd,
+}: BabyRunningProps) => {
   const { t, tf, tp } = useI18n();
   const dot = useMovingDot();
   const [awake, setAwake] = useState(true);
@@ -42,6 +53,14 @@ export const BabyRunning = ({ preview, parentCount, battery, wakeState, lightLev
     restartDimTimer();
     return () => window.clearTimeout(dimTimer.current);
   }, [restartDimTimer]);
+
+  if (screenFlash) {
+    return (
+      <button type="button" className={styles.screenFlash} onClick={onStopFlash}>
+        {t("baby.running.tapToStopFlash")}
+      </button>
+    );
+  }
 
   if (!awake) {
     const drift = { "--drift-x": `${dot.x - 50}%`, "--drift-y": `${dot.y - 50}%` } as CSSProperties;

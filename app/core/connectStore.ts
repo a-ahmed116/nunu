@@ -44,6 +44,7 @@ interface ConnectState {
   parentSettings: Record<string, SettingsMessage>;
   faults: FaultKind[];
   lightLevel: number;
+  screenFlash: boolean;
   sirenOn: boolean;
   outcome: Outcome | null;
   error: ErrorCode | null;
@@ -51,6 +52,7 @@ interface ConnectState {
   setLocalMedia: (tracks: BabyTracks | null) => void;
   setStatusProvider: (provider: (() => StatusMessage) | null) => void;
   setLightControl: (control: BabyLight | null) => void;
+  stopFlash: () => void;
   sendToBaby: (message: LightMessage | TorchMessage) => void;
   reportFault: (kind: FaultKind) => void;
   acknowledgeFault: () => void;
@@ -76,6 +78,7 @@ const lostTimers = new Map<string, number>();
 const suspects = new Set<string>();
 let localTracks: BabyTracks | null = null;
 let lightControl: BabyLight | null = null;
+let unsubscribeScreenFlash: (() => void) | null = null;
 let statusProvider: (() => StatusMessage) | null = null;
 let statusTimer: number | undefined;
 let watchdogTimer: number | undefined;
@@ -95,6 +98,7 @@ const initialSession = {
   parentSettings: {} as Record<string, SettingsMessage>,
   faults: [] as FaultKind[],
   lightLevel: 0,
+  screenFlash: false,
   sirenOn: false,
   outcome: null,
   error: null,
@@ -346,9 +350,13 @@ export const useConnectStore = create<ConnectState>((set, get) => {
     setStatusProvider: (provider) => {
       statusProvider = provider;
     },
+    stopFlash: () => lightControl?.setTorch(false),
+
     setLightControl: (control) => {
+      unsubscribeScreenFlash?.();
       lightControl = control;
-      set({ lightLevel: 0 });
+      set({ lightLevel: 0, screenFlash: false });
+      unsubscribeScreenFlash = control?.subscribeScreenFlash((screenFlash) => set({ screenFlash })) ?? null;
     },
     sendToBaby: (message) => {
       parentPeers.forEach((peer) => peer.sendControl(message));

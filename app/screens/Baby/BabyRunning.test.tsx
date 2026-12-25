@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { initLanguage, setLanguage } from "../../core/i18n";
 import { BabyRunning, DIM_AFTER_MS } from "./BabyRunning";
 
-const renderRunning = (level: number | null = 0.76) =>
+const renderRunning = (level: number | null = 0.76, screenFlash = false, onStopFlash = () => undefined) =>
   render(
     <BabyRunning
       preview={null}
@@ -10,6 +10,8 @@ const renderRunning = (level: number | null = 0.76) =>
       battery={{ level, charging: false }}
       wakeState="held"
       lightLevel={0}
+      screenFlash={screenFlash}
+      onStopFlash={onStopFlash}
       onEnd={() => undefined}
     />,
   );
@@ -52,6 +54,14 @@ describe("BabyRunning", () => {
     fireEvent.click(screen.getByRole("button", { name: "Show the camera preview" }));
     expect(screen.getByRole("button", { name: "End" })).toBeInTheDocument();
     expect(screen.queryByText("Tap to show the camera")).toBeNull();
+  });
+
+  it("fills the screen with light while the screen flash is on, and a tap turns it off", () => {
+    const onStopFlash = vi.fn();
+    renderRunning(0.76, true, onStopFlash);
+    advance(DIM_AFTER_MS);
+    fireEvent.click(screen.getByRole("button", { name: "Tap to turn off the light" }));
+    expect(onStopFlash).toHaveBeenCalledOnce();
   });
 
   it("leaves the battery out of the dimmed view when it is unknown", () => {

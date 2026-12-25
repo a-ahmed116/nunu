@@ -110,6 +110,21 @@ test.describe("live video and sound", () => {
     await expect(baby.getByText("Connected to 1 parent phone")).toBeVisible();
   });
 
+  test("Flash lights the baby phone's screen when its camera has no torch", async ({ browser }) => {
+    const { baby, parent } = await goLive(browser);
+    const flash = parent.getByRole("button", { name: "Flash" });
+    const screenFlash = baby.getByRole("button", { name: "Tap to turn off the light" });
+
+    await flash.click();
+    await expect(screenFlash).toBeVisible();
+    await expect(flash).toHaveAttribute("aria-pressed", "true");
+    await expectVideoAdvancing(parent);
+
+    await screenFlash.click();
+    await expect(baby.getByRole("button", { name: "End" })).toBeVisible();
+    await expect(flash).toHaveAttribute("aria-pressed", "false");
+  });
+
   test("ending from the parent returns both phones to waiting", async ({ browser }) => {
     const { baby, parent } = await goLive(browser);
     await parent.getByRole("button", { name: "End" }).click();
