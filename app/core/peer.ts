@@ -30,7 +30,7 @@ const withSectionBitrate = (section: string): string => {
 };
 
 export const withVideoBitrate = (sdp: string): string =>
-  sdp.split(/(?<=\r\n)(?=m=)/).map(withSectionBitrate).join("");
+  sdp.split(/\r\n(?=m=)/).map(withSectionBitrate).join("\r\n");
 
 export interface PeerSignals {
   sendOffer: (sdp: string, restart: boolean) => void;

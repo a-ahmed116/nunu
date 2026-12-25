@@ -6,7 +6,7 @@ import { VitePWA } from "vite-plugin-pwa";
 export default defineConfig({
   root: "app",
   publicDir: "public",
-  build: { outDir: "../dist", emptyOutDir: true },
+  build: { outDir: "../dist", emptyOutDir: true, target: ["safari15", "chrome100"] },
   plugins: [
     react(),
     VitePWA({
