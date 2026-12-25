@@ -17,6 +17,10 @@ export const MESSAGES_PER_MINUTE = 30;
 export const CONNECTS_PER_MINUTE = 5;
 const RATE_WINDOW_MS = 60_000;
 export const CLAIM_TTL_MS = 30_000;
+export const STALE_MS = 15_000;
+
+export const isStale = (pingedAt: number | null, connectedAt: number, now: number): boolean =>
+  now - Math.max(pingedAt ?? 0, connectedAt) > STALE_MS;
 
 export interface PendingCode {
   code: string;

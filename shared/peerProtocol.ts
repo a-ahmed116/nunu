@@ -1,5 +1,5 @@
 import type { Lang } from "./protocol";
-import { isFaultKind, sortFaults, type FaultKind } from "./faults";
+import { FAULT_KINDS, isFaultKind, sortFaults, type FaultKind } from "./faults";
 
 export type ChargingState = "charging" | "not_charging" | "unknown";
 export type WakeStatus = "held" | "refused" | "unsupported";
@@ -58,7 +58,7 @@ const isSensitivity = (value: unknown): value is Sensitivity =>
 const isLang = (value: unknown): value is Lang => value === "ar" || value === "en";
 
 const parseFaults = (value: unknown): FaultKind[] | null => {
-  if (!Array.isArray(value) || value.length > 6 || !value.every(isFaultKind)) return null;
+  if (!Array.isArray(value) || value.length > FAULT_KINDS.length || !value.every(isFaultKind)) return null;
   return sortFaults(value);
 };
 

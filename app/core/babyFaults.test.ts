@@ -94,14 +94,26 @@ describe("watchBabyFaults", () => {
     monitor.stop();
   });
 
-  it("reports unplugged only for a real not-charging value", () => {
-    const { monitor } = start();
+  it("warns instead of faulting when the phone is not charging from the start, until plugged in", () => {
+    const { monitor, added } = start();
     chargingListener("unknown");
     expect(monitor.getFaults()).toEqual([]);
+    chargingListener("not_charging");
+    expect(monitor.getFaults()).toEqual(["not_charging"]);
+    chargingListener("charging");
+    expect(monitor.getFaults()).toEqual([]);
+    expect(added).toEqual(["not_charging"]);
+    monitor.stop();
+  });
+
+  it("reports unplugged when the charger is removed during the session", () => {
+    const { monitor, added } = start();
+    chargingListener("charging");
     chargingListener("not_charging");
     expect(monitor.getFaults()).toEqual(["unplugged"]);
     chargingListener("charging");
     expect(monitor.getFaults()).toEqual([]);
+    expect(added).toEqual(["unplugged"]);
     monitor.stop();
   });
 

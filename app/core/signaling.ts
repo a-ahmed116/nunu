@@ -36,6 +36,9 @@ export const RECONNECT_MIN_MS = 500;
 export const RECONNECT_MAX_MS = 5000;
 const CLOSE_ROOM_FULL = 4001;
 const CLOSE_DEBUG_DROP = 4002;
+const CLOSE_DEAD = 4003;
+export const PONG_LIMIT_MS = 12_000;
+export const PROBE_TIMEOUT_MS = 3000;
 
 const socketUrl = (qrToken: string | undefined): string => {
   const protocol = location.protocol === "https:" ? "wss:" : "ws:";
@@ -54,6 +57,9 @@ export const createSignaling = (options: SignalingOptions): SignalingClient => {
   let retryDelay = RECONNECT_MIN_MS;
   let qrToken = options.qrToken;
   let attempts = 0;
+  let lastPongAt = 0;
+  let pongCount = 0;
+  let probeTimer: number | undefined;
 
   const setState = (next: ConnectionState): void => {
     if (state === next) return;
@@ -82,6 +88,29 @@ export const createSignaling = (options: SignalingOptions): SignalingClient => {
 
   const onVisibility = (): void => {
     send({ t: "visibility", visible: document.visibilityState === "visible" });
+    if (document.visibilityState === "visible") probe();
+  };
+
+  const forceReconnect = (): void => {
+    const dead = socket;
+    socket = null;
+    window.clearInterval(pingTimer);
+    window.clearTimeout(probeTimer);
+    window.clearTimeout(retryTimer);
+    dead?.close(CLOSE_DEAD, "dead");
+    setState("closed");
+    retryDelay = RECONNECT_MIN_MS;
+    void open();
+  };
+
+  const probe = (): void => {
+    const probed = socket;
+    const pongsBefore = pongCount;
+    if (!sendRaw("ping")) return;
+    window.clearTimeout(probeTimer);
+    probeTimer = window.setTimeout(() => {
+      if (socket === probed && pongCount === pongsBefore) forceReconnect();
+    }, PROBE_TIMEOUT_MS);
   };
 
   const scheduleRetry = (): void => {
@@ -110,13 +139,22 @@ export const createSignaling = (options: SignalingOptions): SignalingClient => {
     socket = ws;
     ws.addEventListener("open", () => {
       retryDelay = RECONNECT_MIN_MS;
+      lastPongAt = Date.now();
       setState("open");
       sendHello();
       window.clearInterval(pingTimer);
-      pingTimer = window.setInterval(() => sendRaw("ping"), PING_INTERVAL_MS);
+      pingTimer = window.setInterval(() => {
+        if (Date.now() - lastPongAt > PONG_LIMIT_MS) forceReconnect();
+        else sendRaw("ping");
+      }, PING_INTERVAL_MS);
     });
     ws.addEventListener("message", (event: MessageEvent<unknown>) => {
-      if (typeof event.data !== "string" || event.data === "pong") return;
+      if (event.data === "pong") {
+        lastPongAt = Date.now();
+        pongCount += 1;
+        return;
+      }
+      if (typeof event.data !== "string") return;
       const message = parseServerMessage(event.data);
       if (message) messageListeners.forEach((listener) => listener(message));
     });
@@ -130,6 +168,7 @@ export const createSignaling = (options: SignalingOptions): SignalingClient => {
   };
 
   document.addEventListener("visibilitychange", onVisibility);
+  window.addEventListener("online", probe);
   void open();
 
   return {
@@ -148,7 +187,9 @@ export const createSignaling = (options: SignalingOptions): SignalingClient => {
       stopped = true;
       window.clearInterval(pingTimer);
       window.clearTimeout(retryTimer);
+      window.clearTimeout(probeTimer);
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("online", probe);
       setState("closed");
       socket?.close(1000, "closed");
       socket = null;

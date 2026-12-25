@@ -2,12 +2,14 @@ import type { ClientMessage, ServerMessage } from "../shared/protocol";
 import {
   CODE_TTL_MS,
   RESUME_GRACE_MS,
+  STALE_MS,
   emptyRoomState,
   handleClose,
   handleHello,
   handleInvalid,
   handleMessage,
   handleTick,
+  isStale,
   nextDeadline,
   notifyBackgroundParents,
   CLAIM_TTL_MS,
@@ -430,5 +432,22 @@ describe("baby alerts", () => {
     const baby = state.peers[BABY];
     if (!baby) throw new Error("baby missing");
     expect(notifyBackgroundParents(state, baby).sort()).toEqual([PARENT_2, PARENT_3].sort());
+  });
+});
+
+describe("isStale", () => {
+  const start = 100_000;
+
+  it("keeps a socket whose last ping is within the limit, however old the connection", () => {
+    expect(isStale(start, 0, start + STALE_MS)).toBe(false);
+  });
+
+  it("flags a socket whose last ping is older than the limit", () => {
+    expect(isStale(start, 0, start + STALE_MS + 1)).toBe(true);
+  });
+
+  it("judges a never-pinged socket by its connect time", () => {
+    expect(isStale(null, start, start + STALE_MS)).toBe(false);
+    expect(isStale(null, start, start + STALE_MS + 1)).toBe(true);
   });
 });

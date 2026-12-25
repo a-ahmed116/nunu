@@ -14,6 +14,8 @@ import {
   handleInvalid,
   handleMessage,
   handleTick,
+  isStale,
+  STALE_MS,
   nextDeadline,
   type LogicResult,
   type PeerState,
@@ -24,10 +26,12 @@ import {
 const ROOM_KIND_HEADER = "x-nunu-room-kind";
 const CLOSE_ROOM_FULL = 4001;
 const CLOSE_REPLACED = 4000;
+const CLOSE_STALE = 4004;
 
 interface SocketAttachment {
   kind: RoomKind;
   peer: PeerState | null;
+  connectedAt: number;
 }
 
 interface Registry {
@@ -42,11 +46,12 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const readAttachment = (socket: WebSocket): SocketAttachment | null => {
   const value: unknown = socket.deserializeAttachment();
   if (!isRecord(value) || (value.kind !== "net" && value.kind !== "qr")) return null;
-  if (!isRecord(value.peer)) return { kind: value.kind, peer: null };
+  const connectedAt = typeof value.connectedAt === "number" ? value.connectedAt : Date.now();
+  if (!isRecord(value.peer)) return { kind: value.kind, peer: null, connectedAt };
   const stored = value.peer as unknown as PeerState;
   const lost = isRecord(stored.lost) ? stored.lost : {};
   const claims = isRecord(stored.claims) ? stored.claims : {};
-  return { kind: value.kind, peer: { ...stored, lost, claims } };
+  return { kind: value.kind, peer: { ...stored, lost, claims }, connectedAt };
 };
 
 const trySend = (socket: WebSocket, message: ServerMessage): void => {
@@ -84,12 +89,13 @@ export class Room extends DurableObject<Env> {
       trySend(server, { t: "error", code: "room_full" });
       tryClose(server, CLOSE_ROOM_FULL, "room_full");
     } else {
-      server.serializeAttachment({ kind, peer: null } satisfies SocketAttachment);
+      server.serializeAttachment({ kind, peer: null, connectedAt: Date.now() } satisfies SocketAttachment);
     }
     return new Response(null, { status: 101, webSocket: client });
   }
 
   async webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    await this.sweepStale(socket);
     const attachment = readAttachment(socket);
     if (!attachment) return;
     const now = Date.now();
@@ -107,7 +113,7 @@ export class Room extends DurableObject<Env> {
       const result = handleHello(registry.state, parsed, attachment.kind, now);
       for (const [id, other] of registry.sockets) {
         if (id === parsed.id && other !== socket) {
-          other.serializeAttachment({ kind: attachment.kind, peer: null } satisfies SocketAttachment);
+          other.serializeAttachment({ ...attachment, peer: null } satisfies SocketAttachment);
           tryClose(other, CLOSE_REPLACED, "replaced");
         }
       }
@@ -130,7 +136,7 @@ export class Room extends DurableObject<Env> {
 
     await this.apply(registry, handleMessage(registry.state, own.id, parsed, now));
     if (parsed.t === "bye") {
-      socket.serializeAttachment({ kind: attachment.kind, peer: null } satisfies SocketAttachment);
+      socket.serializeAttachment({ ...attachment, peer: null } satisfies SocketAttachment);
       tryClose(socket, 1000, "bye");
     }
   }
@@ -145,8 +151,21 @@ export class Room extends DurableObject<Env> {
   }
 
   async alarm(): Promise<void> {
+    await this.sweepStale();
     const registry = this.load();
     await this.apply(registry, handleTick(registry.state, Date.now()));
+  }
+
+  private async sweepStale(sender?: WebSocket): Promise<void> {
+    const now = Date.now();
+    for (const socket of this.ctx.getWebSockets()) {
+      const attachment = readAttachment(socket);
+      if (socket === sender || !attachment?.peer) continue;
+      const pingedAt = this.ctx.getWebSocketAutoResponseTimestamp(socket)?.getTime() ?? null;
+      if (!isStale(pingedAt, attachment.connectedAt, now)) continue;
+      await this.dropSocket(socket);
+      tryClose(socket, CLOSE_STALE, "stale");
+    }
   }
 
   private async dropSocket(socket: WebSocket): Promise<void> {
@@ -155,7 +174,7 @@ export class Room extends DurableObject<Env> {
     const registry = this.load();
     registry.state.peers[attachment.peer.id] ??= attachment.peer;
     const result = handleClose(registry.state, attachment.peer.id, Date.now());
-    socket.serializeAttachment({ kind: attachment.kind, peer: null } satisfies SocketAttachment);
+    socket.serializeAttachment({ ...attachment, peer: null } satisfies SocketAttachment);
     registry.sockets.delete(attachment.peer.id);
     await this.apply(registry, result);
   }
@@ -182,14 +201,17 @@ export class Room extends DurableObject<Env> {
       const kind = kinds.get(id);
       if (!socket || !kind) continue;
       if (JSON.stringify(before.peers[id]) !== JSON.stringify(peer)) {
-        socket.serializeAttachment({ kind, peer } satisfies SocketAttachment);
+        const connectedAt = readAttachment(socket)?.connectedAt ?? Date.now();
+        socket.serializeAttachment({ kind, peer, connectedAt } satisfies SocketAttachment);
       }
     }
     for (const { to, message } of result.out) {
       const socket = sockets.get(to);
       if (socket) trySend(socket, message);
     }
-    await this.scheduleAlarm(nextDeadline(result.state));
+    const sweepAt = Object.keys(result.state.peers).length > 0 ? Date.now() + STALE_MS : null;
+    const deadlines = [nextDeadline(result.state), sweepAt].filter((deadline) => deadline !== null);
+    await this.scheduleAlarm(deadlines.length > 0 ? Math.min(...deadlines) : null);
   }
 
   private async scheduleAlarm(deadline: number | null): Promise<void> {

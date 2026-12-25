@@ -21,9 +21,11 @@ Decisions taken while building, on top of PRD.md (what) and IMPLEMENTATION.md (h
 - Room name: `net:` + hex(HMAC-SHA-256(ROOM_KEY_SECRET, network key)). Network key: IPv4 as is; IPv6 first 64 bits (first four hextets, expanded). From `CF-Connecting-IP`.
 - QR token: `POST /api/qr` with optional `{ "id": "<22-char base64url>" }` returns `{ token, expiresAt }`. Token = `id.expiryEpochSeconds.sig`, sig = base64url(HMAC(ROOM_KEY_SECRET, id + "." + expiry)), 60 s. Same `id` → same room `qr:` + hex(HMAC(secret, id)). `GET /api/ws?qr=<token>` rejects bad or expired tokens with 403. A phone already in the QR room stays after expiry.
 - Peer identity: the app creates `clientId = crypto.randomUUID()` once per app launch (kept in `sessionStorage`), sent in `hello`. Reconnecting WebSockets with the same clientId resume the same identity and session. A new app launch is a new identity: nothing reconnects to a new session on its own.
-- Socket attachment (serialized, survives hibernation): `{ id, role, name, lang, visible, sessionWith: string[] }`.
+- Socket attachment (serialized, survives hibernation): `{ id, role, name, lang, visible, sessionWith: string[] }`, plus `connectedAt` (ms, set at accept).
 - Durable Object storage (SQLite KV) holds only, per live session: `push:<parentId>` → `{ subscription, lang, babyId }`, and `fault-sent:<babyId>`. Deleted on `bye`, on session end, and by a cleanup alarm 4 h after last write. Nothing else is written.
 - Pings: client sends text `ping` every 5 s; `setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"))`. Free and never wakes the room.
+- Ghost phones: a socket with no ping (or, before its first ping, no connect) for 15 s is stale. The room sweeps on every message and on an alarm at most 15 s apart while any phone is connected, treats it like an unclean close and closes it with 4004. The sender of the message being handled is never swept.
+- Client watchdog: no `pong` for 12 s, or none within 3 s of becoming visible or back online, closes the socket (4003) and reconnects at once.
 - Baby silence check: while a baby is in a session and at least one of its parents is hidden or disconnected, the room keeps an alarm every 10 s. The alarm reads `getWebSocketAutoResponseTimestamp(babySocket)`; older than 15 s (or socket gone) → one fault push `lost`, then stops until the baby is heard again.
 - Baby socket closes without `bye` while in a session → immediately: `peer-left {clean:false}` to connected parents and fault push `lost` to hidden or disconnected parents of that session.
 - Limits: 30 messages/min per socket, 5 `connect`/min per parent, 10 sockets per room, 64 KB per message, 1 pending code per baby, 3 parents per baby. Over → message dropped, `error {code}` sent.
@@ -40,6 +42,8 @@ Codes: 4 digits from `crypto.getRandomValues`, always shown with Western digits 
 
 - WebRTC with no library, `iceServers: []`. Non-trickle: wait for ICE gathering to complete (max 3 s) and send one `offer`/`answer`.
 - Baby keeps one `RTCPeerConnection` per parent (max 3). Tracks: camera video + one mixed audio track (Web Audio: mic + chimes + voice clips → `MediaStreamAudioDestinationNode`).
+- Video starts high on a LAN: local SDP carries `x-google-start-bitrate=1500`, min 500, max 4000 (Chrome only); the video sender is capped at 4 Mbps with `maintain-resolution`; capture asks for 1280×720 at 24 fps, max 30.
+- Charger: `unplugged` (siren) only when charging stops while the camera is on; a baby phone already off the charger reports the warning `not_charging`, cleared by plugging in.
 - Data channel `ctl` (ordered, reliable): baby → parent `status {charging, wake, camera, mic, light, torch}` every 2 s (doubles as heartbeat), `event {kind, at}`, `fault {kind}`; parent → baby `settings {cry, move}`, `light {level}`, `torch {on}`. Channel `clip` (iPhone floating beta, binary fMP4 chunks).
 - Short drops: on `disconnected`/`failed` the baby sends an ICE-restart `offer {restart:true}` through the room; if media is not back within 10 s the parent sounds the fault siren.
 - Parent watchdog: no `status` for 10 s, or connection not `connected` for 10 s → siren + red banner naming the fault.
@@ -84,3 +88,4 @@ Measured 2026-12-24 with Cloudflare analytics on a 30-minute live session (one b
 - Worker requests: about 3 per session.
 - Free plan capacity with parents on screen: about 100,000 / 17 ≈ 5,800 sessions a day, bound by DO requests.
 - Background silence check (10 s alarm while a parent is hidden) adds 6 requests a minute: a 2-hour all-background session costs about 720 requests, so about 140 such sessions a day. Re-measure after phase 5.
+- Stale sweep alarm: up to 4 requests/min per room while phones are connected. Each one also writes the next alarm, so the "independent of its length" figure above no longer holds: a 2-hour session adds up to about 480 requests.

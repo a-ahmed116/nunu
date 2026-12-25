@@ -140,6 +140,10 @@
       "name": "Baby phone screen is off",
       "step": "Wake the baby phone and keep Nunu open."
     },
+    "not_charging": {
+      "name": "The baby phone isn't charging",
+      "step": "Plug the baby phone into its charger."
+    },
     "wake": {
       "name": "Screen may turn off",
       "step": "Plug in the baby phone and keep its screen on."

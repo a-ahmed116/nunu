@@ -7,6 +7,30 @@ export const DISCONNECT_GRACE_MS = 2000;
 export const RESTART_RETRY_MS = 5000;
 export const LOST_AFTER_MS = 10_000;
 const CONTROL_CHANNEL = "ctl";
+export const MAX_VIDEO_BITRATE = 4_000_000;
+const VIDEO_BITRATE_PARAMS = "x-google-start-bitrate=1500;x-google-min-bitrate=500;x-google-max-bitrate=4000";
+const VIDEO_CODEC = /^a=rtpmap:(\d+) (?:VP8|VP9|H264|AV1)\//;
+const FMTP = /^a=fmtp:(\d+) /;
+
+const withSectionBitrate = (section: string): string => {
+  if (!section.startsWith("m=video")) return section;
+  const lines = section.split("\r\n");
+  const codecs = new Set(lines.flatMap((line) => VIDEO_CODEC.exec(line)?.[1] ?? []));
+  const described = new Set(lines.flatMap((line) => FMTP.exec(line)?.[1] ?? []));
+  return lines
+    .flatMap((line) => {
+      const fmtp = FMTP.exec(line)?.[1];
+      if (fmtp && codecs.has(fmtp) && !line.includes("x-google-start-bitrate")) {
+        return [`${line};${VIDEO_BITRATE_PARAMS}`];
+      }
+      const codec = VIDEO_CODEC.exec(line)?.[1];
+      return codec && !described.has(codec) ? [line, `a=fmtp:${codec} ${VIDEO_BITRATE_PARAMS}`] : [line];
+    })
+    .join("\r\n");
+};
+
+export const withVideoBitrate = (sdp: string): string =>
+  sdp.split(/(?<=\r\n)(?=m=)/).map(withSectionBitrate).join("");
 
 export interface PeerSignals {
   sendOffer: (sdp: string, restart: boolean) => void;
@@ -77,6 +101,17 @@ const waitForGathering = (pc: RTCPeerConnection): Promise<void> =>
   });
 
 const localSdp = (pc: RTCPeerConnection): string => pc.localDescription?.sdp ?? "";
+
+const tuneVideoSender = async (pc: RTCPeerConnection): Promise<void> => {
+  const sender = pc.getSenders().find((candidate) => candidate.track?.kind === "video");
+  const parameters = sender?.getParameters?.();
+  if (!sender || !parameters?.encodings?.length) return;
+  parameters.encodings.forEach((encoding) => {
+    encoding.maxBitrate = MAX_VIDEO_BITRATE;
+  });
+  parameters.degradationPreference = "maintain-resolution";
+  await sender.setParameters(parameters).catch(() => undefined);
+};
 
 const summarizeStats = (report: RTCStatsReport): PeerStatsSummary => {
   const byId = new Map<string, Record<string, unknown>>();
@@ -222,7 +257,7 @@ export const createBabyPeer = (remoteId: string, tracks: BabyTracks, signals: Pe
 
   const sendLocalOffer = async (restart: boolean): Promise<void> => {
     const offer = await pc.createOffer(restart ? { iceRestart: true } : undefined);
-    await pc.setLocalDescription(offer);
+    await pc.setLocalDescription({ type: "offer", sdp: withVideoBitrate(offer.sdp ?? "") });
     await waitForGathering(pc);
     if (!stopped) signals.sendOffer(localSdp(pc), restart);
   };
@@ -254,6 +289,7 @@ export const createBabyPeer = (remoteId: string, tracks: BabyTracks, signals: Pe
     handleAnswer: async (sdp) => {
       if (pc.signalingState !== "have-local-offer") return;
       await pc.setRemoteDescription({ type: "answer", sdp });
+      await tuneVideoSender(pc);
     },
     replaceVideoTrack: async (track) => {
       const sender = pc.getSenders().find((candidate) => candidate.track?.kind === "video");
@@ -293,7 +329,8 @@ export const createParentPeer = (remoteId: string, signals: PeerSignals): Parent
 
   const answerOffer = async (sdp: string): Promise<void> => {
     await pc.setRemoteDescription({ type: "offer", sdp });
-    await pc.setLocalDescription(await pc.createAnswer());
+    const answer = await pc.createAnswer();
+    await pc.setLocalDescription({ type: "answer", sdp: withVideoBitrate(answer.sdp ?? "") });
     await waitForGathering(pc);
     signals.sendAnswer(localSdp(pc));
   };
