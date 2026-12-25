@@ -209,7 +209,7 @@ Seven phases, each ending in something that runs on real phones.
 - [x] Repository, Vite React app, Worker with static assets, `wrangler.jsonc`, CI with lint, Vitest and Impeccable detector (CI workflow written; no remote yet, so not run in CI)
 - [x] Impeccable install (global skill and hooks, `impeccable` devDependency for the detector), `/impeccable init`, `PRODUCT.md`
 - [x] i18n with ar and en, right-to-left layout, fonts, dark and light themes
-- [x] Deploy to a `workers.dev` address: https://nunu.amr-ahmed0804.workers.dev
+- [x] Deploy to a `workers.dev` address (moved to https://nunuapp.amrdarwish.dev in phase 6)
 
 * Done when: the empty app opens in Arabic on an iPhone and an Android phone and works offline after the first visit.
 
@@ -258,7 +258,7 @@ Seven phases, each ending in something that runs on real phones.
 
 - [ ] Light slider, night-light, flash
 - [ ] `/impeccable onboard`, `audit`, `polish`; privacy page in both languages
-- [ ] Usage cron, custom domain, launch
+- [ ] Usage cron, custom domain (done: https://nunuapp.amrdarwish.dev, workers.dev turned off), launch
 
 * Done when: Impeccable audit has no P0 or P1 findings and the testing checklist passes on all test phones.
 

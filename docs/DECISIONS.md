@@ -13,6 +13,7 @@ Decisions taken while building, on top of PRD.md (what) and IMPLEMENTATION.md (h
 - No safety notice, no "not a medical device" note and no disclaimer notes anywhere (owner, 2026-12-24). Privacy stays reachable from Settings.
 - Live view: video always full screen; controls icon-only (names in aria-label), 64 px round on a faint translucent circle, no panel behind them.
 - Private GitHub repo `a-ahmed116/nunu`; CI runs there.
+- Address: https://nunuapp.amrdarwish.dev (Workers custom domain in `wrangler.jsonc`, owner 2026-12-25). The `workers.dev` address is turned off.
 
 ## Server
 
