@@ -125,10 +125,12 @@ const open = (state: RoomState, now: number, makeCode: () => string = randomCode
 const isBusy = (peer: PeerState): boolean =>
   peer.role === "baby" && (activeCount(peer) >= MAX_PARENTS_PER_BABY || peer.pending !== null);
 
+const isAway = (peer: PeerState): boolean => peer.role === "baby" && !peer.visible && peer.sessionWith.length === 0;
+
 export const peerList = (state: RoomState, forId: string): PeerListItem[] =>
   Object.values(state.peers)
     .filter((peer) => peer.id !== forId)
-    .map((peer) => ({ id: peer.id, role: peer.role, name: peer.name, busy: isBusy(peer) }));
+    .map((peer) => ({ id: peer.id, role: peer.role, name: peer.name, busy: isBusy(peer), away: isAway(peer) }));
 
 const broadcastPeers = (draft: Draft): void => {
   for (const id of Object.keys(draft.s.peers)) {
@@ -298,6 +300,7 @@ const connect = (draft: Draft, sender: PeerState, to: string): void => {
   if (sender.role !== "parent") return sendError(draft, sender.id, "bad_message");
   if (!baby || baby.role !== "baby") return sendError(draft, sender.id, "unknown_peer");
   if (sender.sessionWith.includes(baby.id)) return sendError(draft, sender.id, "bad_message");
+  if (isAway(baby)) return send(draft, sender.id, { t: "declined", with: baby.id, reason: "away" });
   if (activeCount(baby) >= MAX_PARENTS_PER_BABY) return sendError(draft, sender.id, "baby_full");
   const parentBusy = Object.values(s.peers).some((peer) => peer.pending?.parentId === sender.id);
   if (baby.pending || parentBusy) return sendError(draft, sender.id, "pending_code");
@@ -424,6 +427,7 @@ export const handleMessage = (
       relay(draft, sender, message.to, { t: "answer", from: fromId, sdp: message.sdp });
       break;
     case "visibility":
+      if (sender.role === "baby" && sender.visible !== message.visible) draft.dirty = true;
       sender.visible = message.visible;
       break;
     case "alert":

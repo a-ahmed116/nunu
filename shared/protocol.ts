@@ -1,6 +1,7 @@
 export type Role = "baby" | "parent";
 export type Lang = "ar" | "en";
 export type RoomKind = "net" | "qr";
+export type DeclineReason = "away";
 export type AlertKind = "cry" | "move" | "wake" | "fault";
 export type ErrorCode =
   | "rate_limited"
@@ -44,6 +45,7 @@ export interface PeerListItem {
   role: Role;
   name: string;
   busy: boolean;
+  away: boolean;
 }
 
 export type ServerMessage =
@@ -51,7 +53,7 @@ export type ServerMessage =
   | { t: "peers"; list: PeerListItem[] }
   | { t: "code"; code: string; with: string; role: Role; expiresAt: number }
   | { t: "accepted"; with: string }
-  | { t: "declined"; with: string }
+  | { t: "declined"; with: string; reason?: DeclineReason }
   | { t: "expired"; with: string }
   | { t: "cancelled"; with: string }
   | { t: "offer"; from: string; sdp: string; restart?: boolean }
@@ -186,10 +188,10 @@ const parsePeerList = (value: unknown): PeerListItem[] | null => {
   if (!Array.isArray(value) || value.length > MAX_PEERS_LISTED) return null;
   const list: PeerListItem[] = [];
   for (const item of value) {
-    if (!isFields(item) || !isUuid(item.id) || !isRole(item.role) || !isName(item.name) || !isBoolean(item.busy)) {
+    if (!isFields(item) || !isUuid(item.id) || !isRole(item.role) || !isName(item.name) || !isBoolean(item.busy) || !isBoolean(item.away)) {
       return null;
     }
-    list.push({ id: item.id, role: item.role, name: item.name, busy: item.busy });
+    list.push({ id: item.id, role: item.role, name: item.name, busy: item.busy, away: item.away });
   }
   return list;
 };
@@ -212,8 +214,11 @@ export const parseServerMessage = (raw: string): ServerMessage | null => {
         isTimestamp(m.expiresAt)
         ? { t: "code", code: m.code, with: m.with, role: m.role, expiresAt: m.expiresAt }
         : null;
-    case "accepted":
     case "declined":
+      if (!isUuid(m.with)) return null;
+      if (m.reason === undefined) return { t: "declined", with: m.with };
+      return m.reason === "away" ? { t: "declined", with: m.with, reason: m.reason } : null;
+    case "accepted":
     case "expired":
     case "cancelled":
       return isUuid(m.with) ? { t: m.t, with: m.with } : null;

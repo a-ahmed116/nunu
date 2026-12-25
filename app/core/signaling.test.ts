@@ -73,6 +73,18 @@ describe("signaling watchdog", () => {
     client.close();
   });
 
+  it("reports the page as hidden on pagehide and visible again on pageshow", async () => {
+    const { client, socket } = await connect();
+    socket.sent = [];
+    window.dispatchEvent(new Event("pagehide"));
+    window.dispatchEvent(new Event("pageshow"));
+    expect(socket.sent.filter((payload) => payload !== "ping")).toEqual([
+      '{"t":"visibility","visible":false}',
+      '{"t":"visibility","visible":true}',
+    ]);
+    client.close();
+  });
+
   it.each([
     ["coming back online", () => window.dispatchEvent(new Event("online"))],
     ["becoming visible", () => document.dispatchEvent(new Event("visibilitychange"))],

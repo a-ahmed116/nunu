@@ -91,6 +91,10 @@ export const createSignaling = (options: SignalingOptions): SignalingClient => {
     if (document.visibilityState === "visible") probe();
   };
 
+  const onPageHide = (): void => {
+    send({ t: "visibility", visible: false });
+  };
+
   const forceReconnect = (): void => {
     const dead = socket;
     socket = null;
@@ -169,6 +173,8 @@ export const createSignaling = (options: SignalingOptions): SignalingClient => {
 
   document.addEventListener("visibilitychange", onVisibility);
   window.addEventListener("online", probe);
+  window.addEventListener("pageshow", onVisibility);
+  window.addEventListener("pagehide", onPageHide);
   void open();
 
   return {
@@ -190,6 +196,8 @@ export const createSignaling = (options: SignalingOptions): SignalingClient => {
       window.clearTimeout(probeTimer);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("online", probe);
+      window.removeEventListener("pageshow", onVisibility);
+      window.removeEventListener("pagehide", onPageHide);
       setState("closed");
       socket?.close(1000, "closed");
       socket = null;

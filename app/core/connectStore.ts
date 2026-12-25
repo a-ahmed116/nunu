@@ -20,7 +20,7 @@ import { siren } from "./siren";
 import { createSignaling, type ConnectionState, type SignalingClient } from "./signaling";
 import { WATCHDOG_TICK_MS, createWatchdog } from "./watchdog";
 
-export type Outcome = "declined" | "expired" | "cancelled";
+export type Outcome = "declined" | "away" | "expired" | "cancelled";
 
 export interface PendingRequest {
   code: string;
@@ -295,6 +295,8 @@ export const useConnectStore = create<ConnectState>((set, get) => {
         onAccepted(message.with);
         return;
       case "declined":
+        set({ pending: null, outcome: message.reason ?? "declined" });
+        return;
       case "expired":
       case "cancelled":
         set({ pending: null, outcome: message.t });

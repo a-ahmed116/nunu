@@ -31,13 +31,15 @@ export const ParentNearby = ({ babies, onConnect, onUseQr }: ParentNearbyProps) 
                 </span>
                 <div className={styles.rowText}>
                   <span className={styles.rowName}>{baby.name}</span>
-                  <span className={baby.busy ? styles.rowBusy : styles.rowReady}>
-                    {t(baby.busy ? "common.busy" : "status.ready")}
+                  <span className={baby.away || baby.busy ? styles.rowBusy : styles.rowReady}>
+                    {t(baby.away ? "parent.outcome.away" : baby.busy ? "common.busy" : "status.ready")}
                   </span>
                 </div>
-                <Button variant="primary" compact disabled={baby.busy} onClick={() => onConnect(baby.id)}>
-                  {t("common.connect")}
-                </Button>
+                {baby.away ? null : (
+                  <Button variant="primary" compact disabled={baby.busy} onClick={() => onConnect(baby.id)}>
+                    {t("common.connect")}
+                  </Button>
+                )}
               </Card>
             </li>
           ))}

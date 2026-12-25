@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router";
 import { useConnectStore } from "../../core/connectStore";
 import { initLanguage, setLanguage } from "../../core/i18n";
 import { createFakeSignaling, type FakeSignaling } from "../../test-utils/fakeSignaling";
-import { Parent } from "./Parent";
+import { CONNECT_TIMEOUT_MS, Parent } from "./Parent";
 
 let fake: FakeSignaling;
 
@@ -57,18 +57,21 @@ describe("Parent screen", () => {
             role: "baby",
             name: "Baby phone (iPhone)",
             busy: false,
+            away: false,
           },
           {
             id: BABY_TWO,
             role: "baby",
             name: "Baby phone (Android)",
             busy: true,
+            away: false,
           },
           {
             id: "00000000-0000-4000-8000-0000000000a9",
             role: "parent",
             name: "Parent phone",
             busy: false,
+            away: false,
           },
         ],
       }),
@@ -113,6 +116,7 @@ describe("Parent screen", () => {
             role: "baby",
             name: "Baby phone (iPhone)",
             busy: false,
+            away: false,
           },
         ],
       }),
@@ -136,6 +140,25 @@ describe("Parent screen", () => {
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(screen.getByRole("heading", { name: "Baby phones nearby" })).toBeInTheDocument();
   }, 20_000);
+
+  it("offers no Connect for an away baby until it is back and keeps its decline on screen", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const baby = { id: BABY_ONE, role: "baby" as const, name: "Baby phone (Android)", busy: false };
+    renderParent();
+    act(() => fake.emit({ t: "peers", list: [{ ...baby, away: true }] }));
+    expect(screen.getByText("Nunu is not open on this phone")).toBeInTheDocument();
+    expect(screen.queryByText("Ready")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
+
+    act(() => fake.emit({ t: "peers", list: [{ ...baby, away: false }] }));
+    expect(screen.getByText("Ready")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Connect" }));
+    act(() => fake.emit({ t: "declined", with: BABY_ONE, reason: "away" }));
+    act(() => vi.advanceTimersByTime(CONNECT_TIMEOUT_MS));
+    expect(screen.getByRole("heading", { name: "Nunu is not open on this phone" })).toBeInTheDocument();
+    vi.useRealTimers();
+  });
 
   it("tells the parent when the signaling server cannot be reached", () => {
     renderParent();

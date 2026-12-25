@@ -49,8 +49,8 @@ export const Parent = () => {
   }, []);
 
   useEffect(() => {
-    if (live) stopAttemptTimer();
-  }, [live, stopAttemptTimer]);
+    if (live || outcome) stopAttemptTimer();
+  }, [live, outcome, stopAttemptTimer]);
 
   useEffect(() => stopAttemptTimer, [stopAttemptTimer]);
 

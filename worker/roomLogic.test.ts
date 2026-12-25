@@ -65,6 +65,27 @@ describe("peers list", () => {
     expect(afterConnect.list.find((p) => p.id === BABY)?.busy).toBe(true);
   });
 
+  it("marks a hidden baby away and re-sends the list to parents when its visibility changes", () => {
+    const state = room([BABY, "baby"], [PARENT, "parent"]);
+    const hidden = send(state, BABY, { t: "visibility", visible: false });
+    const hiddenList = messagesTo(hidden.out, PARENT, "peers")[0];
+    if (hiddenList?.t !== "peers") throw new Error("expected peers");
+    expect(hiddenList.list.find((p) => p.id === BABY)).toMatchObject({ away: true, busy: false });
+
+    const shown = send(hidden.state, BABY, { t: "visibility", visible: true });
+    const shownList = messagesTo(shown.out, PARENT, "peers")[0];
+    if (shownList?.t !== "peers") throw new Error("expected peers");
+    expect(shownList.list.find((p) => p.id === BABY)?.away).toBe(false);
+    expect(send(shown.state, BABY, { t: "visibility", visible: true }).out).toEqual([]);
+  });
+
+  it("does not mark a hidden baby away while it is in a session", () => {
+    const hidden = send(connected(), BABY, { t: "visibility", visible: false });
+    const list = messagesTo(hidden.out, PARENT, "peers")[0];
+    if (list?.t !== "peers") throw new Error("expected peers");
+    expect(list.list.find((p) => p.id === BABY)?.away).toBe(false);
+  });
+
   it("welcomes the joining phone", () => {
     const result = join(emptyRoomState(), BABY, "baby");
     expect(messagesTo(result.out, BABY, "welcome")).toEqual([{ t: "welcome", id: BABY, room: "net" }]);
@@ -94,6 +115,14 @@ describe("connection flow", () => {
     expect(messagesTo(declined.out, PARENT, "declined")).toEqual([{ t: "declined", with: BABY }]);
     expect(declined.state.peers[BABY]?.pending).toBeNull();
     expect(declined.state.peers[BABY]?.sessionWith).toEqual([]);
+  });
+
+  it("declines a connect to an away baby at once without a pending request", () => {
+    const state = join(room([PARENT, "parent"]), BABY, "baby", T0, undefined, false).state;
+    const asked = send(state, PARENT, { t: "connect", to: BABY });
+    expect(messagesTo(asked.out, PARENT)).toEqual([{ t: "declined", with: BABY, reason: "away" }]);
+    expect(messagesTo(asked.out, BABY)).toEqual([]);
+    expect(asked.state.peers[BABY]?.pending).toBeNull();
   });
 
   it("cancel withdraws the request", () => {

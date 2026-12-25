@@ -78,6 +78,7 @@
     "useQr": "Use QR code",
     "outcome": {
       "declined": "The baby phone declined.",
+      "away": "Nunu is not open on this phone",
       "expired": "The request timed out.",
       "cancelled": "The baby phone is no longer available.",
       "unreachable": "Can't reach the baby phone. Make sure both phones are on the same Wi-Fi."

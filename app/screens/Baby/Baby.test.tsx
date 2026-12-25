@@ -74,6 +74,7 @@ const startBaby = async () => {
           role: "parent",
           name: "Parent phone (Android)",
           busy: false,
+          away: false,
         },
       ],
     }),

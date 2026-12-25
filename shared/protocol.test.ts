@@ -63,13 +63,22 @@ describe("parseClientMessage", () => {
 
 describe("parseServerMessage", () => {
   it("parses peers and code messages", () => {
-    const peers = { t: "peers", list: [{ id: ID, role: "baby", name: "Baby", busy: false, extra: 1 }] };
+    const peers = { t: "peers", list: [{ id: ID, role: "baby", name: "Baby", busy: false, away: true, extra: 1 }] };
     expect(parseServerMessage(JSON.stringify(peers))).toEqual({
       t: "peers",
-      list: [{ id: ID, role: "baby", name: "Baby", busy: false }],
+      list: [{ id: ID, role: "baby", name: "Baby", busy: false, away: true }],
     });
     const code = { t: "code", code: "0427", with: ID, role: "parent", expiresAt: 1000 };
     expect(parseServerMessage(JSON.stringify(code))).toEqual(code);
+  });
+
+  it("keeps session results apart and accepts only the away decline reason", () => {
+    for (const t of ["accepted", "expired", "cancelled", "declined"]) {
+      expect(parseServerMessage(JSON.stringify({ t, with: ID }))).toEqual({ t, with: ID });
+    }
+    const away = { t: "declined", with: ID, reason: "away" };
+    expect(parseServerMessage(JSON.stringify(away))).toEqual(away);
+    expect(parseServerMessage(JSON.stringify({ ...away, reason: "nope" }))).toBeNull();
   });
 
   it("rejects malformed codes, unknown errors and unknown types", () => {
