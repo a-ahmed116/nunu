@@ -1,5 +1,6 @@
 import { hmacHex, networkKey } from "./networkKey";
 import { createQrToken, isQrId, newQrId, verifyQrToken } from "./qrToken";
+import { checkUsage, type UsageEnv } from "./usage";
 
 export { Room } from "./room";
 
@@ -69,6 +70,10 @@ export default {
     if (pathname === "/api/qr") return handleQr(request, env);
 
     return jsonResponse({ error: "not_found" }, 404);
+  },
+
+  async scheduled(controller: ScheduledController, env: Env & UsageEnv): Promise<void> {
+    await checkUsage(env, controller.scheduledTime);
   },
 };
 

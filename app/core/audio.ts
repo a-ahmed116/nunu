@@ -20,6 +20,7 @@ export interface LevelMeter {
   close: () => void;
 }
 
+export const RESUME_TIMEOUT_MS = 1000;
 const TONE_FREQUENCY_HZ = 440;
 const TONE_DURATION_S = 0.3;
 const TONE_GAIN = 0.05;
@@ -42,10 +43,18 @@ export const unlockAudio = async (): Promise<AudioContext | null> => {
   const context = getAudioContext();
   if (!context) return null;
   if (context.state !== "running") {
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      await context.resume();
+      await Promise.race([
+        context.resume(),
+        new Promise<void>((resolve) => {
+          timer = setTimeout(resolve, RESUME_TIMEOUT_MS);
+        }),
+      ]);
     } catch {
       return null;
+    } finally {
+      clearTimeout(timer);
     }
   }
   return context.state === "running" ? context : null;

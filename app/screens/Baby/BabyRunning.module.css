@@ -13,6 +13,20 @@
   outline-offset: -6px;
 }
 
+.nightLight {
+  position: absolute;
+  inset: 0;
+  background: #ff5a3c;
+  pointer-events: none;
+  transition: opacity 400ms var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nightLight {
+    transition: none;
+  }
+}
+
 .dot {
   position: absolute;
   inset-inline-start: var(--dot-x);

@@ -94,7 +94,14 @@
     "soundLevel": "Sound level",
     "videoLabel": "Live video from the baby phone",
     "soundBlocked": "Sound is blocked. Turn the volume up and tap Connect again.",
-    "stopSiren": "Stop siren"
+    "stopSiren": "Stop siren",
+    "light": "Light",
+    "flash": "Flash",
+    "sound": "Sound",
+    "lightOff": "Off",
+    "lightBrighten": "Brightening the picture",
+    "lightExposure": "Raising camera exposure",
+    "lightNight": "Night-light on the baby phone"
   },
   "scanner": {
     "title": "Point the camera at the QR code on the baby phone",
@@ -149,6 +156,20 @@
       "name": "Screen may turn off",
       "step": "Plug in the baby phone and keep its screen on."
     }
+  },
+  "privacy": {
+    "title": "Privacy",
+    "intro": "Nunu works without an account and keeps nothing about you.",
+    "videoTitle": "Video and sound",
+    "videoBody": "Video and sound go straight from the baby phone to the parent phone over your home Wi-Fi, encrypted like any call in a browser. They never pass through our server and are never recorded.",
+    "serverTitle": "What our server sees",
+    "serverBody": "To introduce the two phones, our server sees which phones have Nunu open on the same network, their device type names and chosen language, and the connection messages between them. Your internet address is used only to tell which phones share a network, and is turned into a code that can't be turned back. None of it is kept after the connection ends.",
+    "phoneTitle": "On your phone",
+    "phoneBody": "Your language, theme and sensitivity choices are saved on this phone only.",
+    "trackingTitle": "No tracking",
+    "trackingBody": "No ads, no usage analytics and no tracking cookies.",
+    "watchTitle": "Who can watch",
+    "watchBody": "Only a phone on the same Wi-Fi can connect to the baby phone. Anyone on that Wi-Fi who opens Nunu can connect without a tap on the baby phone, so use Nunu on a Wi-Fi you trust."
   },
   "settings": {
     "title": "Settings",

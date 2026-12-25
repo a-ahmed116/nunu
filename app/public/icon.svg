@@ -5,9 +5,9 @@
       <stop offset="0.4" stop-color="#fff" stop-opacity="0"/>
     </linearGradient>
   </defs>
-  <rect width="512" height="512" fill="#0E1A33"/>
-  <rect x="112" y="112" width="288" height="288" rx="31" fill="#1F4FA8"/>
+  <rect width="512" height="512" fill="#1B1030"/>
+  <rect x="112" y="112" width="288" height="288" rx="31" fill="#2A1A4A"/>
   <rect x="112" y="112" width="288" height="288" rx="31" fill="url(#sheen)"/>
-  <rect x="292" y="292" width="102" height="102" rx="15" fill="#1A2A4D"/>
-  <rect x="304" y="304" width="72" height="72" rx="10" fill="#3FB6B0"/>
+  <rect x="292" y="292" width="102" height="102" rx="15" fill="#3A2A5E"/>
+  <rect x="304" y="304" width="72" height="72" rx="10" fill="#F4A77F"/>
 </svg>

@@ -9,3 +9,20 @@
   flex-direction: column;
   gap: var(--space-5);
 }
+
+.row {
+  composes: card from "./Card.module.css";
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-block-size: 56px;
+  padding-block: var(--space-4);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.chevron {
+  flex: none;
+  color: var(--accent);
+}

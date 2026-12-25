@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import type { ChargingState } from "../../../shared/peerProtocol";
+import { nightLightOpacity } from "../../core/babyLight";
 import { useI18n } from "../../core/useI18n";
 import type { WakeState } from "../../core/wake";
 import { Button, StatusDot } from "../../ui";
@@ -14,10 +15,11 @@ interface BabyRunningProps {
   parentCount: number;
   charging: ChargingState;
   wakeState: WakeState;
+  lightLevel: number;
   onEnd: () => void;
 }
 
-export const BabyRunning = ({ preview, parentCount, charging, wakeState, onEnd }: BabyRunningProps) => {
+export const BabyRunning = ({ preview, parentCount, charging, wakeState, lightLevel, onEnd }: BabyRunningProps) => {
   const { t } = useI18n();
   const dot = useMovingDot();
   const [shown, setShown] = useState(false);
@@ -35,15 +37,25 @@ export const BabyRunning = ({ preview, parentCount, charging, wakeState, onEnd }
     const position = { "--dot-x": `${dot.x}%`, "--dot-y": `${dot.y}%` } as CSSProperties;
     return (
       <button type="button" className={styles.black} aria-label={t("baby.running.show")} onClick={show}>
+        <span className={styles.nightLight} style={{ opacity: nightLightOpacity(lightLevel) }} data-testid="night-light" />
         <span className={styles.dot} style={position} />
       </button>
     );
   }
 
-  return <PreviewLayer preview={preview} parentCount={parentCount} charging={charging} wakeState={wakeState} onEnd={onEnd} onTouch={show} />;
+  return (
+    <PreviewLayer
+      preview={preview}
+      parentCount={parentCount}
+      charging={charging}
+      wakeState={wakeState}
+      onEnd={onEnd}
+      onTouch={show}
+    />
+  );
 };
 
-interface PreviewLayerProps extends BabyRunningProps {
+interface PreviewLayerProps extends Omit<BabyRunningProps, "lightLevel"> {
   onTouch: () => void;
 }
 

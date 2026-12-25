@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { useConnectStore } from "../../core/connectStore";
 import { initLanguage, setLanguage } from "../../core/i18n";
-import { MediaOpenError, openCamera } from "../../core/media";
+import { MediaOpenError, openCamera, queryCameraPermission } from "../../core/media";
 import { fakeCameraSession, FakeMediaStream } from "../../test-utils/fakeDevice";
 import { createFakeSignaling, type FakeSignaling } from "../../test-utils/fakeSignaling";
 import { Baby } from "./Baby";
@@ -18,8 +18,7 @@ vi.mock("../../core/offline", () => ({
 vi.mock("../../core/media", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../core/media")>()),
   openCamera: vi.fn(),
-  stopMedia: () => undefined,
-  queryCameraPermission: async () => "prompt",
+  queryCameraPermission: vi.fn(),
 }));
 vi.mock("../../core/audio", async () => ({
   setAudioSessionType: () => undefined,
@@ -99,7 +98,8 @@ describe("Baby screen", () => {
     setLanguage("en");
     fake = createFakeSignaling();
     vi.stubGlobal("MediaStream", FakeMediaStream);
-    vi.mocked(openCamera).mockResolvedValue(fakeCameraSession());
+    vi.mocked(openCamera).mockReset().mockResolvedValue(fakeCameraSession());
+    vi.mocked(queryCameraPermission).mockResolvedValue("granted");
   });
 
   afterEach(() => {
@@ -115,6 +115,28 @@ describe("Baby screen", () => {
     expect(screen.queryByLabelText("Camera preview")).toBeNull();
     expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
     expect(openCamera).not.toHaveBeenCalled();
+  });
+
+  it("asks for permission on arrival and turns the camera straight back off", async () => {
+    const session = fakeCameraSession();
+    const stops = session.stream.getTracks().map((track) => vi.spyOn(track, "stop"));
+    vi.mocked(queryCameraPermission).mockResolvedValue("prompt");
+    vi.mocked(openCamera).mockResolvedValue(session);
+    await startBaby();
+    await waitFor(() => stops.forEach((stop) => expect(stop).toHaveBeenCalled()));
+    expect(openCamera).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("heading", { name: "Waiting for a parent phone" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Camera preview")).toBeNull();
+  });
+
+  it("shows the fix with Try again when permission is denied on arrival", async () => {
+    vi.mocked(queryCameraPermission).mockResolvedValue("denied");
+    vi.mocked(openCamera).mockRejectedValue(new MediaOpenError("denied"));
+    renderBaby();
+    expect(await screen.findByRole("heading", { name: "The camera didn't turn on" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(openCamera).toHaveBeenCalledTimes(2));
+    expect(await screen.findByRole("heading", { name: "The camera didn't turn on" })).toBeInTheDocument();
   });
 
   it("opens the camera and accepts on its own when a parent connects", async () => {

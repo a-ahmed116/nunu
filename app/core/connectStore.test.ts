@@ -62,6 +62,9 @@ const status = (faults: FaultKind[] = []): PeerMessage => ({
   camera: true,
   mic: true,
   faults,
+  light: 0,
+  torch: "unsupported",
+  exposure: false,
 });
 
 describe("connect store safety wiring", () => {

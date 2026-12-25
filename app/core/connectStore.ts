@@ -1,7 +1,8 @@
 import { create } from "zustand";
 import { isFaultKind, isWarningFault, type FaultKind } from "../../shared/faults";
-import { STATUS_INTERVAL_MS, type SettingsMessage, type StatusMessage } from "../../shared/peerProtocol";
+import { STATUS_INTERVAL_MS, type LightMessage, type SettingsMessage, type StatusMessage, type TorchMessage } from "../../shared/peerProtocol";
 import { MAX_RESUME_CLAIMS, RESUME_GRACE_MS, type ErrorCode, type PeerListItem, type Role, type RoomKind, type ServerMessage } from "../../shared/protocol";
+import type { BabyLight } from "./babyLight";
 import { getClientId } from "./clientId";
 import { deviceName } from "./deviceName";
 import { getLanguage } from "./i18n";
@@ -42,12 +43,15 @@ interface ConnectState {
   peerStatus: Record<string, StatusMessage>;
   parentSettings: Record<string, SettingsMessage>;
   faults: FaultKind[];
+  lightLevel: number;
   sirenOn: boolean;
   outcome: Outcome | null;
   error: ErrorCode | null;
   qrToken: string | null;
   setLocalMedia: (tracks: BabyTracks | null) => void;
   setStatusProvider: (provider: (() => StatusMessage) | null) => void;
+  setLightControl: (control: BabyLight | null) => void;
+  sendToBaby: (message: LightMessage | TorchMessage) => void;
   reportFault: (kind: FaultKind) => void;
   acknowledgeFault: () => void;
   getPeerStats: () => Promise<Record<string, PeerStatsSummary>>;
@@ -71,6 +75,7 @@ const peerCleanups = new Map<string, Array<() => void>>();
 const lostTimers = new Map<string, number>();
 const suspects = new Set<string>();
 let localTracks: BabyTracks | null = null;
+let lightControl: BabyLight | null = null;
 let statusProvider: (() => StatusMessage) | null = null;
 let statusTimer: number | undefined;
 let watchdogTimer: number | undefined;
@@ -89,6 +94,7 @@ const initialSession = {
   peerStatus: {} as Record<string, StatusMessage>,
   parentSettings: {} as Record<string, SettingsMessage>,
   faults: [] as FaultKind[],
+  lightLevel: 0,
   sirenOn: false,
   outcome: null,
   error: null,
@@ -194,6 +200,10 @@ export const useConnectStore = create<ConnectState>((set, get) => {
     peerCleanups.get(id)?.push(
       peer.subscribeMessage((message) => {
         if (message.t === "settings") set((state) => ({ parentSettings: { ...state.parentSettings, [id]: message } }));
+        else if (message.t === "light" && lightControl) {
+          lightControl.setLevel(message.level);
+          set({ lightLevel: message.level });
+        } else if (message.t === "torch") lightControl?.setTorch(message.on);
       }),
     );
     statusTimer ??= window.setInterval(() => {
@@ -235,6 +245,10 @@ export const useConnectStore = create<ConnectState>((set, get) => {
       peerStatus: omit(state.peerStatus, id),
       parentSettings: omit(state.parentSettings, id),
     }));
+    if (get().role === "baby" && get().partners.length === 0) {
+      lightControl?.stop();
+      set({ lightLevel: 0 });
+    }
   };
 
   const onAccepted = (id: string): void => {
@@ -331,6 +345,13 @@ export const useConnectStore = create<ConnectState>((set, get) => {
     },
     setStatusProvider: (provider) => {
       statusProvider = provider;
+    },
+    setLightControl: (control) => {
+      lightControl = control;
+      set({ lightLevel: 0 });
+    },
+    sendToBaby: (message) => {
+      parentPeers.forEach((peer) => peer.sendControl(message));
     },
     reportFault: (kind) => {
       babyPeers.forEach((peer) => peer.sendControl({ t: "fault", kind }));

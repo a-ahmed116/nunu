@@ -2,6 +2,7 @@ import type { ChargingState, StatusMessage } from "../../shared/peerProtocol";
 import { watchBabyFaults, type BabyFaultMonitor } from "./babyFaults";
 import { useConnectStore } from "./connectStore";
 import { createBabyMix, setAudioSessionType, unlockAudio, type BabyMix } from "./audio";
+import { createBabyLight, type BabyLight } from "./babyLight";
 import { MediaOpenError, openCamera, stopMedia, type CameraSession, type Facing, type MediaErrorCode } from "./media";
 import type { BabyTracks } from "./peer";
 import { holdScreenAwake, type WakeHold } from "./wake";
@@ -20,6 +21,7 @@ export interface BabyMedia {
   preview: MediaStream;
   tracks: BabyTracks;
   faults: BabyFaultMonitor;
+  light: BabyLight;
   getStatus: (charging: ChargingState) => StatusMessage;
 }
 
@@ -40,27 +42,22 @@ const openBabyMedia = async (
   wake: WakeHold,
 ): Promise<{ media: BabyMedia; release: () => void }> => {
   setAudioSessionType("play-and-record");
-  const unlocking = unlockAudio();
+  void unlockAudio();
   let camera: CameraSession;
   try {
     camera = await openCamera(facing);
   } catch (error) {
     throw new BabyStartError(error instanceof MediaOpenError ? error.code : "unknown");
   }
-  await unlocking;
-  let mix: BabyMix;
-  try {
-    mix = await createBabyMix(new MediaStream([camera.micTrack]));
-  } catch {
-    stopMedia(camera);
-    throw new BabyStartError("unknown");
-  }
+  const mix: BabyMix | null = await createBabyMix(new MediaStream([camera.micTrack])).catch(() => null);
   const faults = watchBabyFaults({ videoTrack: camera.videoTrack, micTrack: camera.micTrack, wake });
   faults.subscribe((_all, added) => added.forEach((kind) => useConnectStore.getState().reportFault(kind)));
+  const light = createBabyLight(camera.videoTrack);
   const media: BabyMedia = {
     preview: camera.stream,
-    tracks: { videoTrack: camera.videoTrack, audioTrack: mix.outputTrack },
+    tracks: { videoTrack: camera.videoTrack, audioTrack: mix?.outputTrack ?? camera.micTrack },
     faults,
+    light,
     getStatus: (charging) => ({
       t: "status",
       charging,
@@ -68,13 +65,15 @@ const openBabyMedia = async (
       camera: camera.videoTrack.readyState === "live" && !camera.videoTrack.muted,
       mic: camera.micTrack.readyState === "live" && !camera.micTrack.muted,
       faults: faults.getFaults(),
+      ...light.getState(),
     }),
   };
   return {
     media,
     release: () => {
       faults.stop();
-      mix.close();
+      light.stop();
+      mix?.close();
       stopMedia(camera);
     },
   };

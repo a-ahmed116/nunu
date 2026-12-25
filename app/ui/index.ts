@@ -2,7 +2,19 @@ export { Button } from "./Button";
 export { Card } from "./Card";
 export { BabyPhonePulse } from "./BabyPhonePulse";
 export { ConnectionNotice } from "./ConnectionNotice";
-export { BackIcon, CameraIcon, ChevronIcon, CloseIcon, CotIcon, QrIcon, SettingsIcon } from "./icons";
+export {
+  BackIcon,
+  BulbIcon,
+  CameraIcon,
+  ChevronIcon,
+  CloseIcon,
+  CotIcon,
+  FlashIcon,
+  QrIcon,
+  SettingsIcon,
+  SpeakerIcon,
+  SpeakerOffIcon,
+} from "./icons";
 export { IconButton } from "./IconButton";
 export { LanguagePill } from "./LanguagePill";
 export { LevelMeter } from "./LevelMeter";

@@ -19,6 +19,7 @@ export const Baby = () => {
   const pending = useConnectStore((state) => state.pending);
   const partners = useConnectStore((state) => state.partners);
   const outcome = useConnectStore((state) => state.outcome);
+  const lightLevel = useConnectStore((state) => state.lightLevel);
   const accept = useConnectStore((state) => state.accept);
   const decline = useConnectStore((state) => state.decline);
   const end = useConnectStore((state) => state.end);
@@ -84,6 +85,7 @@ export const Baby = () => {
         parentCount={partners.length}
         charging={device.charging}
         wakeState={device.wakeState ?? "refused"}
+        lightLevel={lightLevel}
         onEnd={() => {
           partners.forEach((id) => end(id));
           goHome();

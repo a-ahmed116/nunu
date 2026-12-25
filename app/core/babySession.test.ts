@@ -1,4 +1,5 @@
 import { startBabySession } from "./babySession";
+import { createBabyMix, unlockAudio } from "./audio";
 import { openCamera, stopMedia } from "./media";
 import { useConnectStore } from "./connectStore";
 import { fakeTrack } from "../test-utils/fakeDevice";
@@ -10,8 +11,13 @@ vi.mock("./media", async (importOriginal) => ({
 }));
 vi.mock("./audio", () => ({
   setAudioSessionType: () => undefined,
-  unlockAudio: async () => ({}),
-  createBabyMix: async () => ({ outputTrack: fakeTrack("audio"), context: {}, playBuffer: () => undefined, close: () => undefined }),
+  unlockAudio: vi.fn(async () => ({})),
+  createBabyMix: vi.fn(async () => ({
+    outputTrack: fakeTrack("audio"),
+    context: {},
+    playBuffer: () => undefined,
+    close: () => undefined,
+  })),
 }));
 vi.mock("./wake", () => ({
   isWakeLockSupported: () => true,
@@ -78,5 +84,17 @@ describe("startBabySession", () => {
     expect(reportFault).not.toHaveBeenCalled();
     await session.stop();
     useConnectStore.setState({ reportFault: original });
+  });
+
+  it("opens media with the raw mic track when the audio context cannot run", async () => {
+    vi.mocked(unlockAudio).mockResolvedValueOnce(null);
+    vi.mocked(createBabyMix).mockRejectedValueOnce(new Error("audio_blocked"));
+    const session = await startBabySession();
+    const media = await session.openMedia("environment");
+    const camera = await vi.mocked(openCamera).mock.results[0]?.value;
+    expect(media.tracks.audioTrack).toBe(camera.micTrack);
+    session.closeMedia();
+    expect(stopMedia).toHaveBeenCalledWith(camera);
+    await session.stop();
   });
 });

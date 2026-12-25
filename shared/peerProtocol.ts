@@ -4,6 +4,7 @@ import { FAULT_KINDS, isFaultKind, sortFaults, type FaultKind } from "./faults";
 export type ChargingState = "charging" | "not_charging" | "unknown";
 export type WakeStatus = "held" | "refused" | "unsupported";
 export type Sensitivity = "low" | "medium" | "high";
+export type TorchState = "unsupported" | "off" | "on";
 
 export const STATUS_INTERVAL_MS = 2000;
 export const MAX_PEER_MESSAGE_LENGTH = 2048;
@@ -15,6 +16,9 @@ export interface StatusMessage {
   camera: boolean;
   mic: boolean;
   faults: FaultKind[];
+  light: number;
+  torch: TorchState;
+  exposure: boolean;
 }
 
 export interface FaultMessage {
@@ -57,6 +61,11 @@ const isSensitivity = (value: unknown): value is Sensitivity =>
 
 const isLang = (value: unknown): value is Lang => value === "ar" || value === "en";
 
+const isLevel = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1;
+
+const isTorch = (value: unknown): value is TorchState => value === "unsupported" || value === "off" || value === "on";
+
 const parseFaults = (value: unknown): FaultKind[] | null => {
   if (!Array.isArray(value) || value.length > FAULT_KINDS.length || !value.every(isFaultKind)) return null;
   return sortFaults(value);
@@ -74,12 +83,16 @@ export const parsePeerMessage = (raw: unknown): PeerMessage | null => {
   switch (value.t) {
     case "status": {
       const faults = parseFaults(value.faults);
+      const { light = 0, torch = "unsupported", exposure = false } = value;
       return faults &&
+        isLevel(light) &&
+        isTorch(torch) &&
+        typeof exposure === "boolean" &&
         isCharging(value.charging) &&
         isWake(value.wake) &&
         typeof value.camera === "boolean" &&
         typeof value.mic === "boolean"
-        ? { t: "status", charging: value.charging, wake: value.wake, camera: value.camera, mic: value.mic, faults }
+        ? { t: "status", charging: value.charging, wake: value.wake, camera: value.camera, mic: value.mic, faults, light, torch, exposure }
         : null;
     }
     case "fault":
@@ -89,7 +102,7 @@ export const parsePeerMessage = (raw: unknown): PeerMessage | null => {
         ? { t: "settings", cry: value.cry, move: value.move, lang: value.lang }
         : null;
     case "light":
-      return typeof value.level === "number" && Number.isFinite(value.level) && value.level >= 0 && value.level <= 1
+      return isLevel(value.level)
         ? { t: "light", level: value.level }
         : null;
     case "torch":

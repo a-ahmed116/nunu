@@ -1,0 +1,27 @@
+.panel {
+  align-self: stretch;
+  padding: var(--space-4);
+  background: rgba(27, 16, 48, 0.72);
+  border-radius: var(--radius-card);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.label {
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.slider {
+  display: block;
+  inline-size: 100%;
+  block-size: 48px;
+  margin: 0;
+  accent-color: var(--peach);
+  cursor: pointer;
+}
+
+.status {
+  font-size: var(--text-sm);
+  color: var(--night-secondary);
+}

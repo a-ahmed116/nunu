@@ -1,10 +1,13 @@
 import type { ReactNode } from "react";
+import { Link } from "react-router";
 import type { Sensitivity } from "../../shared/peerProtocol";
 import type { Language } from "../core/i18n";
+import { ROUTES } from "../core/routes";
 import { useI18n } from "../core/useI18n";
 import { useSettings } from "../core/useSettings";
 import type { Theme } from "../core/theme";
 import { Card } from "./Card";
+import { ChevronIcon } from "./icons";
 import { SegmentedControl } from "./SegmentedControl";
 import styles from "./SettingsGroups.module.css";
 
@@ -49,6 +52,12 @@ export const SettingsGroups = ({ plain = false }: SettingsGroupsProps) => {
         <SegmentedControl legend={t("settings.cry")} value={settings.cry} options={levels} onChange={settings.setCrySensitivity} />
         <SegmentedControl legend={t("settings.move")} value={settings.move} options={levels} onChange={settings.setMoveSensitivity} />
       </Group>
+      {plain ? null : (
+        <Link to={ROUTES.PRIVACY} className={styles.row}>
+          {t("privacy.title")}
+          <ChevronIcon className={styles.chevron} />
+        </Link>
+      )}
     </div>
   );
 };

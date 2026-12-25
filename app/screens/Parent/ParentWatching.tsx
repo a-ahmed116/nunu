@@ -1,11 +1,25 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import type { StatusMessage } from "../../../shared/peerProtocol";
 import { faultNameKey, faultStepKey, isWarningFault } from "../../../shared/faults";
 import { useConnectStore } from "../../core/connectStore";
 import type { LinkState } from "../../core/peer";
 import { useI18n } from "../../core/useI18n";
 import { useSoundLevel } from "../../core/useSoundLevel";
 import { useVideoElement } from "../../core/useVideoElement";
-import { Button, CloseIcon, IconButton, LevelMeter, SettingsGroups, SettingsIcon, Sheet } from "../../ui";
+import {
+  BulbIcon,
+  Button,
+  CloseIcon,
+  FlashIcon,
+  IconButton,
+  LevelMeter,
+  SettingsGroups,
+  SettingsIcon,
+  Sheet,
+  SpeakerIcon,
+  SpeakerOffIcon,
+} from "../../ui";
+import { LightPanel } from "./LightPanel";
 import styles from "./ParentWatching.module.css";
 
 interface ParentWatchingProps {
@@ -15,6 +29,13 @@ interface ParentWatchingProps {
 }
 
 type PillTone = "live" | "attention" | "fault";
+
+interface Request<T> {
+  value: T;
+  seen: StatusMessage | undefined;
+}
+
+const videoBrightness = (level: number): number => 1 + 1.5 * Math.min(level / 0.4, 1);
 
 const linkTone: Record<LinkState, PillTone> = {
   connecting: "attention",
@@ -32,13 +53,58 @@ export const ParentWatching = ({ link, stream, onEnd }: ParentWatchingProps) => 
   const acknowledgeFault = useConnectStore((state) => state.acknowledgeFault);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
+  const status = useConnectStore((state) => state.peerStatus[state.partners[0] ?? ""]);
+  const sendToBaby = useConnectStore((state) => state.sendToBaby);
+  const [lightOpen, setLightOpen] = useState(false);
+  const [lightRequest, setLightRequest] = useState<Request<number> | null>(null);
+  const [torchRequest, setTorchRequest] = useState<Request<boolean> | null>(null);
+  const [soundOn, setSoundOn] = useState(true);
+
+  const lightLevel = lightRequest && (lightOpen || lightRequest.seen === status) ? lightRequest.value : (status?.light ?? 0);
+  const torchOn = torchRequest && torchRequest.seen === status ? torchRequest.value : status?.torch === "on";
+  const audible = soundOn && !soundBlocked;
+
+  useEffect(() => {
+    if (!soundOn && videoRef.current) videoRef.current.muted = true;
+  }, [soundOn, stream, videoRef]);
+
+  const toggleLight = () => {
+    if (!lightOpen) setLightRequest({ value: lightLevel, seen: status });
+    setLightOpen(!lightOpen);
+  };
+
+  const changeLight = useCallback(
+    (value: number) => setLightRequest({ value, seen: status }),
+    [status],
+  );
+
+  const sendLight = useCallback((level: number) => sendToBaby({ t: "light", level }), [sendToBaby]);
+
+  const toggleTorch = () => {
+    setTorchRequest({ value: !torchOn, seen: status });
+    sendToBaby({ t: "torch", on: !torchOn });
+  };
+
+  const toggleSound = () => {
+    setSoundOn(!audible);
+    if (!audible) enableSound();
+    else if (videoRef.current) videoRef.current.muted = true;
+  };
 
   const warning = fault !== undefined && isWarningFault(fault);
   const tone: PillTone = fault ? (warning ? "attention" : "fault") : linkTone[link];
 
   return (
     <div className={styles.watch}>
-      <video ref={videoRef} className={styles.video} autoPlay playsInline aria-label={t("parent.videoLabel")} />
+      <video
+        ref={videoRef}
+        className={styles.video}
+        style={lightLevel > 0 ? { filter: `brightness(${videoBrightness(lightLevel)})` } : undefined}
+        autoPlay
+        playsInline
+        aria-label={t("parent.videoLabel")}
+        onClick={() => setLightOpen(false)}
+      />
       <div className={styles.fadeTop} />
       <div className={styles.fadeBottom} />
       <div className={styles.top}>
@@ -70,13 +136,29 @@ export const ParentWatching = ({ link, stream, onEnd }: ParentWatchingProps) => 
       </div>
       <div className={styles.center}>
         {hasFrames ? null : <p className={styles.waitingVideo}>{t("parent.waitingVideo")}</p>}
-        {soundBlocked ? (
+        {soundBlocked && soundOn ? (
           <Button variant="primary" onClick={enableSound}>
             {t("parent.tapToHear")}
           </Button>
         ) : null}
       </div>
       <div className={styles.bottom}>
+        {lightOpen ? (
+          <LightPanel level={lightLevel} exposure={status?.exposure === true} onChange={changeLight} onSend={sendLight} />
+        ) : null}
+        <div className={styles.controls}>
+          <IconButton size="large" className={styles.round} label={t("parent.light")} aria-pressed={lightLevel > 0} onClick={toggleLight}>
+            <BulbIcon />
+          </IconButton>
+          {status && status.torch !== "unsupported" ? (
+            <IconButton size="large" className={styles.round} label={t("parent.flash")} aria-pressed={torchOn} onClick={toggleTorch}>
+              <FlashIcon />
+            </IconButton>
+          ) : null}
+          <IconButton size="large" className={styles.round} label={t("parent.sound")} aria-pressed={audible} onClick={toggleSound}>
+            {audible ? <SpeakerIcon /> : <SpeakerOffIcon />}
+          </IconButton>
+        </div>
         <Button variant="primary" className={styles.end} onClick={onEnd}>
           {t("common.end")}
         </Button>

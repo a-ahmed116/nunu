@@ -4,7 +4,13 @@ import { watchCharging } from "../../core/battery";
 import { BabyStartError, startBabySession, type BabySession } from "../../core/babySession";
 import { useConnectStore } from "../../core/connectStore";
 import { currentDevice, type DeviceKind } from "../../core/deviceName";
-import type { MediaErrorCode } from "../../core/media";
+import {
+  MediaOpenError,
+  openCamera,
+  queryCameraPermission,
+  stopMedia,
+  type MediaErrorCode,
+} from "../../core/media";
 import type { WakeState } from "../../core/wake";
 
 export interface BabyDevice {
@@ -22,6 +28,7 @@ export interface BabyDevice {
 export const useBabyDevice = (): BabyDevice => {
   const setLocalMedia = useConnectStore((state) => state.setLocalMedia);
   const setStatusProvider = useConnectStore((state) => state.setStatusProvider);
+  const setLightControl = useConnectStore((state) => state.setLightControl);
   const [charging, setCharging] = useState<ChargingState>("unknown");
   const [wakeState, setWakeState] = useState<WakeState | null>(null);
   const [failure, setFailure] = useState<MediaErrorCode | null>(null);
@@ -30,6 +37,9 @@ export const useBabyDevice = (): BabyDevice => {
   const sessionPromiseRef = useRef<Promise<BabySession> | null>(null);
   const sessionRef = useRef<BabySession | null>(null);
   const chargingRef = useRef<ChargingState>("unknown");
+  const acquiringRef = useRef(false);
+  const mediaRequestsRef = useRef(0);
+  const [permissionCheck, setPermissionCheck] = useState(0);
 
   useEffect(
     () =>
@@ -59,25 +69,50 @@ export const useBabyDevice = (): BabyDevice => {
       unsubscribeWake();
       setLocalMedia(null);
       setStatusProvider(null);
+      setLightControl(null);
       const session = sessionRef.current;
       sessionRef.current = null;
       sessionPromiseRef.current = null;
       void session?.stop();
     };
-  }, [setLocalMedia, setStatusProvider]);
+  }, [setLocalMedia, setStatusProvider, setLightControl]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const requestsAtStart = mediaRequestsRef.current;
+    const superseded = (): boolean =>
+      cancelled ||
+      acquiringRef.current ||
+      mediaRequestsRef.current !== requestsAtStart ||
+      Boolean(sessionRef.current?.getMedia());
+    void (async () => {
+      if ((await queryCameraPermission()) === "granted" || superseded()) return;
+      try {
+        stopMedia(await openCamera("environment"));
+      } catch (error) {
+        if (!superseded()) setFailure(error instanceof MediaOpenError ? error.code : "unknown");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [permissionCheck]);
 
   const releaseMedia = useCallback(() => {
     sessionRef.current?.closeMedia();
     setLocalMedia(null);
     setStatusProvider(null);
+    setLightControl(null);
     setPreview(null);
-  }, [setLocalMedia, setStatusProvider]);
+  }, [setLocalMedia, setStatusProvider, setLightControl]);
 
   const acquireMedia = useCallback(async (): Promise<boolean> => {
     const existing = sessionRef.current?.getMedia();
     if (existing) return true;
     const pending = sessionPromiseRef.current;
     if (!pending) return false;
+    mediaRequestsRef.current += 1;
+    acquiringRef.current = true;
     setFailure(null);
     setAcquiring(true);
     try {
@@ -89,17 +124,22 @@ export const useBabyDevice = (): BabyDevice => {
       }
       setLocalMedia(media.tracks);
       setStatusProvider(() => media.getStatus(chargingRef.current));
+      setLightControl(media.light);
       setPreview(media.preview);
       return true;
     } catch (error) {
       setFailure(error instanceof BabyStartError ? error.code : "unknown");
       return false;
     } finally {
+      acquiringRef.current = false;
       setAcquiring(false);
     }
-  }, [setLocalMedia, setStatusProvider]);
+  }, [setLocalMedia, setStatusProvider, setLightControl]);
 
-  const clearFailure = useCallback(() => setFailure(null), []);
+  const clearFailure = useCallback(() => {
+    setFailure(null);
+    setPermissionCheck((check) => check + 1);
+  }, []);
 
   return {
     charging,
