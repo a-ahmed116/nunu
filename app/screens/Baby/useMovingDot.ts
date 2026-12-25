@@ -1,17 +1,17 @@
 import { useEffect, useState } from "react";
 
 export const DOT_MOVE_MS = 2 * 60 * 1000;
-const MIN_PERCENT = 15;
-const MAX_PERCENT = 85;
+const X_RANGE = [25, 75] as const;
+const Y_RANGE = [15, 85] as const;
 
 export interface DotPosition {
   x: number;
   y: number;
 }
 
-const randomPercent = (): number => MIN_PERCENT + Math.random() * (MAX_PERCENT - MIN_PERCENT);
+const randomPercent = ([min, max]: readonly [number, number]): number => min + Math.random() * (max - min);
 
-const randomPosition = (): DotPosition => ({ x: randomPercent(), y: randomPercent() });
+const randomPosition = (): DotPosition => ({ x: randomPercent(X_RANGE), y: randomPercent(Y_RANGE) });
 
 export const useMovingDot = (): DotPosition => {
   const [position, setPosition] = useState<DotPosition>(randomPosition);

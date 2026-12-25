@@ -1,0 +1,54 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { initLanguage, setLanguage } from "../../core/i18n";
+import { BabyRunning, DIM_AFTER_MS } from "./BabyRunning";
+
+const renderRunning = () =>
+  render(
+    <BabyRunning
+      preview={null}
+      parentCount={1}
+      battery={{ level: 0.76, charging: false }}
+      wakeState="held"
+      lightLevel={0}
+      onEnd={() => undefined}
+    />,
+  );
+
+const advance = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+
+describe("BabyRunning", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    localStorage.clear();
+    initLanguage();
+    setLanguage("en");
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("starts awake with the connected pill and the battery, without the old status card", () => {
+    renderRunning();
+    expect(screen.getByText("Connected to 1 parent phone")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /76/ })).toBeInTheDocument();
+    expect(screen.queryByText("Screen is staying on")).toBeNull();
+    expect(screen.queryByText("Screen may turn off")).toBeNull();
+    expect(screen.queryByText("Tap to show the camera")).toBeNull();
+  });
+
+  it("dims after 30 s without a touch and wakes on a tap", () => {
+    renderRunning();
+    advance(DIM_AFTER_MS - 1);
+    fireEvent.pointerDown(screen.getByLabelText("Camera preview"));
+    advance(DIM_AFTER_MS - 1);
+    expect(screen.getByRole("button", { name: "End" })).toBeInTheDocument();
+    advance(1);
+    expect(screen.getByText("Tap to show the camera")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "End" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Show the camera preview" }));
+    expect(screen.getByRole("button", { name: "End" })).toBeInTheDocument();
+    expect(screen.queryByText("Tap to show the camera")).toBeNull();
+  });
+});

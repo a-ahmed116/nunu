@@ -1,15 +1,6 @@
 import { watchBabyFaults } from "./babyFaults";
 import type { WakeHold, WakeState } from "./wake";
 
-let chargingListener: (state: "charging" | "not_charging" | "unknown") => void = () => undefined;
-
-vi.mock("./battery", () => ({
-  watchCharging: (listener: typeof chargingListener) => {
-    chargingListener = listener;
-    return () => undefined;
-  },
-}));
-
 interface FakeTrack extends EventTarget {
   readyState: "live" | "ended";
   muted: boolean;
@@ -59,7 +50,6 @@ const start = (wakeState: WakeState = "held") => {
 describe("watchBabyFaults", () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    chargingListener = () => undefined;
   });
 
   afterEach(() => {
@@ -91,29 +81,6 @@ describe("watchBabyFaults", () => {
     mic.dispatchEvent(new Event("unmute"));
     vi.advanceTimersByTime(5000);
     expect(monitor.getFaults()).toEqual([]);
-    monitor.stop();
-  });
-
-  it("warns instead of faulting when the phone is not charging from the start, until plugged in", () => {
-    const { monitor, added } = start();
-    chargingListener("unknown");
-    expect(monitor.getFaults()).toEqual([]);
-    chargingListener("not_charging");
-    expect(monitor.getFaults()).toEqual(["not_charging"]);
-    chargingListener("charging");
-    expect(monitor.getFaults()).toEqual([]);
-    expect(added).toEqual(["not_charging"]);
-    monitor.stop();
-  });
-
-  it("reports unplugged when the charger is removed during the session", () => {
-    const { monitor, added } = start();
-    chargingListener("charging");
-    chargingListener("not_charging");
-    expect(monitor.getFaults()).toEqual(["unplugged"]);
-    chargingListener("charging");
-    expect(monitor.getFaults()).toEqual([]);
-    expect(added).toEqual(["unplugged"]);
     monitor.stop();
   });
 

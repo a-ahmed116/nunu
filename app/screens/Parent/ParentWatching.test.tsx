@@ -10,6 +10,12 @@ let fake: FakeSignaling;
 const sent: PeerMessage[] = [];
 let receive: (message: PeerMessage) => void = () => undefined;
 
+const chime = vi.fn();
+
+vi.mock("../../core/audio", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../core/audio")>()),
+  playBatteryChime: () => chime(),
+}));
 vi.mock("../../core/signaling", () => ({ createSignaling: () => fake.client }));
 vi.mock("../../core/siren", () => ({ siren: { start: () => undefined, stop: () => undefined, isOn: () => false } }));
 vi.mock("../../core/peer", async () => {
@@ -34,7 +40,8 @@ const BABY = "00000000-0000-4000-8000-0000000000b1";
 
 const status = (torch: TorchState): StatusMessage => ({
   t: "status",
-  charging: "charging",
+  battery: 0.76,
+  charging: false,
   wake: "held",
   camera: true,
   mic: true,
@@ -60,6 +67,7 @@ describe("ParentWatching controls", () => {
     setLanguage("en");
     fake = createFakeSignaling();
     sent.length = 0;
+    chime.mockClear();
   });
 
   afterEach(() => {
@@ -95,5 +103,31 @@ describe("ParentWatching controls", () => {
 
     await userEvent.click(screen.getByLabelText("Live video from the baby phone"));
     expect(screen.queryByRole("slider")).toBeNull();
+  });
+
+  it("shows the baby phone battery and hides it when unknown", () => {
+    renderWatching();
+    act(() => receive({ ...status("off"), battery: null }));
+    expect(screen.queryByRole("img", { name: /battery/ })).toBeNull();
+
+    act(() => receive(status("off")));
+    expect(screen.getByRole("img", { name: /^Baby phone battery \W?76\W?%$/ })).toHaveTextContent("76");
+
+    act(() => receive({ ...status("off"), charging: true }));
+    expect(screen.getByRole("img", { name: /charging$/ })).toBeInTheDocument();
+  });
+
+  it("alerts once with a chime at 20% and hides the card after 15 s", () => {
+    vi.useFakeTimers();
+    renderWatching();
+    act(() => receive({ ...status("off"), battery: 0.15 }));
+    expect(screen.getByText(/Baby phone battery at/)).toHaveTextContent("20");
+    expect(chime).toHaveBeenCalledTimes(1);
+
+    act(() => receive({ ...status("off"), battery: 0.14 }));
+    expect(chime).toHaveBeenCalledTimes(1);
+    act(() => vi.advanceTimersByTime(15_000));
+    expect(screen.queryByText(/Baby phone battery at/)).toBeNull();
+    vi.useRealTimers();
   });
 });

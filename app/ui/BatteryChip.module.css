@@ -1,0 +1,19 @@
+.battery {
+  composes: chip from "./Chip.module.css";
+}
+
+.battery svg {
+  inline-size: 20px;
+  block-size: 20px;
+}
+
+.battery .bolt {
+  inline-size: 14px;
+  block-size: 14px;
+  margin-inline-start: -4px;
+}
+
+.low {
+  composes: battery;
+  color: var(--night-attention);
+}

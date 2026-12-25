@@ -87,11 +87,8 @@ test.describe("live video and sound", () => {
     expect(["host", "prflx"]).toContain(summary?.localCandidateType);
     expect(["host", "prflx"]).toContain(summary?.remoteCandidateType);
 
-    await expect(baby.getByRole("button", { name: "Show the camera preview" })).toBeVisible();
-    await baby.getByRole("button", { name: "Show the camera preview" }).click();
     await expect(baby.getByText("Connected to 1 parent phone")).toBeVisible();
     await expect(baby.getByRole("button", { name: "End" })).toBeVisible();
-    await expect(baby.getByRole("button", { name: "Show the camera preview" })).toBeVisible({ timeout: 13_000 });
   });
 
   test("video keeps playing and the session resumes after the baby's signaling drops", async ({ browser }) => {
@@ -110,7 +107,7 @@ test.describe("live video and sound", () => {
     await expectVideoAdvancing(parent);
     await expect(parent.getByText("Live", { exact: true })).toBeVisible();
     await expect(parent.getByRole("button", { name: "End" })).toBeVisible();
-    await expect(baby.getByRole("button", { name: "Show the camera preview" })).toBeVisible();
+    await expect(baby.getByText("Connected to 1 parent phone")).toBeVisible();
   });
 
   test("ending from the parent returns both phones to waiting", async ({ browser }) => {
@@ -122,7 +119,6 @@ test.describe("live video and sound", () => {
 
   test("ending from the baby returns it to the role screen and frees the parent", async ({ browser }) => {
     const { baby, parent } = await goLive(browser);
-    await baby.getByRole("button", { name: "Show the camera preview" }).click();
     await baby.getByRole("button", { name: "End" }).click();
     await expect(baby.getByRole("heading", { name: "What is this phone for?" })).toBeVisible();
     await expect(parent.getByRole("heading", { name: "Baby phones nearby" })).toBeVisible();

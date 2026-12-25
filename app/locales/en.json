@@ -53,15 +53,9 @@
         "few": "Connected to {n} parent phones",
         "other": "Connected to {n} parent phones"
       },
-      "screenHeld": "Screen is staying on",
-      "screenNotHeld": "Screen may turn off"
+      "screenNotHeld": "Screen may turn off",
+      "tapToShow": "Tap to show the camera"
     },
-    "charging": {
-      "charging": "Plugged in",
-      "notCharging": "Not plugged in — plug it in to keep it running",
-      "unknown": "Can't tell on this phone"
-    },
-    "connectCharger": "Connect the charger",
     "mediaError": {
       "title": "The camera didn't turn on",
       "deniedAndroid": "Camera and microphone are blocked for this site. Tap the icon next to the address, allow them, then tap Try again.",
@@ -140,21 +134,13 @@
       "name": "Microphone stopped",
       "step": "Check the baby phone."
     },
-    "unplugged": {
-      "name": "Baby phone unplugged",
-      "step": "Plug the baby phone back in."
-    },
     "screen_off": {
       "name": "Baby phone screen is off",
       "step": "Wake the baby phone and keep Nunu open."
     },
-    "not_charging": {
-      "name": "The baby phone isn't charging",
-      "step": "Plug the baby phone into its charger."
-    },
     "wake": {
       "name": "Screen may turn off",
-      "step": "Plug in the baby phone and keep its screen on."
+      "step": "Keep the baby phone's screen on."
     }
   },
   "privacy": {
@@ -187,5 +173,11 @@
       "medium": "Medium",
       "high": "High"
     }
+  },
+  "battery": {
+    "percent": "{n}%",
+    "aria": "Baby phone battery {n}%",
+    "ariaCharging": "Baby phone battery {n}% charging",
+    "alert": "Baby phone battery at {n}%"
   }
 }

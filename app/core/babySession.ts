@@ -1,5 +1,6 @@
-import type { ChargingState, StatusMessage } from "../../shared/peerProtocol";
+import type { StatusMessage } from "../../shared/peerProtocol";
 import { watchBabyFaults, type BabyFaultMonitor } from "./babyFaults";
+import type { BatteryReading } from "./battery";
 import { useConnectStore } from "./connectStore";
 import { createBabyMix, setAudioSessionType, unlockAudio, type BabyMix } from "./audio";
 import { createBabyLight, type BabyLight } from "./babyLight";
@@ -22,7 +23,7 @@ export interface BabyMedia {
   tracks: BabyTracks;
   faults: BabyFaultMonitor;
   light: BabyLight;
-  getStatus: (charging: ChargingState) => StatusMessage;
+  getStatus: (battery: BatteryReading) => StatusMessage;
 }
 
 export interface BabySession {
@@ -58,9 +59,10 @@ const openBabyMedia = async (
     tracks: { videoTrack: camera.videoTrack, audioTrack: mix?.outputTrack ?? camera.micTrack },
     faults,
     light,
-    getStatus: (charging) => ({
+    getStatus: (battery) => ({
       t: "status",
-      charging,
+      battery: battery.level,
+      charging: battery.charging,
       wake: wake.getState(),
       camera: camera.videoTrack.readyState === "live" && !camera.videoTrack.muted,
       mic: camera.micTrack.readyState === "live" && !camera.micTrack.muted,

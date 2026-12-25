@@ -83,7 +83,7 @@ export const Baby = () => {
       <BabyRunning
         preview={preview}
         parentCount={partners.length}
-        charging={device.charging}
+        battery={device.battery}
         wakeState={device.wakeState ?? "refused"}
         lightLevel={lightLevel}
         onEnd={() => {
@@ -113,7 +113,6 @@ export const Baby = () => {
           <p className={styles.name}>
             {t("baby.thisPhone")}: <bdi>{deviceName("baby")}</bdi>
           </p>
-          {device.charging === "not_charging" ? <p className={styles.attention}>{t("baby.connectCharger")}</p> : null}
           {device.wakeState !== null && device.wakeState !== "held" ? (
             <p className={styles.attention}>{t("baby.running.screenNotHeld")}</p>
           ) : null}

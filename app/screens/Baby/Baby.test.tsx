@@ -39,8 +39,9 @@ vi.mock("../../core/wake", () => ({
   }),
 }));
 vi.mock("../../core/battery", () => ({
-  watchCharging: (listener: (state: string) => void) => {
-    listener("charging");
+  UNKNOWN_BATTERY: { level: null, charging: null },
+  watchBattery: (listener: (reading: { level: number; charging: boolean }) => void) => {
+    listener({ level: 0.76, charging: false });
     return () => undefined;
   },
 }));
@@ -148,7 +149,6 @@ describe("Baby screen", () => {
     expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
 
     act(() => fake.emit({ t: "accepted", with: PARENT }));
-    await userEvent.click(screen.getByRole("button", { name: "Show the camera preview" }));
     expect(screen.getByText("Connected to 1 parent phone")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "End" })).toBeInTheDocument();
   });

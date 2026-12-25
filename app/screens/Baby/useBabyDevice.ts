@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ChargingState } from "../../../shared/peerProtocol";
-import { watchCharging } from "../../core/battery";
+import { UNKNOWN_BATTERY, watchBattery, type BatteryReading } from "../../core/battery";
 import { BabyStartError, startBabySession, type BabySession } from "../../core/babySession";
 import { useConnectStore } from "../../core/connectStore";
 import { currentDevice, type DeviceKind } from "../../core/deviceName";
@@ -14,7 +13,7 @@ import {
 import type { WakeState } from "../../core/wake";
 
 export interface BabyDevice {
-  charging: ChargingState;
+  battery: BatteryReading;
   wakeState: WakeState | null;
   failure: MediaErrorCode | null;
   preview: MediaStream | null;
@@ -29,23 +28,23 @@ export const useBabyDevice = (): BabyDevice => {
   const setLocalMedia = useConnectStore((state) => state.setLocalMedia);
   const setStatusProvider = useConnectStore((state) => state.setStatusProvider);
   const setLightControl = useConnectStore((state) => state.setLightControl);
-  const [charging, setCharging] = useState<ChargingState>("unknown");
+  const [battery, setBattery] = useState<BatteryReading>(UNKNOWN_BATTERY);
   const [wakeState, setWakeState] = useState<WakeState | null>(null);
   const [failure, setFailure] = useState<MediaErrorCode | null>(null);
   const [preview, setPreview] = useState<MediaStream | null>(null);
   const [acquiring, setAcquiring] = useState(false);
   const sessionPromiseRef = useRef<Promise<BabySession> | null>(null);
   const sessionRef = useRef<BabySession | null>(null);
-  const chargingRef = useRef<ChargingState>("unknown");
+  const batteryRef = useRef<BatteryReading>(UNKNOWN_BATTERY);
   const acquiringRef = useRef(false);
   const mediaRequestsRef = useRef(0);
   const [permissionCheck, setPermissionCheck] = useState(0);
 
   useEffect(
     () =>
-      watchCharging((next) => {
-        chargingRef.current = next;
-        setCharging(next);
+      watchBattery((next) => {
+        batteryRef.current = next;
+        setBattery(next);
       }),
     [],
   );
@@ -123,7 +122,7 @@ export const useBabyDevice = (): BabyDevice => {
         return false;
       }
       setLocalMedia(media.tracks);
-      setStatusProvider(() => media.getStatus(chargingRef.current));
+      setStatusProvider(() => media.getStatus(batteryRef.current));
       setLightControl(media.light);
       setPreview(media.preview);
       return true;
@@ -142,7 +141,7 @@ export const useBabyDevice = (): BabyDevice => {
   }, []);
 
   return {
-    charging,
+    battery,
     wakeState,
     failure,
     preview,

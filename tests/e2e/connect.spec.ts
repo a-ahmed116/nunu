@@ -34,7 +34,7 @@ test.describe("connecting two phones", () => {
     const baby = await startBaby(browser);
     const parent = await openPhone(browser, "/parent");
     await connectFromParent(parent);
-    await expect(baby.getByRole("button", { name: "Show the camera preview" })).toBeVisible();
+    await expect(baby.getByText("Connected to 1 parent phone")).toBeVisible();
     await expect(parent.getByRole("button", { name: "End" })).toBeVisible();
   });
 
@@ -55,7 +55,7 @@ test.describe("connecting two phones", () => {
 
     const parent = await openPhone(browser, url ?? "/parent");
     await connectFromParent(parent);
-    await expect(baby.getByRole("button", { name: "Show the camera preview" })).toBeVisible();
+    await expect(baby.getByText("Connected to 1 parent phone")).toBeVisible();
     await expect(parent.getByRole("button", { name: "End" })).toBeVisible();
   });
 });

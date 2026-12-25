@@ -88,3 +88,11 @@ export const SpeakerOffIcon = ({ className }: IconProps) => (
     <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 9.5l5 5M21 9.5l-5 5" />
   </svg>
 );
+
+export const BatteryIcon = ({ level, className }: IconProps & { level: number }) => (
+  <svg {...common} className={join(styles.icon, className)}>
+    <rect x="2" y="7" width="18" height="10" rx="2.5" />
+    <path d="M22.5 10.5v3" />
+    <rect x="4.5" y="9.5" width={13 * level} height="5" rx="0.5" fill="currentColor" stroke="none" />
+  </svg>
+);

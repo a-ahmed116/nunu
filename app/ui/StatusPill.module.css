@@ -1,0 +1,31 @@
+.pill {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: 36px;
+  padding-inline: var(--space-4);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--night-ink);
+  border-radius: var(--radius-pill);
+}
+
+.dot {
+  inline-size: 8px;
+  block-size: 8px;
+  background: currentColor;
+  border-radius: 50%;
+}
+
+.live {
+  background: var(--night-live);
+}
+
+.attention {
+  background: var(--night-attention);
+}
+
+.fault {
+  color: var(--night-text);
+  background: var(--night-fault);
+}

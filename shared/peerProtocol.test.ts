@@ -2,10 +2,11 @@ import { parsePeerMessage } from "./peerProtocol";
 
 describe("parsePeerMessage", () => {
   it("accepts a valid status", () => {
-    const raw = JSON.stringify({ t: "status", charging: "charging", wake: "held", camera: true, mic: true, faults: ["wake", "lost"] });
+    const raw = JSON.stringify({ t: "status", battery: 0.5, charging: true, wake: "held", camera: true, mic: true, faults: ["wake", "lost"] });
     expect(parsePeerMessage(raw)).toEqual({
       t: "status",
-      charging: "charging",
+      battery: 0.5,
+      charging: true,
       wake: "held",
       camera: true,
       mic: true,
@@ -17,7 +18,7 @@ describe("parsePeerMessage", () => {
   });
 
   it("keeps the light, torch and exposure of a status", () => {
-    const sent = { t: "status", charging: "charging", wake: "held", camera: true, mic: true, faults: [], light: 0.6, torch: "on", exposure: true };
+    const sent = { t: "status", battery: 0.5, charging: true, wake: "held", camera: true, mic: true, faults: [], light: 0.6, torch: "on", exposure: true };
     expect(parsePeerMessage(JSON.stringify(sent))).toEqual(sent);
   });
 
@@ -34,8 +35,8 @@ describe("parsePeerMessage", () => {
   });
 
   it("drops unknown fields from a valid status", () => {
-    const raw = JSON.stringify({ t: "status", charging: "unknown", wake: "refused", camera: false, mic: true, faults: [], extra: 1 });
-    expect(parsePeerMessage(raw)).toEqual({ t: "status", charging: "unknown", wake: "refused", camera: false, mic: true, faults: [], light: 0, torch: "unsupported", exposure: false });
+    const raw = JSON.stringify({ t: "status", battery: null, charging: null, wake: "refused", camera: false, mic: true, faults: [], extra: 1 });
+    expect(parsePeerMessage(raw)).toEqual({ t: "status", battery: null, charging: null, wake: "refused", camera: false, mic: true, faults: [], light: 0, torch: "unsupported", exposure: false });
   });
 
   it.each([
@@ -43,12 +44,14 @@ describe("parsePeerMessage", () => {
     ["an array", "[]"],
     ["an unknown type", '{"t":"boom"}'],
     ["a bad charging value", '{"t":"status","charging":"yes","wake":"held","camera":true,"mic":true,"faults":[]}'],
-    ["a missing field", '{"t":"status","charging":"charging","wake":"held","camera":true,"faults":[]}'],
-    ["missing faults", '{"t":"status","charging":"charging","wake":"held","camera":true,"mic":true}'],
-    ["an unknown fault", '{"t":"status","charging":"charging","wake":"held","camera":true,"mic":true,"faults":["boom"]}'],
-    ["an invalid torch value", '{"t":"status","charging":"charging","wake":"held","camera":true,"mic":true,"faults":[],"torch":"yes"}'],
-    ["a status light above 1", '{"t":"status","charging":"charging","wake":"held","camera":true,"mic":true,"faults":[],"light":2}'],
-    ["a non boolean exposure", '{"t":"status","charging":"charging","wake":"held","camera":true,"mic":true,"faults":[],"exposure":1}'],
+    ["a missing field", '{"t":"status","charging":true,"wake":"held","camera":true,"faults":[]}'],
+    ["missing faults", '{"t":"status","charging":true,"wake":"held","camera":true,"mic":true}'],
+    ["a non string fault", '{"t":"status","charging":true,"wake":"held","camera":true,"mic":true,"faults":[1]}'],
+    ["a battery above 1", '{"t":"status","battery":76,"charging":true,"wake":"held","camera":true,"mic":true,"faults":[]}'],
+    ["a non numeric battery", '{"t":"status","battery":"0.5","charging":true,"wake":"held","camera":true,"mic":true,"faults":[]}'],
+    ["an invalid torch value", '{"t":"status","charging":true,"wake":"held","camera":true,"mic":true,"faults":[],"torch":"yes"}'],
+    ["a status light above 1", '{"t":"status","charging":true,"wake":"held","camera":true,"mic":true,"faults":[],"light":2}'],
+    ["a non boolean exposure", '{"t":"status","charging":true,"wake":"held","camera":true,"mic":true,"faults":[],"exposure":1}'],
     ["an unknown fault message", '{"t":"fault","kind":"boom"}'],
     ["settings without a language", '{"t":"settings","cry":"low","move":"low"}'],
     ["a light level above 1", '{"t":"light","level":2}'],
@@ -56,6 +59,20 @@ describe("parsePeerMessage", () => {
     ["a bad sensitivity", '{"t":"settings","cry":"max","move":"low","lang":"en"}'],
   ])("rejects %s", (_name, raw) => {
     expect(parsePeerMessage(raw)).toBeNull();
+  });
+
+  it("drops unknown fault kinds from an older phone instead of rejecting the status", () => {
+    const raw = '{"t":"status","charging":"not_charging","wake":"held","camera":true,"mic":true,"faults":["unplugged","lost","not_charging"]}';
+    expect(parsePeerMessage(raw)).toMatchObject({ battery: null, charging: false, faults: ["lost"] });
+  });
+
+  it.each([
+    ["charging", true],
+    ["not_charging", false],
+    ["unknown", null],
+  ])("maps the old charging value %s", (charging, expected) => {
+    const raw = JSON.stringify({ t: "status", charging, wake: "held", camera: true, mic: true, faults: [] });
+    expect(parsePeerMessage(raw)).toMatchObject({ battery: null, charging: expected });
   });
 
   it("rejects non-string and oversized input", () => {

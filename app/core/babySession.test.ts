@@ -44,9 +44,9 @@ describe("startBabySession", () => {
     vi.useFakeTimers();
     const session = await startBabySession();
     const media = await session.openMedia("environment");
-    expect(media.getStatus("charging")).toMatchObject({ wake: "refused", faults: [] });
+    expect(media.getStatus({ level: 0.5, charging: true })).toMatchObject({ wake: "refused", faults: [] });
     vi.advanceTimersByTime(5000);
-    expect(media.getStatus("charging")).toMatchObject({ wake: "refused", faults: ["wake"] });
+    expect(media.getStatus({ level: 0.5, charging: true })).toMatchObject({ wake: "refused", faults: ["wake"] });
     await session.stop();
   });
 
@@ -58,7 +58,7 @@ describe("startBabySession", () => {
     const media = await session.openMedia("environment");
     window.dispatchEvent(new Event("pagehide"));
     expect(reportFault).toHaveBeenCalledWith("screen_off");
-    expect(media.getStatus("charging").faults).toContain("screen_off");
+    expect(media.getStatus({ level: 0.5, charging: true }).faults).toContain("screen_off");
     await session.stop();
     useConnectStore.setState({ reportFault: original });
   });

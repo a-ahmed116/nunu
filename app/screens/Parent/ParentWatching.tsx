@@ -7,6 +7,7 @@ import { useI18n } from "../../core/useI18n";
 import { useSoundLevel } from "../../core/useSoundLevel";
 import { useVideoElement } from "../../core/useVideoElement";
 import {
+  BatteryChip,
   BulbIcon,
   Button,
   CloseIcon,
@@ -18,17 +19,19 @@ import {
   Sheet,
   SpeakerIcon,
   SpeakerOffIcon,
+  StatusPill,
+  type PillTone,
 } from "../../ui";
+import overlay from "../../ui/overlay.module.css";
 import { LightPanel } from "./LightPanel";
 import styles from "./ParentWatching.module.css";
+import { useBatteryAlert } from "./useBatteryAlert";
 
 interface ParentWatchingProps {
   link: LinkState;
   stream: MediaStream | null;
   onEnd: () => void;
 }
-
-type PillTone = "live" | "attention" | "fault";
 
 interface Request<T> {
   value: T;
@@ -45,7 +48,7 @@ const linkTone: Record<LinkState, PillTone> = {
 };
 
 export const ParentWatching = ({ link, stream, onEnd }: ParentWatchingProps) => {
-  const { t } = useI18n();
+  const { t, tf } = useI18n();
   const { videoRef, hasFrames, soundBlocked, enableSound } = useVideoElement(stream, true);
   const level = useSoundLevel(stream);
   const fault = useConnectStore((state) => state.faults[0]);
@@ -55,6 +58,7 @@ export const ParentWatching = ({ link, stream, onEnd }: ParentWatchingProps) => 
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const status = useConnectStore((state) => state.peerStatus[state.partners[0] ?? ""]);
   const sendToBaby = useConnectStore((state) => state.sendToBaby);
+  const batteryAlert = useBatteryAlert(status);
   const [lightOpen, setLightOpen] = useState(false);
   const [lightRequest, setLightRequest] = useState<Request<number> | null>(null);
   const [torchRequest, setTorchRequest] = useState<Request<boolean> | null>(null);
@@ -105,23 +109,25 @@ export const ParentWatching = ({ link, stream, onEnd }: ParentWatchingProps) => 
         aria-label={t("parent.videoLabel")}
         onClick={() => setLightOpen(false)}
       />
-      <div className={styles.fadeTop} />
-      <div className={styles.fadeBottom} />
+      <div className={overlay.fadeTop} />
+      <div className={overlay.fadeBottom} />
       <div className={styles.top}>
         <div className={styles.topRow}>
           <IconButton className={styles.round} label={t("common.close")} onClick={onEnd}>
             <CloseIcon />
           </IconButton>
-          <div className={`${styles.pill} ${styles[tone]}`}>
-            <span className={styles.pillDot} />
-            <span>{fault ? t(faultNameKey(fault)) : t(`parent.link.${link}`)}</span>
-          </div>
+          <StatusPill tone={tone}>{fault ? t(faultNameKey(fault)) : t(`parent.link.${link}`)}</StatusPill>
           <IconButton className={styles.round} label={t("settings.open")} onClick={() => setSettingsOpen(true)}>
             <SettingsIcon />
           </IconButton>
         </div>
-        <div className={styles.meter}>
-          <LevelMeter level={level} label={t("parent.soundLevel")} />
+        <div className={styles.meterRow}>
+          <div className={styles.meter}>
+            <LevelMeter level={level} label={t("parent.soundLevel")} />
+          </div>
+          {status && status.battery !== null ? (
+            <BatteryChip level={status.battery} charging={status.charging === true} />
+          ) : null}
         </div>
         {fault ? (
           <div role="alert" className={`${styles.faultCard} ${warning ? styles.warningCard : ""}`}>
@@ -131,6 +137,11 @@ export const ParentWatching = ({ link, stream, onEnd }: ParentWatchingProps) => 
                 {t("parent.stopSiren")}
               </Button>
             ) : null}
+          </div>
+        ) : null}
+        {batteryAlert !== null && (fault === undefined || warning) ? (
+          <div role="status" className={`${styles.faultCard} ${styles.warningCard}`}>
+            <p className={styles.faultText}>{tf("battery.alert", { n: batteryAlert })}</p>
           </div>
         ) : null}
       </div>

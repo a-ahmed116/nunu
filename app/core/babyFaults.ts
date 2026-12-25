@@ -1,5 +1,4 @@
 import { sortFaults, type FaultKind } from "../../shared/faults";
-import { watchCharging } from "./battery";
 import type { WakeHold } from "./wake";
 
 export const MUTE_FAULT_MS = 3000;
@@ -49,7 +48,6 @@ export const watchBabyFaults = ({ videoTrack, micTrack, wake }: BabyFaultInputs)
   const present = new Set<FaultKind>();
   let wakeTimer: number | undefined;
   let stopped = false;
-  let wasCharging = false;
 
   const setFault = (kind: FaultKind, on: boolean): void => {
     if (stopped || present.has(kind) === on) return;
@@ -80,15 +78,6 @@ export const watchBabyFaults = ({ videoTrack, micTrack, wake }: BabyFaultInputs)
 
   const stopVideo = watchTrack(videoTrack, (on) => setFault("camera", on));
   const stopMic = watchTrack(micTrack, (on) => setFault("mic", on));
-  const stopCharging = watchCharging((state) => {
-    if (state === "charging") {
-      wasCharging = true;
-      setFault("unplugged", false);
-      setFault("not_charging", false);
-    } else if (state === "not_charging") {
-      setFault(wasCharging ? "unplugged" : "not_charging", true);
-    }
-  });
   const stopWake = wake.subscribe(evaluateWake);
   evaluateWake();
   document.addEventListener("visibilitychange", onVisibility);
@@ -106,7 +95,6 @@ export const watchBabyFaults = ({ videoTrack, micTrack, wake }: BabyFaultInputs)
       window.clearTimeout(wakeTimer);
       stopVideo();
       stopMic();
-      stopCharging();
       stopWake();
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pagehide", hide);

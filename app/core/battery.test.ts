@@ -1,49 +1,58 @@
-import { watchCharging } from "./battery";
+import { watchBattery, type BatteryReading } from "./battery";
 
-const makeBattery = (charging: boolean) => {
-  const target = new EventTarget() as EventTarget & { charging: boolean };
+const makeBattery = (level: number, charging: boolean) => {
+  const target = new EventTarget() as EventTarget & { level: number; charging: boolean };
+  target.level = level;
   target.charging = charging;
   return target;
 };
 
-describe("watchCharging", () => {
+const settle = async (): Promise<void> => {
+  await Promise.resolve();
+  await Promise.resolve();
+};
+
+describe("watchBattery", () => {
   afterEach(() => {
     Reflect.deleteProperty(navigator, "getBattery");
   });
 
-  it("reports unknown when the Battery API is missing", () => {
-    const states: string[] = [];
-    watchCharging((state) => states.push(state));
-    expect(states).toEqual(["unknown"]);
+  it("reports nothing known when the Battery API is missing", () => {
+    const readings: BatteryReading[] = [];
+    watchBattery((reading) => readings.push(reading));
+    expect(readings).toEqual([{ level: null, charging: null }]);
   });
 
-  it("reports the current state and follows changes", async () => {
-    const battery = makeBattery(true);
+  it("reports the level and charging state and follows both until stopped", async () => {
+    const battery = makeBattery(0.8, true);
     Object.defineProperty(navigator, "getBattery", { configurable: true, value: async () => battery });
-    const states: string[] = [];
-    const stop = watchCharging((state) => states.push(state));
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(states).toEqual(["charging"]);
+    const readings: BatteryReading[] = [];
+    const stop = watchBattery((reading) => readings.push(reading));
+    await settle();
     battery.charging = false;
     battery.dispatchEvent(new Event("chargingchange"));
-    expect(states).toEqual(["charging", "not_charging"]);
+    battery.level = 0.79;
+    battery.dispatchEvent(new Event("levelchange"));
+    expect(readings).toEqual([
+      { level: 0.8, charging: true },
+      { level: 0.8, charging: false },
+      { level: 0.79, charging: false },
+    ]);
     stop();
-    battery.dispatchEvent(new Event("chargingchange"));
-    expect(states).toHaveLength(2);
+    battery.dispatchEvent(new Event("levelchange"));
+    expect(readings).toHaveLength(3);
   });
 
-  it("reports unknown when getBattery rejects", async () => {
+  it("reports nothing known when getBattery rejects", async () => {
     Object.defineProperty(navigator, "getBattery", {
       configurable: true,
       value: async () => {
         throw new Error("blocked");
       },
     });
-    const states: string[] = [];
-    watchCharging((state) => states.push(state));
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(states).toEqual(["unknown"]);
+    const readings: BatteryReading[] = [];
+    watchBattery((reading) => readings.push(reading));
+    await settle();
+    expect(readings).toEqual([{ level: null, charging: null }]);
   });
 });

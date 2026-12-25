@@ -25,6 +25,9 @@ const TONE_FREQUENCY_HZ = 440;
 const TONE_DURATION_S = 0.3;
 const TONE_GAIN = 0.05;
 const METER_FLOOR_DB = -60;
+const CHIME_NOTES_HZ = [660, 880];
+const CHIME_NOTE_S = 0.15;
+const CHIME_GAIN = 0.2;
 
 let sharedContext: AudioContext | null = null;
 
@@ -108,16 +111,13 @@ export const createLevelMeter = (stream: MediaStream): LevelMeter | null => {
   };
 };
 
-export const playTestTone = async (): Promise<boolean> => {
-  const context = await unlockAudio();
-  if (!context) return false;
+const playNote = (context: AudioContext, frequency: number, peak: number, start: number, duration: number): void => {
   const oscillator = context.createOscillator();
   const gain = context.createGain();
-  const start = context.currentTime;
-  oscillator.frequency.value = TONE_FREQUENCY_HZ;
+  oscillator.frequency.value = frequency;
   gain.gain.setValueAtTime(0, start);
-  gain.gain.linearRampToValueAtTime(TONE_GAIN, start + 0.03);
-  gain.gain.linearRampToValueAtTime(0, start + TONE_DURATION_S);
+  gain.gain.linearRampToValueAtTime(peak, start + 0.03);
+  gain.gain.linearRampToValueAtTime(0, start + duration);
   oscillator.connect(gain);
   gain.connect(context.destination);
   oscillator.addEventListener("ended", () => {
@@ -125,6 +125,22 @@ export const playTestTone = async (): Promise<boolean> => {
     gain.disconnect();
   });
   oscillator.start(start);
-  oscillator.stop(start + TONE_DURATION_S);
+  oscillator.stop(start + duration);
+};
+
+export const playTestTone = async (): Promise<boolean> => {
+  const context = await unlockAudio();
+  if (!context) return false;
+  playNote(context, TONE_FREQUENCY_HZ, TONE_GAIN, context.currentTime, TONE_DURATION_S);
   return true;
+};
+
+export const playBatteryChime = (): void => {
+  setAudioSessionType("playback");
+  const context = getAudioContext();
+  if (!context) return;
+  void context.resume().catch(() => undefined);
+  CHIME_NOTES_HZ.forEach((frequency, index) =>
+    playNote(context, frequency, CHIME_GAIN, context.currentTime + index * CHIME_NOTE_S, CHIME_NOTE_S),
+  );
 };

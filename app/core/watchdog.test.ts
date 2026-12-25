@@ -60,7 +60,7 @@ describe("watchdog", () => {
 
   it("keeps the siren until acknowledged even after the fault clears", () => {
     const { dog, advance } = setup();
-    dog.receiveFault("unplugged");
+    dog.receiveFault("camera");
     advance(2000);
     dog.receiveStatus([]);
     expect(dog.getSnapshot()).toEqual({ faults: [], sirenNeeded: true });

@@ -1,7 +1,6 @@
 import type { Lang } from "./protocol";
-import { FAULT_KINDS, isFaultKind, sortFaults, type FaultKind } from "./faults";
+import { isFaultKind, sortFaults, type FaultKind } from "./faults";
 
-export type ChargingState = "charging" | "not_charging" | "unknown";
 export type WakeStatus = "held" | "refused" | "unsupported";
 export type Sensitivity = "low" | "medium" | "high";
 export type TorchState = "unsupported" | "off" | "on";
@@ -11,7 +10,8 @@ export const MAX_PEER_MESSAGE_LENGTH = 2048;
 
 export interface StatusMessage {
   t: "status";
-  charging: ChargingState;
+  battery: number | null;
+  charging: boolean | null;
   wake: WakeStatus;
   camera: boolean;
   mic: boolean;
@@ -50,8 +50,13 @@ type Fields = Record<string, unknown>;
 const isFields = (value: unknown): value is Fields =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-const isCharging = (value: unknown): value is ChargingState =>
-  value === "charging" || value === "not_charging" || value === "unknown";
+const legacyCharging: Record<string, boolean | null> = { charging: true, not_charging: false, unknown: null };
+
+const parseCharging = (value: unknown): boolean | null | undefined => {
+  if (value === undefined || value === null) return null;
+  if (typeof value === "boolean") return value;
+  return typeof value === "string" && Object.hasOwn(legacyCharging, value) ? legacyCharging[value] : undefined;
+};
 
 const isWake = (value: unknown): value is WakeStatus =>
   value === "held" || value === "refused" || value === "unsupported";
@@ -67,8 +72,8 @@ const isLevel = (value: unknown): value is number =>
 const isTorch = (value: unknown): value is TorchState => value === "unsupported" || value === "off" || value === "on";
 
 const parseFaults = (value: unknown): FaultKind[] | null => {
-  if (!Array.isArray(value) || value.length > FAULT_KINDS.length || !value.every(isFaultKind)) return null;
-  return sortFaults(value);
+  if (!Array.isArray(value) || !value.every((kind) => typeof kind === "string")) return null;
+  return sortFaults(value.filter(isFaultKind));
 };
 
 export const parsePeerMessage = (raw: unknown): PeerMessage | null => {
@@ -83,16 +88,18 @@ export const parsePeerMessage = (raw: unknown): PeerMessage | null => {
   switch (value.t) {
     case "status": {
       const faults = parseFaults(value.faults);
-      const { light = 0, torch = "unsupported", exposure = false } = value;
+      const { battery = null, light = 0, torch = "unsupported", exposure = false } = value;
+      const charging = parseCharging(value.charging);
       return faults &&
+        (battery === null || isLevel(battery)) &&
+        charging !== undefined &&
         isLevel(light) &&
         isTorch(torch) &&
         typeof exposure === "boolean" &&
-        isCharging(value.charging) &&
         isWake(value.wake) &&
         typeof value.camera === "boolean" &&
         typeof value.mic === "boolean"
-        ? { t: "status", charging: value.charging, wake: value.wake, camera: value.camera, mic: value.mic, faults, light, torch, exposure }
+        ? { t: "status", battery, charging, wake: value.wake, camera: value.camera, mic: value.mic, faults, light, torch, exposure }
         : null;
     }
     case "fault":

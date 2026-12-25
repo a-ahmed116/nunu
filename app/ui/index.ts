@@ -1,9 +1,11 @@
 export { Button } from "./Button";
 export { Card } from "./Card";
 export { BabyPhonePulse } from "./BabyPhonePulse";
+export { BatteryChip } from "./BatteryChip";
 export { ConnectionNotice } from "./ConnectionNotice";
 export {
   BackIcon,
+  BatteryIcon,
   BulbIcon,
   CameraIcon,
   ChevronIcon,
@@ -26,5 +28,6 @@ export { Screen } from "./Screen";
 export { SettingsGroups } from "./SettingsGroups";
 export { Sheet } from "./Sheet";
 export { StatusDot, type StatusState } from "./StatusDot";
+export { StatusPill, type PillTone } from "./StatusPill";
 export { Title } from "./Title";
 export { BabyPhoneIllustration, ParentPhoneIllustration } from "./illustrations";
