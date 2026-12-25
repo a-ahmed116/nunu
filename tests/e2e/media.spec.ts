@@ -125,6 +125,23 @@ test.describe("live video and sound", () => {
     await expect(flash).toHaveAttribute("aria-pressed", "false");
   });
 
+  test("Night mode draws over the live video and comes off again", async ({ browser }) => {
+    const { parent } = await goLive(browser);
+    const night = parent.getByRole("button", { name: "Night mode" });
+    const canvas = parent.getByTestId("night-video");
+    const size = (element: HTMLCanvasElement | HTMLVideoElement): number[] =>
+      element instanceof HTMLVideoElement ? [element.videoWidth, element.videoHeight] : [element.width, element.height];
+
+    await expectVideoAdvancing(parent);
+    await night.click();
+    await expect(canvas).toBeVisible();
+    await expect.poll(async () => canvas.evaluate(size)).toEqual(await parent.locator("video").evaluate(size));
+    await expectVideoAdvancing(parent);
+
+    await night.click();
+    await expect(canvas).toHaveCount(0);
+  });
+
   test("ending from the parent returns both phones to waiting", async ({ browser }) => {
     const { baby, parent } = await goLive(browser);
     await parent.getByRole("button", { name: "End" }).click();

@@ -21,6 +21,31 @@
   background: var(--black-ground);
 }
 
+.night {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.tooDark {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline: var(--space-4);
+  z-index: 2;
+  inline-size: fit-content;
+  margin-inline: auto;
+  padding: var(--space-3) var(--space-5);
+  font-size: var(--text-body);
+  font-weight: 600;
+  text-align: center;
+  background: var(--scrim-strong);
+  border-radius: var(--radius-card);
+}
+
 .top,
 .center,
 .bottom {

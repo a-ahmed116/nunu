@@ -71,12 +71,6 @@ export const QrIcon = ({ className }: IconProps) => (
   </svg>
 );
 
-export const BulbIcon = ({ className }: IconProps) => (
-  <svg {...common} className={join(styles.icon, className)}>
-    <path d="M9 17.5h6M10 20.5h4M12 3.5a6 6 0 0 0-3.6 10.8c.6.5.6 1.3.6 3.2h6c0-1.9 0-2.7.6-3.2A6 6 0 0 0 12 3.5z" />
-  </svg>
-);
-
 export const FlashIcon = ({ className }: IconProps) => (
   <svg {...common} className={join(styles.icon, className)}>
     <path d="M13.5 3L6 13.5h5L10.5 21 18 10.5h-5z" />

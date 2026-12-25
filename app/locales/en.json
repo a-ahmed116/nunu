@@ -90,13 +90,10 @@
     "videoLabel": "Live video from the baby phone",
     "soundBlocked": "Sound is blocked. Turn the volume up and tap Connect again.",
     "stopSiren": "Stop siren",
-    "light": "Light",
+    "nightMode": "Night mode",
+    "tooDark": "Too dark for the camera. Add a small lamp near the cot.",
     "flash": "Flash",
-    "sound": "Sound",
-    "lightOff": "Off",
-    "lightBrighten": "Brightening the picture",
-    "lightExposure": "Raising camera exposure",
-    "lightNight": "Night-light on the baby phone"
+    "sound": "Sound"
   },
   "scanner": {
     "title": "Point the camera at the QR code on the baby phone",

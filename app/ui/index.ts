@@ -6,7 +6,7 @@ export { ConnectionNotice } from "./ConnectionNotice";
 export {
   BackIcon,
   BatteryIcon,
-  BulbIcon,
+  MoonIcon,
   CameraIcon,
   ChevronIcon,
   CloseIcon,

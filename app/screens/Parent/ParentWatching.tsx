@@ -3,17 +3,18 @@ import type { StatusMessage } from "../../../shared/peerProtocol";
 import { faultNameKey, faultStepKey, isWarningFault } from "../../../shared/faults";
 import { useConnectStore } from "../../core/connectStore";
 import type { LinkState } from "../../core/peer";
+import { EXPOSURE_LIGHT_LEVEL } from "../../core/nightVision";
 import { useI18n } from "../../core/useI18n";
 import { useSoundLevel } from "../../core/useSoundLevel";
 import { useVideoElement } from "../../core/useVideoElement";
 import {
   BatteryChip,
-  BulbIcon,
   Button,
   CloseIcon,
   FlashIcon,
   IconButton,
   LevelMeter,
+  MoonIcon,
   SettingsGroups,
   SettingsIcon,
   Sheet,
@@ -23,7 +24,7 @@ import {
   type PillTone,
 } from "../../ui";
 import overlay from "../../ui/overlay.module.css";
-import { LightPanel } from "./LightPanel";
+import { NightVideo } from "./NightVideo";
 import styles from "./ParentWatching.module.css";
 import { useBatteryAlert } from "./useBatteryAlert";
 
@@ -37,8 +38,6 @@ interface Request<T> {
   value: T;
   seen: StatusMessage | undefined;
 }
-
-const videoBrightness = (level: number): number => 1 + 1.5 * Math.min(level / 0.4, 1);
 
 const linkTone: Record<LinkState, PillTone> = {
   connecting: "attention",
@@ -59,12 +58,10 @@ export const ParentWatching = ({ link, stream, onEnd }: ParentWatchingProps) => 
   const status = useConnectStore((state) => state.peerStatus[state.partners[0] ?? ""]);
   const sendToBaby = useConnectStore((state) => state.sendToBaby);
   const batteryAlert = useBatteryAlert(status);
-  const [lightOpen, setLightOpen] = useState(false);
-  const [lightRequest, setLightRequest] = useState<Request<number> | null>(null);
+  const [nightOn, setNightOn] = useState(false);
   const [torchRequest, setTorchRequest] = useState<Request<boolean> | null>(null);
   const [soundOn, setSoundOn] = useState(true);
 
-  const lightLevel = lightRequest && (lightOpen || lightRequest.seen === status) ? lightRequest.value : (status?.light ?? 0);
   const torchOn = torchRequest && torchRequest.seen === status ? torchRequest.value : status?.torch === "on";
   const audible = soundOn && !soundBlocked;
 
@@ -72,17 +69,15 @@ export const ParentWatching = ({ link, stream, onEnd }: ParentWatchingProps) => 
     if (!soundOn && videoRef.current) videoRef.current.muted = true;
   }, [soundOn, stream, videoRef]);
 
-  const toggleLight = () => {
-    if (!lightOpen) setLightRequest({ value: lightLevel, seen: status });
-    setLightOpen(!lightOpen);
+  const exposureWanted = nightOn && status?.exposure === true && status.light < EXPOSURE_LIGHT_LEVEL;
+  useEffect(() => {
+    if (exposureWanted) sendToBaby({ t: "light", level: EXPOSURE_LIGHT_LEVEL });
+  }, [exposureWanted, sendToBaby]);
+
+  const toggleNight = () => {
+    if (nightOn && status?.exposure) sendToBaby({ t: "light", level: 0 });
+    setNightOn(!nightOn);
   };
-
-  const changeLight = useCallback(
-    (value: number) => setLightRequest({ value, seen: status }),
-    [status],
-  );
-
-  const sendLight = useCallback((level: number) => sendToBaby({ t: "light", level }), [sendToBaby]);
 
   const toggleTorch = () => {
     setTorchRequest({ value: !torchOn, seen: status });
@@ -103,12 +98,11 @@ export const ParentWatching = ({ link, stream, onEnd }: ParentWatchingProps) => 
       <video
         ref={videoRef}
         className={styles.video}
-        style={lightLevel > 0 ? { filter: `brightness(${videoBrightness(lightLevel)})` } : undefined}
         autoPlay
         playsInline
         aria-label={t("parent.videoLabel")}
-        onClick={() => setLightOpen(false)}
       />
+      {nightOn ? <NightVideo videoRef={videoRef} /> : null}
       <div className={overlay.fadeTop} />
       <div className={overlay.fadeBottom} />
       <div className={styles.top}>
@@ -154,12 +148,9 @@ export const ParentWatching = ({ link, stream, onEnd }: ParentWatchingProps) => 
         ) : null}
       </div>
       <div className={styles.bottom}>
-        {lightOpen ? (
-          <LightPanel level={lightLevel} exposure={status?.exposure === true} onChange={changeLight} onSend={sendLight} />
-        ) : null}
         <div className={styles.controls}>
-          <IconButton size="large" className={styles.round} label={t("parent.light")} aria-pressed={lightLevel > 0} onClick={toggleLight}>
-            <BulbIcon />
+          <IconButton size="large" className={styles.round} label={t("parent.nightMode")} aria-pressed={nightOn} onClick={toggleNight}>
+            <MoonIcon />
           </IconButton>
           {status && status.torch !== "unsupported" ? (
             <IconButton size="large" className={styles.round} label={t("parent.flash")} aria-pressed={torchOn} onClick={toggleTorch}>

@@ -149,7 +149,7 @@ The browser-specific work lives in plain TypeScript modules, kept apart from Rea
 | iPhone floating window beta | Baby phone records 1 s chunks with `MediaRecorder` (fragmented MP4, H.264 and AAC) and sends them over a WebRTC data channel; the parent appends them to a `ManagedMediaSource` with `disableRemotePlayback = true`, then calls `requestPictureInPicture()`. A watchdog flags a frozen window after 5 s |
 | Notifications | Service worker `push` handler shows the alert in the parent’s language; tapping it opens or focuses the monitor |
 | Dark baby screen | Full-screen black layer with a 6 px dim dot that moves every 2 minutes; tap shows the preview for 10 s |
-| Light slider | Software brightening via a canvas filter on the parent side, then `exposureCompensation` constraint (Android), then the baby screen fading from black to dim red |
+| Night mode | WebGL canvas over the parent video (`nightVision.ts`): median brightness sets the gain, frames blend except where something moves; `brightness()` filter without WebGL; `exposureCompensation` on the baby phone (Android) |
 | Flash | `torch` constraint where `getCapabilities()` reports it; auto-off after 60 s |
 | Arabic and English | `<html lang dir>` switched at runtime; all layout in logical CSS properties; IBM Plex Sans Arabic and IBM Plex Sans self-hosted |
 | Offline | Service worker precaches the app shell, fonts, voice clips and model; updates install only when no session is running |

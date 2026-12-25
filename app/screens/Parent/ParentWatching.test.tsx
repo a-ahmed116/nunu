@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { PeerMessage, StatusMessage, TorchState } from "../../../shared/peerProtocol";
 import { useConnectStore } from "../../core/connectStore";
@@ -89,20 +89,30 @@ describe("ParentWatching controls", () => {
     expect(flash).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("sends the light level from the slider and brightens the video", async () => {
+  it("turns night mode on and off with one button and raises the baby camera's exposure", async () => {
     renderWatching();
     act(() => receive(status("off")));
-    await userEvent.click(screen.getByRole("button", { name: "Light" }));
-    expect(screen.getByText("Off")).toBeInTheDocument();
+    const night = screen.getByRole("button", { name: "Night mode" });
+    expect(screen.queryByTestId("night-video")).toBeNull();
 
-    fireEvent.change(screen.getByRole("slider", { name: "Light" }), { target: { value: "60" } });
-    expect(sent).toContainEqual({ t: "light", level: 0.6 });
-    expect(screen.getByText("Raising camera exposure")).toBeInTheDocument();
-    expect(screen.getByLabelText("Live video from the baby phone")).toHaveStyle({ filter: "brightness(2.5)" });
-    expect(screen.getByRole("button", { name: "Light" })).toHaveAttribute("aria-pressed", "true");
-
-    await userEvent.click(screen.getByLabelText("Live video from the baby phone"));
+    await userEvent.click(night);
+    expect(night).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("night-video")).toBeInTheDocument();
     expect(screen.queryByRole("slider")).toBeNull();
+    expect(sent).toContainEqual({ t: "light", level: 0.7 });
+
+    await userEvent.click(night);
+    expect(night).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByTestId("night-video")).toBeNull();
+    expect(sent).toContainEqual({ t: "light", level: 0 });
+  });
+
+  it("only brightens the video when the baby camera has no exposure control", async () => {
+    renderWatching();
+    act(() => receive({ ...status("off"), exposure: false }));
+    await userEvent.click(screen.getByRole("button", { name: "Night mode" }));
+    await userEvent.click(screen.getByRole("button", { name: "Night mode" }));
+    expect(sent.filter((message) => message.t === "light")).toEqual([]);
   });
 
   it("shows the baby phone battery and hides it when unknown", () => {
