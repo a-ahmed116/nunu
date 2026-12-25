@@ -1,0 +1,45 @@
+name: iPhone app
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build for iPhone
+        run: |
+          ios/build.sh iphoneos build/Payload
+          (cd build && zip -qr Nunu.ipa Payload)
+          file build/Payload/Nunu.app/Nunu
+          xcrun vtool -show-build build/Payload/Nunu.app/Nunu
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nunu-iPhone
+          path: build/Nunu.ipa
+          if-no-files-found: error
+      - name: Open it in the simulator
+        run: |
+          ios/build.sh iphonesimulator build/simulator
+          device=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" build/simulator/Nunu.app
+          xcrun simctl launch "$device" dev.amrdarwish.nunuapp
+          sleep 20
+          xcrun simctl io "$device" screenshot build/simulator.png
+          log=$(xcrun simctl spawn "$device" log show --last 2m --style compact --predicate 'eventMessage BEGINSWITH "Nunu:"')
+          echo "$log"
+          grep -q "screen held awake: yes" <<< "$log"
+          grep -q "Nunu: loaded https://nunuapp.amrdarwish.dev/" <<< "$log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: simulator-screenshot
+          path: build/simulator.png
