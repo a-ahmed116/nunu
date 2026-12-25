@@ -42,6 +42,12 @@ export const ChevronIcon = ({ className }: IconProps) => (
   </svg>
 );
 
+export const MoonIcon = ({ className }: IconProps) => (
+  <svg {...common} className={join(styles.icon, className)}>
+    <path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z" />
+  </svg>
+);
+
 export const CotIcon = ({ className }: IconProps) => (
   <svg {...common} className={join(styles.icon, className)}>
     <rect x="3.5" y="6.5" width="17" height="11" rx="2.5" />

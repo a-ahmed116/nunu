@@ -3,6 +3,7 @@ import { createBabyMix, unlockAudio } from "./audio";
 import { openCamera, stopMedia } from "./media";
 import { useConnectStore } from "./connectStore";
 import { fakeTrack } from "../test-utils/fakeDevice";
+import { parsePeerMessage } from "../../shared/peerProtocol";
 
 vi.mock("./media", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./media")>()),
@@ -47,6 +48,15 @@ describe("startBabySession", () => {
     expect(media.getStatus({ level: 0.5, charging: true })).toMatchObject({ wake: "refused", faults: [] });
     vi.advanceTimersByTime(5000);
     expect(media.getStatus({ level: 0.5, charging: true })).toMatchObject({ wake: "refused", faults: ["wake"] });
+    await session.stop();
+  });
+
+  it("serializes charging as a string that older parents accept", async () => {
+    const session = await startBabySession();
+    const media = await session.openMedia("environment");
+    const sent = JSON.stringify(media.getStatus({ level: 0.5, charging: false }));
+    expect(JSON.parse(sent)).toMatchObject({ charging: "not_charging" });
+    expect(parsePeerMessage(sent)).toMatchObject({ charging: "not_charging" });
     await session.stop();
   });
 

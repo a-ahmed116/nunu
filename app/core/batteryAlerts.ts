@@ -1,3 +1,5 @@
+import type { ChargingState } from "../../shared/peerProtocol";
+
 export const BATTERY_THRESHOLDS = [20, 10, 5] as const;
 export const BATTERY_REARM_MARGIN = 5;
 
@@ -11,9 +13,9 @@ export interface BatteryAlertResult {
 export const evaluateBatteryAlert = (
   fired: readonly BatteryThreshold[],
   level: number | null,
-  charging: boolean | null,
+  charging: ChargingState,
 ): BatteryAlertResult => {
-  if (charging === true) return { fired: [], alert: null };
+  if (charging === "charging") return { fired: [], alert: null };
   if (level === null) return { fired, alert: null };
   const percent = Math.round(level * 100);
   const armed = fired.filter((threshold) => percent < threshold + BATTERY_REARM_MARGIN);

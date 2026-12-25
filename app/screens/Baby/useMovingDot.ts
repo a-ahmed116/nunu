@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 
 export const DOT_MOVE_MS = 2 * 60 * 1000;
-const X_RANGE = [25, 75] as const;
-const Y_RANGE = [15, 85] as const;
+const X_RANGE = [40, 60] as const;
+const Y_RANGE = [25, 75] as const;
 
 export interface DotPosition {
   x: number;

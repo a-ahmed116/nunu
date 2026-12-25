@@ -32,7 +32,7 @@ export default defineConfig({
         ],
       },
       injectManifest: {
-        globPatterns: ["**/*.{js,css,html,woff2,svg,png,webmanifest}"],
+        globPatterns: ["**/*.{js,css,html,woff2,svg,png,webmanifest,mp4}"],
       },
     }),
     cloudflare({ configPath: "../wrangler.jsonc" }),

@@ -18,7 +18,7 @@ export const useBatteryAlert = (status: StatusMessage | undefined): BatteryThres
   if (status && status !== tracker.seen) {
     const { fired, alert } = evaluateBatteryAlert(tracker.fired, status.battery, status.charging);
     const serial = alert === null ? tracker.serial : tracker.serial + 1;
-    const kept = status.charging === true ? null : tracker.shown;
+    const kept = status.charging === "charging" ? null : tracker.shown;
     setTracker({ seen: status, fired, serial, shown: alert === null ? kept : { threshold: alert, serial } });
   }
 

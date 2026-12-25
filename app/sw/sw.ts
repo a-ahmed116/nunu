@@ -1,8 +1,17 @@
-import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from "workbox-precaching";
+import { cleanupOutdatedCaches, createHandlerBoundToURL, matchPrecache, precacheAndRoute } from "workbox-precaching";
+import { createPartialResponse } from "workbox-range-requests";
 import { NavigationRoute, registerRoute } from "workbox-routing";
 
 declare const self: ServiceWorkerGlobalScope;
 
+registerRoute(
+  ({ url }) => url.pathname === "/wake.mp4",
+  async ({ request }) => {
+    const cached = await matchPrecache("/wake.mp4");
+    if (!cached) return fetch(request);
+    return request.headers.has("range") ? createPartialResponse(request, cached) : cached;
+  },
+);
 precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
 

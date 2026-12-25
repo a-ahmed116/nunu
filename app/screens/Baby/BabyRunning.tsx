@@ -6,6 +6,7 @@ import type { WakeState } from "../../core/wake";
 import { BatteryChip, Button, StatusPill } from "../../ui";
 import chip from "../../ui/Chip.module.css";
 import overlay from "../../ui/overlay.module.css";
+import { MoonIcon } from "../../ui/icons";
 import { CameraPreview } from "./CameraPreview";
 import styles from "./BabyRunning.module.css";
 import { useMovingDot } from "./useMovingDot";
@@ -22,7 +23,7 @@ interface BabyRunningProps {
 }
 
 export const BabyRunning = ({ preview, parentCount, battery, wakeState, lightLevel, onEnd }: BabyRunningProps) => {
-  const { t, tp } = useI18n();
+  const { t, tf, tp } = useI18n();
   const dot = useMovingDot();
   const [awake, setAwake] = useState(true);
   const dimTimer = useRef<number | undefined>(undefined);
@@ -43,16 +44,22 @@ export const BabyRunning = ({ preview, parentCount, battery, wakeState, lightLev
   }, [restartDimTimer]);
 
   if (!awake) {
-    const position = { "--dot-x": `${dot.x}%`, "--dot-y": `${dot.y}%` } as CSSProperties;
+    const drift = { "--drift-x": `${dot.x - 50}%`, "--drift-y": `${dot.y - 50}%` } as CSSProperties;
     return (
       <button type="button" className={styles.black} aria-label={t("baby.running.show")} onClick={wake}>
         <span className={styles.nightLight} style={{ opacity: nightLightOpacity(lightLevel) }} data-testid="night-light" />
-        <span className={styles.floating} style={position}>
-          <span className={styles.floatingLine}>
-            <span className={styles.liveDot} />
-            <span>{tp("baby.running.connected", parentCount)}</span>
+        <span className={styles.drift} style={drift}>
+          <span className={styles.floating}>
+            <MoonIcon className={styles.moon} />
+            <span className={styles.floatingStatus}>
+              <span className={styles.liveDot} />
+              <span className={styles.connected}>{tp("baby.running.connected", parentCount)}</span>
+            </span>
+            <span className={styles.hint}>{t("baby.running.tapToShow")}</span>
+            {battery.level === null ? null : (
+              <span className={styles.hint}>{tf("battery.label", { n: Math.round(battery.level * 100) })}</span>
+            )}
           </span>
-          <span>{t("baby.running.tapToShow")}</span>
         </span>
       </button>
     );

@@ -126,7 +126,7 @@ export const ParentWatching = ({ link, stream, onEnd }: ParentWatchingProps) => 
             <LevelMeter level={level} label={t("parent.soundLevel")} />
           </div>
           {status && status.battery !== null ? (
-            <BatteryChip level={status.battery} charging={status.charging === true} />
+            <BatteryChip level={status.battery} charging={status.charging === "charging"} />
           ) : null}
         </div>
         {fault ? (

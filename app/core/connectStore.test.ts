@@ -58,7 +58,7 @@ const PARENT = "00000000-0000-4000-8000-0000000000a1";
 const status = (faults: FaultKind[] = []): PeerMessage => ({
   t: "status",
   battery: 0.8,
-  charging: true,
+  charging: "charging",
   wake: "held",
   camera: true,
   mic: true,

@@ -4,6 +4,7 @@ import { isFaultKind, sortFaults, type FaultKind } from "./faults";
 export type WakeStatus = "held" | "refused" | "unsupported";
 export type Sensitivity = "low" | "medium" | "high";
 export type TorchState = "unsupported" | "off" | "on";
+export type ChargingState = "charging" | "not_charging" | "unknown";
 
 export const STATUS_INTERVAL_MS = 2000;
 export const MAX_PEER_MESSAGE_LENGTH = 2048;
@@ -11,7 +12,7 @@ export const MAX_PEER_MESSAGE_LENGTH = 2048;
 export interface StatusMessage {
   t: "status";
   battery: number | null;
-  charging: boolean | null;
+  charging: ChargingState;
   wake: WakeStatus;
   camera: boolean;
   mic: boolean;
@@ -50,12 +51,15 @@ type Fields = Record<string, unknown>;
 const isFields = (value: unknown): value is Fields =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-const legacyCharging: Record<string, boolean | null> = { charging: true, not_charging: false, unknown: null };
+export const toChargingState = (charging: boolean | null): ChargingState => {
+  if (charging === null) return "unknown";
+  return charging ? "charging" : "not_charging";
+};
 
-const parseCharging = (value: unknown): boolean | null | undefined => {
-  if (value === undefined || value === null) return null;
-  if (typeof value === "boolean") return value;
-  return typeof value === "string" && Object.hasOwn(legacyCharging, value) ? legacyCharging[value] : undefined;
+const parseCharging = (value: unknown): ChargingState | null => {
+  if (value === undefined || value === null) return "unknown";
+  if (typeof value === "boolean") return toChargingState(value);
+  return value === "charging" || value === "not_charging" || value === "unknown" ? value : null;
 };
 
 const isWake = (value: unknown): value is WakeStatus =>
@@ -92,7 +96,7 @@ export const parsePeerMessage = (raw: unknown): PeerMessage | null => {
       const charging = parseCharging(value.charging);
       return faults &&
         (battery === null || isLevel(battery)) &&
-        charging !== undefined &&
+        charging &&
         isLevel(light) &&
         isTorch(torch) &&
         typeof exposure === "boolean" &&

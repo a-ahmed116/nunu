@@ -1,4 +1,4 @@
-import type { StatusMessage } from "../../shared/peerProtocol";
+import { toChargingState, type StatusMessage } from "../../shared/peerProtocol";
 import { watchBabyFaults, type BabyFaultMonitor } from "./babyFaults";
 import type { BatteryReading } from "./battery";
 import { useConnectStore } from "./connectStore";
@@ -62,7 +62,7 @@ const openBabyMedia = async (
     getStatus: (battery) => ({
       t: "status",
       battery: battery.level,
-      charging: battery.charging,
+      charging: toChargingState(battery.charging),
       wake: wake.getState(),
       camera: camera.videoTrack.readyState === "live" && !camera.videoTrack.muted,
       mic: camera.micTrack.readyState === "live" && !camera.micTrack.muted,

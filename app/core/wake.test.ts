@@ -70,9 +70,67 @@ describe("holdScreenAwake", () => {
     expect(states).toEqual(["held"]);
     await hold.release();
   });
+});
 
-  it("reports unsupported without a wake lock API", async () => {
+describe("holdScreenAwake video fallback", () => {
+  const play = vi.fn<() => Promise<void>>();
+  const pause = vi.fn<() => void>();
+
+  beforeEach(() => {
+    play.mockReset().mockResolvedValue(undefined);
+    pause.mockReset();
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(play);
+    vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(pause);
+    vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    setVisibility("visible");
+    document.body.innerHTML = "";
+  });
+
+  it("holds by playing an unmuted, non looping inline video", async () => {
     const hold = await holdScreenAwake();
-    expect(hold.getState()).toBe("unsupported");
+    const video = document.querySelector("video");
+    expect(hold.getState()).toBe("held");
+    expect(video?.getAttribute("src")).toBe("/wake.mp4");
+    expect(video?.hasAttribute("playsinline")).toBe(true);
+    expect(video?.muted).toBe(false);
+    expect(video?.loop).toBe(false);
+    await hold.release();
+  });
+
+  it("is refused without a gesture and holds after a later pointerdown", async () => {
+    play.mockRejectedValueOnce(new DOMException("no", "NotAllowedError"));
+    const hold = await holdScreenAwake();
+    expect(hold.getState()).toBe("refused");
+    document.dispatchEvent(new Event("pointerdown"));
+    await flush();
+    expect(hold.getState()).toBe("held");
+    await hold.release();
+  });
+
+  it("is refused when the system pauses it and plays again once visible", async () => {
+    const hold = await holdScreenAwake();
+    setVisibility("hidden");
+    document.querySelector("video")?.dispatchEvent(new Event("pause"));
+    expect(hold.getState()).toBe("refused");
+    setVisibility("visible");
+    await flush();
+    expect(hold.getState()).toBe("held");
+    expect(play).toHaveBeenCalledTimes(2);
+    await hold.release();
+  });
+
+  it("removes the element and stops retrying on release", async () => {
+    play.mockRejectedValue(new DOMException("no", "NotAllowedError"));
+    const hold = await holdScreenAwake();
+    await hold.release();
+    document.dispatchEvent(new Event("click"));
+    setVisibility("visible");
+    expect(document.querySelector("video")).toBeNull();
+    expect(pause).toHaveBeenCalled();
+    expect(play).toHaveBeenCalledTimes(1);
   });
 });

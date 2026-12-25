@@ -2,12 +2,12 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { initLanguage, setLanguage } from "../../core/i18n";
 import { BabyRunning, DIM_AFTER_MS } from "./BabyRunning";
 
-const renderRunning = () =>
+const renderRunning = (level: number | null = 0.76) =>
   render(
     <BabyRunning
       preview={null}
       parentCount={1}
-      battery={{ level: 0.76, charging: false }}
+      battery={{ level, charging: false }}
       wakeState="held"
       lightLevel={0}
       onEnd={() => undefined}
@@ -46,9 +46,19 @@ describe("BabyRunning", () => {
     advance(1);
     expect(screen.getByText("Tap to show the camera")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "End" })).toBeNull();
+    expect(screen.getByText("Connected to 1 parent phone")).toBeInTheDocument();
+    expect(screen.getByText("Battery \u206876\u2069%")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Show the camera preview" }));
     expect(screen.getByRole("button", { name: "End" })).toBeInTheDocument();
     expect(screen.queryByText("Tap to show the camera")).toBeNull();
+  });
+
+  it("leaves the battery out of the dimmed view when it is unknown", () => {
+    renderRunning(null);
+    advance(DIM_AFTER_MS);
+    expect(screen.getByText("Tap to show the camera")).toBeInTheDocument();
+    expect(screen.getByText("Connected to 1 parent phone")).toBeInTheDocument();
+    expect(screen.queryByText(/Battery/)).toBeNull();
   });
 });

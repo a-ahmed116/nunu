@@ -28,29 +28,34 @@
   }
 }
 
-.floating {
+.drift {
   position: absolute;
-  inset-inline-start: var(--dot-x);
-  inset-block-start: var(--dot-y);
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  transform: translate(var(--drift-x), var(--drift-y));
+  transition: transform 1.5s ease;
+}
+
+.floating {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-2);
-  inline-size: max-content;
-  max-inline-size: 50vw;
-  font-size: var(--text-sm);
+  gap: 10px;
+  max-inline-size: 80vw;
   text-align: center;
-  color: var(--night-secondary);
-  opacity: 0.5;
-  pointer-events: none;
-  transform: translate(-50%, -50%);
 }
 
-:root[dir="rtl"] .floating {
-  transform: translate(50%, -50%);
+.floating .moon {
+  inline-size: 32px;
+  block-size: 32px;
+  color: var(--peach);
+  opacity: 0.4;
 }
 
-.floatingLine {
+.floatingStatus {
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -58,11 +63,46 @@
 
 .liveDot {
   flex: none;
-  inline-size: 6px;
-  block-size: 6px;
+  inline-size: 8px;
+  block-size: 8px;
   background: var(--night-live);
   border-radius: 50%;
-  opacity: 0.6;
+  animation: breathe 3s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+
+  50% {
+    opacity: 0.8;
+  }
+}
+
+.connected {
+  font-size: var(--text-body);
+  font-weight: 600;
+  color: var(--night-text);
+  opacity: 0.55;
+}
+
+.hint {
+  font-size: var(--text-sm);
+  color: var(--night-secondary);
+  opacity: 0.45;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drift {
+    transition: none;
+  }
+
+  .liveDot {
+    animation: none;
+    opacity: 0.6;
+  }
 }
 
 .layer {

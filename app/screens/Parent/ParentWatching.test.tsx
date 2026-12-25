@@ -41,7 +41,7 @@ const BABY = "00000000-0000-4000-8000-0000000000b1";
 const status = (torch: TorchState): StatusMessage => ({
   t: "status",
   battery: 0.76,
-  charging: false,
+  charging: "not_charging",
   wake: "held",
   camera: true,
   mic: true,
@@ -113,7 +113,7 @@ describe("ParentWatching controls", () => {
     act(() => receive(status("off")));
     expect(screen.getByRole("img", { name: /^Baby phone battery \W?76\W?%$/ })).toHaveTextContent("76");
 
-    act(() => receive({ ...status("off"), charging: true }));
+    act(() => receive({ ...status("off"), charging: "charging" }));
     expect(screen.getByRole("img", { name: /charging$/ })).toBeInTheDocument();
   });
 

@@ -178,6 +178,7 @@
     "percent": "{n}%",
     "aria": "Baby phone battery {n}%",
     "ariaCharging": "Baby phone battery {n}% charging",
-    "alert": "Baby phone battery at {n}%"
+    "alert": "Baby phone battery at {n}%",
+    "label": "Battery {n}%"
   }
 }
