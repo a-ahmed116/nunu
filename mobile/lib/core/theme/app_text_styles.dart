@@ -67,6 +67,15 @@ abstract final class AppTextStyles {
       _base(size: 14, weight: 400, color: color);
   static TextStyle timer(Color color) =>
       _base(size: 16, weight: 400, color: color, tabular: true);
+  static TextStyle eventTime(Color color) =>
+      _base(size: 17, weight: 400, color: color, tabular: true);
+  static TextStyle axis(Color color) => _base(
+        size: 14,
+        weight: 400,
+        color: color,
+        height: 20 / 14,
+        tabular: true,
+      );
   static TextStyle wordmark(Color color) =>
       _base(size: 22, weight: 700, color: color, height: 40 / 22);
 

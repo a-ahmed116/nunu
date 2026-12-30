@@ -59,6 +59,8 @@ abstract final class AppColors {
   static const Color endOutline = Color(0x8CF4EFE6);
   static const Color mint45 = Color(0x737FCDB0);
   static const Color mint85 = Color(0xD97FCDB0);
+  static const Color ribbonQuiet = Color(0x8C7FCDB0);
+  static const Color rowDivider = Color(0x17FFFFFF);
 
   static Color ground(Brightness brightness) =>
       brightness == Brightness.dark ? groundDark : groundLight;
