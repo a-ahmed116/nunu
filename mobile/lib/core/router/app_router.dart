@@ -4,10 +4,13 @@ import 'package:go_router/go_router.dart';
 import '../../features/baby/presentation/screens/baby_placeholder_screen.dart';
 import '../../features/diagnostics/presentation/diagnostics_screen.dart';
 import '../../features/parent/presentation/screens/parent_placeholder_screen.dart';
-import '../../features/privacy/presentation/privacy_placeholder_screen.dart';
-import '../../features/role/presentation/role_placeholder_screen.dart';
-import '../../features/settings/presentation/settings_placeholder_screen.dart';
+import '../../features/privacy/presentation/screens/privacy_view.dart';
+import '../../features/role/presentation/screens/role_view.dart';
+import '../../features/settings/domain/app_settings.dart';
+import '../../features/settings/presentation/bloc/settings_cubit.dart';
+import '../../features/settings/presentation/screens/settings_view.dart';
 import '../../features/spike/spike_screen.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'route_names.dart';
 
 GoRouter createRouter() {
@@ -16,15 +19,38 @@ GoRouter createRouter() {
     routes: [
       GoRoute(
         path: RouteNames.role,
-        builder: (context, state) => const RolePlaceholderScreen(),
+        builder: (context, state) => RoleView(
+          onParent: () => context.go(RouteNames.parent),
+          onBaby: () => context.go(RouteNames.baby),
+          onLanguage: () {},
+          onSettings: () => context.go(RouteNames.settings),
+        ),
       ),
       GoRoute(
         path: RouteNames.settings,
-        builder: (context, state) => const SettingsPlaceholderScreen(),
+        builder: (context, state) {
+          return BlocBuilder<SettingsCubit, AppSettings>(
+            builder: (context, settings) {
+              return SettingsView(
+                settings: settings,
+                onLanguage: (_) {},
+                onTheme: (_) {},
+                onCry: (_) {},
+                onMove: (_) {},
+                onAutoNight: (_) {},
+                onFloatingWindow: (_) {},
+                onBack: () => context.go(RouteNames.role),
+                onPrivacy: () => context.go(RouteNames.privacy),
+              );
+            },
+          );
+        },
       ),
       GoRoute(
         path: RouteNames.privacy,
-        builder: (context, state) => const PrivacyPlaceholderScreen(),
+        builder: (context, state) => PrivacyView(
+          onBack: () => context.go(RouteNames.settings),
+        ),
       ),
       GoRoute(
         path: RouteNames.parent,
@@ -51,7 +77,12 @@ GoRouter createRouter() {
         builder: (context, state) => const DiagnosticsScreen(),
       ),
     ],
-    errorBuilder: (context, state) => const RolePlaceholderScreen(),
+    errorBuilder: (context, state) => RoleView(
+      onParent: () => context.go(RouteNames.parent),
+      onBaby: () => context.go(RouteNames.baby),
+      onLanguage: () {},
+      onSettings: () => context.go(RouteNames.settings),
+    ),
   );
 }
 

@@ -1,0 +1,197 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/widgets/nunu_icons.dart';
+import '../../../../core/widgets/round_icon_button.dart';
+
+class RoleCard extends StatelessWidget {
+  const RoleCard({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.assetPath,
+    required this.semanticLabel,
+    required this.onPressed,
+    this.height = 284,
+  });
+
+  final String title;
+  final String subtitle;
+  final String assetPath;
+  final String semanticLabel;
+  final VoidCallback onPressed;
+  final double? height;
+
+  static const double _artWidth = 267;
+  static const double _artHeight = 234;
+  static const double _artTop = -16;
+  static const double _blendTop = 196;
+  static const double _blendFade = 22;
+  static const double _textBand = 88;
+
+  @override
+  Widget build(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    final ground = AppColors.ground(brightness);
+    final ink = AppColors.ink(brightness);
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    final large = scale > 1.3;
+    final cardHeight = height ?? 284;
+    final short = !large && cardHeight < 284;
+    final blendTop = short ? math.max(0.0, cardHeight - _textBand) : _blendTop;
+    final artHeight = large
+        ? 168.0
+        : short
+            ? blendTop + _blendFade
+            : _artHeight;
+    final artWidth = large || short ? double.infinity : _artWidth;
+    final artTop = large || short ? 0.0 : _artTop;
+
+    final text = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 20, 14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(title, style: AppTextStyles.headline(ink)),
+                Text(
+                  subtitle,
+                  maxLines: large ? null : 1,
+                  softWrap: large,
+                  style: AppTextStyles.label(ink).copyWith(
+                    fontWeight: FontWeight.w400,
+                    fontVariations: const [FontVariation('wght', 400)],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          SizedBox(
+            width: 44,
+            height: 44,
+            child: OverflowBox(
+              maxWidth: AppSpacing.minTouch,
+              maxHeight: AppSpacing.minTouch,
+              child: RoundIconButton(
+                glyph: NunuGlyph.chevronForward,
+                semanticLabel: semanticLabel,
+                onPressed: onPressed,
+                size: 44,
+                iconSize: 22,
+                style: RoundIconStyle.filled,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final art = Image.asset(
+      assetPath,
+      fit: BoxFit.cover,
+      alignment: large || short ? Alignment.center : Alignment.topCenter,
+    );
+
+    final body = large
+        ? Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                height: artHeight,
+                width: double.infinity,
+                child: art,
+              ),
+              const SizedBox(height: 12),
+              text,
+            ],
+          )
+        : Stack(
+            clipBehavior: Clip.hardEdge,
+            children: [
+              Positioned(
+                left: 0,
+                right: 0,
+                top: artTop,
+                height: artHeight,
+                child: artWidth.isFinite
+                    ? Center(
+                        child: SizedBox(
+                          width: artWidth,
+                          height: artHeight,
+                          child: art,
+                        ),
+                      )
+                    : art,
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                top: blendTop,
+                bottom: 0,
+                child: Column(
+                  children: [
+                    SizedBox(
+                      height: _blendFade,
+                      width: double.infinity,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              ground.withValues(alpha: 0),
+                              ground,
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Expanded(child: ColoredBox(color: ground)),
+                  ],
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: text,
+              ),
+            ],
+          );
+
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      onTap: onPressed,
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: onPressed,
+        behavior: HitTestBehavior.opaque,
+        child: SizedBox(
+          height: large ? null : cardHeight,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: ground,
+              borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
+              border: Border.all(color: AppColors.roleBorder(brightness)),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
+              child: body,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -2,6 +2,8 @@
   "@@locale": "en",
   "appName": "Nunu",
   "languageName": "العربية",
+  "languageArabic": "العربية",
+  "languageEnglish": "English",
   "roleTitle": "How will you use this phone?",
   "parentPhone": "Parent phone",
   "parentPhoneLine": "See and hear your baby",
