@@ -81,10 +81,18 @@ class BabyCamera {
     }
   }
 
+  Duration _retryWait() {
+    final since = _deadRetrySince;
+    if (since == null) return cameraRetryEvery;
+    return clock.uptime() - since < cameraDeadSlowAfter
+        ? cameraRetryEvery
+        : cameraDeadSlowEvery;
+  }
+
   void _scheduleRetry() {
     _retry?.cancel();
     if (!_wanted) return;
-    _retry = clock.once(cameraRetryEvery, () {
+    _retry = clock.once(_retryWait(), () {
       if (!_wanted) return;
       _opening = null;
       unawaited(ensureOpen());
@@ -183,11 +191,8 @@ class BabyCamera {
     _opening = null;
     await capture.close();
     await guardNativeVoid(native.stopAnalysis);
-    final now = clock.uptime();
-    _deadRetrySince ??= now;
-    final wait = now - _deadRetrySince! < cameraDeadSlowAfter
-        ? cameraRetryEvery
-        : cameraDeadSlowEvery;
+    _deadRetrySince ??= clock.uptime();
+    final wait = _retryWait();
     _retry?.cancel();
     _retry = clock.once(wait, () {
       if (!_wanted) return;

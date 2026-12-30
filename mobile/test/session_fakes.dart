@@ -49,11 +49,6 @@ class FakeNative implements NunuNative {
   Future<void> stopService() async {}
 
   @override
-  Future<void> moveAnalysisToVideoTrack(String videoTrackId) async {
-    throw UnimplementedError('analysis');
-  }
-
-  @override
   Future<void> stopAnalysis() async {}
 
   @override
@@ -109,6 +104,9 @@ class FakeNative implements NunuNative {
 
   @override
   Future<void> openAppSettings() async {}
+
+  @override
+  Future<bool> isLocalNetworkDenied() async => false;
 
   Future<void> close() => _events.close();
 }
@@ -371,7 +369,6 @@ class LinkedMedia implements PeerMedia {
     other._channel.add(text);
   }
 
-  @override
   @override
   Future<void> setRemoteAudioEnabled(bool enabled) async {
     muteRemote = !enabled;
