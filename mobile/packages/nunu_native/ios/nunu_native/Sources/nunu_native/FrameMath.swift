@@ -537,7 +537,7 @@ final class NightPipeline {
       for tx in 0..<tilesX {
         let top = shownMap[y0 * tilesX + tx]
         let bot = shownMap[(y0 + 1) * tilesX + tx]
-        colGain[tx] = top + ((bot - top) * fy >> 10)
+        colGain[tx] = top + (((bot - top) * fy + 512) >> 10)
       }
       let row = dst + y * dstStride
       paintRow(shown, y: y, width: width, tileW: tileW, black: black, row: row)
@@ -570,7 +570,7 @@ final class NightPipeline {
           x0 = next
           let frac = num - x0 * den
           let span = colGain[x0 + 1] - colGain[x0]
-          local = colGain[x0] + span * frac / den
+          local = colGain[x0] + (span * frac + den / 2) / den
           step = span * 2 / den
           rem = (span * 2) % den
         } else {
