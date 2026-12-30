@@ -1,0 +1,401 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:nunu/app.dart';
+import 'package:nunu/core/di/injection.dart';
+import 'package:nunu/core/time/clock.dart';
+import 'package:nunu/features/baby/data/baby_session_repository_impl.dart';
+import 'package:nunu/features/baby/data/webrtc_baby_capture.dart';
+import 'package:nunu/features/baby/domain/cry_judge.dart';
+import 'package:nunu/features/parent/data/parent_session_repository_impl.dart';
+import 'package:nunu/features/parent/domain/parent_session_repository.dart';
+import 'package:nunu/features/parent/presentation/screens/live_page.dart';
+import 'package:nunu/features/parent/presentation/screens/live_view.dart';
+import 'package:nunu/features/parent/presentation/widgets/live_end_sheet.dart';
+import 'package:nunu/features/parent/presentation/widgets/live_log_sheet.dart';
+import 'package:nunu/features/role/presentation/screens/role_view.dart';
+import 'package:nunu/features/session/data/discovery_repository_impl.dart';
+import 'package:nunu/features/session/data/lan_discovery.dart';
+import 'package:nunu/features/session/data/session_server.dart';
+import 'package:nunu/features/session/data/webrtc_peer_media.dart';
+import 'package:nunu/features/session/domain/link_state.dart';
+import 'package:nunu/features/session/domain/nearby_phone.dart';
+import 'package:nunu/features/session/domain/torch_state.dart';
+import 'package:nunu/features/settings/presentation/screens/settings_view.dart';
+import 'package:nunu_native/nunu_native.dart';
+import 'package:permission_handler/permission_handler.dart';
+
+import 'loop_support.dart';
+
+void main() {
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets(
+    'parent live page with a real baby picture',
+    (tester) async {
+      await Permission.camera.request();
+      await Permission.microphone.request();
+      await Permission.notification.request();
+
+      await configureDependencies();
+      await tester.pumpWidget(const NunuApp());
+      await tester.pump();
+
+      final addresses = await localLanAddresses();
+      expect(addresses, isNotEmpty, reason: 'no private address: $addresses');
+      expect(addresses.any((address) => address.startsWith('127.')), isFalse);
+
+      SessionServer? babyServer;
+      final baby = BabySessionRepositoryImpl(
+        clock: getIt<Clock>(),
+        native: MethodChannelNunuNative(),
+        discovery: DiscoveryRepositoryImpl(),
+        capture: WebrtcBabyCapture(),
+        mediaFactory: ({localStream}) => WebrtcPeerMedia(
+          localStream: localStream,
+          clock: getIt<Clock>(),
+        ),
+        cryPlatform: Platform.isIOS ? CryPlatform.ios : CryPlatform.android,
+        serverFactory: (name) {
+          final created = SessionServer(deviceName: name);
+          babyServer = created;
+          return created;
+        },
+      );
+      addTearDown(() async {
+        await baby.end();
+      });
+
+      await baby.start();
+      expect(baby.snapshot.port, greaterThan(0));
+      _step('baby started port=${baby.snapshot.port}');
+
+      await _tapLabel(tester, 'Parent phone', 'هاتف الوالدين');
+      await waitUntil(
+        tester,
+        () =>
+            find.text('Connect').evaluate().isNotEmpty ||
+            find.text('اتصال').evaluate().isNotEmpty ||
+            find.text('Ready on the same network').evaluate().isNotEmpty ||
+            find.text('جاهز على الشبكة نفسها').evaluate().isNotEmpty,
+        const Duration(seconds: 30),
+        label: () => 'baby phone not listed',
+      );
+      if (find.text('Connect').evaluate().isNotEmpty) {
+        await tester.tap(find.text('Connect'));
+      } else if (find.text('اتصال').evaluate().isNotEmpty) {
+        await tester.tap(find.text('اتصال'));
+      } else {
+        await getIt<ParentSessionRepository>().connect(
+          NearbyPhone(
+            id: baby.snapshot.babyId,
+            name: 'baby',
+            busy: false,
+            addresses: addresses,
+            port: baby.snapshot.port,
+          ),
+        );
+      }
+      await tester.pump();
+      _step('join tapped');
+
+      final parent = getIt<ParentSessionRepository>() as ParentSessionRepositoryImpl;
+      await waitUntil(
+        tester,
+        () =>
+            parent.snapshot.phase == ParentPhase.live &&
+            find.byType(LivePage).evaluate().isNotEmpty,
+        const Duration(seconds: 90),
+        label: () =>
+            'not live phase=${parent.snapshot.phase} link=${parent.snapshot.link}',
+      );
+      await waitUntil(
+        tester,
+        () => find.text('Quiet').evaluate().isNotEmpty ||
+            find.text('هادئ').evaluate().isNotEmpty,
+        const Duration(seconds: 20),
+        label: () => 'status is not quiet',
+      );
+      expect(find.byType(LiveView), findsOneWidget);
+
+      final firstFrames = await _frames(parent);
+      await _waitFrames(tester, parent, firstFrames);
+      _step('quiet frames grew from $firstFrames');
+      await _picture(binding, tester, 'quiet');
+
+      await tester.tap(find.byType(LiveView));
+      await tester.pump();
+      await waitUntil(
+        tester,
+        () =>
+            find.bySemanticsLabel('Sound').evaluate().isEmpty &&
+            find.bySemanticsLabel('الصوت').evaluate().isEmpty,
+        const Duration(seconds: 5),
+        label: () => 'controls still visible after picture tap',
+      );
+      _step('controls hidden');
+      await _picture(binding, tester, 'controls-hidden');
+
+      await tester.tap(find.byType(LiveView));
+      await tester.pump();
+      await waitUntil(
+        tester,
+        () =>
+            find.bySemanticsLabel('Sound').evaluate().isNotEmpty ||
+            find.bySemanticsLabel('الصوت').evaluate().isNotEmpty,
+        const Duration(seconds: 5),
+        label: () => 'controls did not return',
+      );
+      _step('controls shown');
+
+      final soundWas = parent.snapshot.soundOn;
+      await _tapSemantics(tester, 'Sound', 'الصوت');
+      await waitUntil(
+        tester,
+        () => parent.snapshot.soundOn != soundWas,
+        const Duration(seconds: 5),
+        label: () => 'sound did not toggle',
+      );
+      await _tapSemantics(tester, 'Sound', 'الصوت');
+      await waitUntil(
+        tester,
+        () => parent.snapshot.soundOn == soundWas,
+        const Duration(seconds: 5),
+        label: () => 'sound did not toggle back',
+      );
+      _step('sound off and on');
+
+      if (parent.snapshot.torch == TorchState.none) {
+        final flash = tester.widgetList<dynamic>(find.bySemanticsLabel('Flashlight'));
+        expect(parent.snapshot.torch, TorchState.none);
+        _step('flash dimmed torch=${parent.snapshot.torch} widgets=${flash.length}');
+      } else {
+        final flashWas = parent.snapshot.torch;
+        await _tapSemantics(tester, 'Flashlight', 'الفلاش');
+        await waitUntil(
+          tester,
+          () => parent.snapshot.torch != flashWas,
+          const Duration(seconds: 5),
+          label: () => 'flash did not toggle',
+        );
+        _step('flash toggled');
+      }
+
+      final nightWas = parent.snapshot.nightOn;
+      await _tapSemantics(tester, 'Night mode', 'الوضع الليلي');
+      await waitUntil(
+        tester,
+        () => parent.snapshot.nightOn != nightWas,
+        const Duration(seconds: 8),
+        label: () => 'night did not toggle',
+      );
+      await _tapSemantics(tester, 'Night mode', 'الوضع الليلي');
+      await waitUntil(
+        tester,
+        () => parent.snapshot.nightOn == nightWas,
+        const Duration(seconds: 8),
+        label: () => 'night did not toggle back',
+      );
+      _step('night on and off');
+
+      await _tapSemantics(tester, 'Night log', 'سجل الليلة');
+      await waitUntil(
+        tester,
+        () => find.byType(LiveLogSheet).evaluate().isNotEmpty,
+        const Duration(seconds: 5),
+        label: () => 'log sheet missing',
+      );
+      _step('log open');
+      await _picture(binding, tester, 'log');
+
+      await _tapLabel(tester, 'Settings', 'الإعدادات');
+      await waitUntil(
+        tester,
+        () => find.byType(SettingsView).evaluate().isNotEmpty,
+        const Duration(seconds: 5),
+        label: () => 'settings missing',
+      );
+      expect(parent.snapshot.phase, ParentPhase.live);
+      await tester.pageBack();
+      await tester.pump();
+      await waitUntil(
+        tester,
+        () => find.byType(LivePage).evaluate().isNotEmpty,
+        const Duration(seconds: 5),
+        label: () => 'live page missing after settings',
+      );
+      expect(parent.snapshot.phase, ParentPhase.live);
+      _step('settings and back, still live');
+
+      if (find.byType(LiveLogSheet).evaluate().isNotEmpty) {
+        await _tapSemantics(tester, 'Close', 'إغلاق');
+        await waitUntil(
+          tester,
+          () => find.byType(LiveLogSheet).evaluate().isEmpty,
+          const Duration(seconds: 5),
+          label: () => 'log still open',
+        );
+      }
+      _step('log closed');
+
+      expect(babyServer, isNotNull);
+      await babyServer!.stop();
+      _step('baby server stopped without goodbye');
+      await waitUntil(
+        tester,
+        () =>
+            parent.snapshot.link == LinkState.reconnecting ||
+            find.text('Reconnecting').evaluate().isNotEmpty ||
+            find.text('إعادة الاتصال').evaluate().isNotEmpty,
+        const Duration(seconds: 15),
+        label: () => 'did not reconnect link=${parent.snapshot.link}',
+      );
+      _step('reconnecting');
+      await waitUntil(
+        tester,
+        () =>
+            parent.snapshot.link == LinkState.lost ||
+            find.text('Connection lost').evaluate().isNotEmpty ||
+            find.text('انقطع الاتصال').evaluate().isNotEmpty,
+        const Duration(seconds: 20),
+        label: () => 'did not lose link=${parent.snapshot.link}',
+      );
+      await waitUntil(
+        tester,
+        () => parent.snapshot.sirenNeeded,
+        const Duration(seconds: 5),
+        label: () => 'siren was not asked',
+      );
+      _step('lost siren=${parent.snapshot.sirenNeeded}');
+      await _picture(binding, tester, 'lost');
+
+      await _tapLabel(tester, 'Stop alarm', 'إيقاف الإنذار');
+      await waitUntil(
+        tester,
+        () => !parent.snapshot.sirenNeeded,
+        const Duration(seconds: 5),
+        label: () => 'alarm still on',
+      );
+      _step('stop alarm');
+
+      await baby.end();
+      await baby.start();
+      _step('baby started again port=${baby.snapshot.port}');
+      await waitUntil(
+        tester,
+        () => parent.snapshot.phase == ParentPhase.live &&
+            parent.snapshot.link == LinkState.live,
+        const Duration(seconds: 90),
+        label: () =>
+            'did not return live phase=${parent.snapshot.phase} link=${parent.snapshot.link}',
+      );
+      _step('live again');
+
+      await _tapSemantics(tester, 'Close', 'إغلاق');
+      await waitUntil(
+        tester,
+        () => find.byType(LiveEndSheet).evaluate().isNotEmpty,
+        const Duration(seconds: 5),
+        label: () => 'end sheet missing',
+      );
+      _step('end question');
+      await _picture(binding, tester, 'end-question');
+
+      await _tapLabel(tester, 'Keep watching', 'متابعة المراقبة');
+      await waitUntil(
+        tester,
+        () => find.byType(LiveEndSheet).evaluate().isEmpty,
+        const Duration(seconds: 5),
+        label: () => 'end sheet stayed after keep',
+      );
+      expect(find.byType(LivePage), findsOneWidget);
+      _step('keep watching');
+
+      await _tapSemantics(tester, 'Close', 'إغلاق');
+      await waitUntil(
+        tester,
+        () => find.byType(LiveEndSheet).evaluate().isNotEmpty,
+        const Duration(seconds: 5),
+        label: () => 'end sheet missing on second close',
+      );
+      await _tapLabel(tester, 'End', 'إنهاء');
+      await waitUntil(
+        tester,
+        () => find.byType(RoleView).evaluate().isNotEmpty,
+        const Duration(seconds: 10),
+        label: () => 'did not return to the first page',
+      );
+      await waitUntil(
+        tester,
+        () =>
+            parent.snapshot.phase == ParentPhase.ended ||
+            parent.snapshot.phase == ParentPhase.idle,
+        const Duration(seconds: 5),
+        label: () => 'parent phase ${parent.snapshot.phase}',
+      );
+      expect(parent.connection.client?.isOpen, isNot(true));
+      expect(parent.snapshot.remoteStream, isNull);
+      _step('ended on first page');
+    },
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
+}
+
+void _step(String text) {
+  debugPrint('${DateTime.now().toIso8601String()} $text');
+}
+
+Future<void> _picture(
+  IntegrationTestWidgetsFlutterBinding binding,
+  WidgetTester tester,
+  String name,
+) async {
+  await binding.convertFlutterSurfaceToImage();
+  await tester.pump();
+  await binding.takeScreenshot(name);
+}
+
+Future<void> _tapLabel(WidgetTester tester, String en, String ar) async {
+  final enFinder = find.text(en);
+  final arFinder = find.text(ar);
+  if (enFinder.evaluate().isNotEmpty) {
+    await tester.tap(enFinder.first);
+  } else {
+    await tester.tap(arFinder.first);
+  }
+  await tester.pump();
+}
+
+Future<void> _tapSemantics(WidgetTester tester, String en, String ar) async {
+  final enFinder = find.bySemanticsLabel(en);
+  final arFinder = find.bySemanticsLabel(ar);
+  if (enFinder.evaluate().isNotEmpty) {
+    await tester.tap(enFinder.first);
+  } else {
+    await tester.tap(arFinder.first);
+  }
+  await tester.pump();
+}
+
+Future<int> _frames(ParentSessionRepositoryImpl parent) async {
+  final media = parent.connection.media;
+  if (media is! WebrtcPeerMedia) return 0;
+  return inboundFrames(media.connection);
+}
+
+Future<void> _waitFrames(
+  WidgetTester tester,
+  ParentSessionRepositoryImpl parent,
+  int before,
+) async {
+  final deadline = DateTime.now().add(const Duration(seconds: 20));
+  while (DateTime.now().isBefore(deadline)) {
+    if (await _frames(parent) > before) return;
+    await tester.pump(const Duration(milliseconds: 100));
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+  }
+  fail('frames did not grow from $before');
+}

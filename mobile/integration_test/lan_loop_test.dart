@@ -9,6 +9,8 @@ import 'package:nunu/features/session/domain/nearby_phone.dart';
 import 'package:nunu/features/spike/spike_session.dart';
 import 'package:nunu_native/nunu_native.dart';
 
+import 'loop_support.dart';
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -47,7 +49,7 @@ void main() {
         ),
       );
 
-      await _waitUntil(
+      await waitUntil(
         tester,
         () => parent.peer.linkState == LinkState.live,
         const Duration(seconds: 90),
@@ -80,7 +82,7 @@ void main() {
       expect(session, isNotNull);
       expect(session, isNotEmpty);
       await parent.sessionClient?.close();
-      await _waitUntil(
+      await waitUntil(
         tester,
         () => parent.sessionClient?.isOpen != true,
         const Duration(seconds: 5),
@@ -95,7 +97,7 @@ void main() {
           port: baby.serverPort,
         ),
       );
-      await _waitUntil(
+      await waitUntil(
         tester,
         () => parent.sessionId == session && parent.errorKey == null,
         const Duration(seconds: 30),
@@ -107,22 +109,6 @@ void main() {
     },
     timeout: const Timeout(Duration(minutes: 4)),
   );
-}
-
-Future<void> _waitUntil(
-  WidgetTester tester,
-  bool Function() ready,
-  Duration timeout, {
-  required String Function() label,
-}) async {
-  final deadline = DateTime.now().add(timeout);
-  while (!ready()) {
-    if (DateTime.now().isAfter(deadline)) {
-      fail(label());
-    }
-    await tester.pump(const Duration(milliseconds: 50));
-    await Future<void>.delayed(const Duration(milliseconds: 50));
-  }
 }
 
 Future<num> _inbound(SpikeSession session, String kind, String key) async {
