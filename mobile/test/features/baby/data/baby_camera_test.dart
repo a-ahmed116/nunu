@@ -265,6 +265,39 @@ void main() {
     expect(native.on, isTrue);
     expect(capture.current, isNotNull);
   });
+
+  test('C a join that opens the camera after a failed restart also relinks', () async {
+    final clock = FakeClock();
+    final capture = FakeCapture();
+    final native = FakeNative();
+    var relinks = 0;
+    final camera = BabyCamera(clock: clock, capture: capture, native: native);
+    camera.canReopen = () => true;
+    camera.onReopened = () async {
+      relinks++;
+    };
+    addTearDown(() async {
+      await camera.close();
+      await native.close();
+    });
+    await camera.ensureOpen();
+    camera.onLuma();
+    camera.onLoudness();
+    camera.onCameraStopped();
+    capture.failOpens = 1;
+    clock.elapse(cameraDeadAfter);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(capture.current, isNull);
+    await camera.ensureOpen();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    camera.onLuma();
+    camera.onLoudness();
+    for (var i = 0; i < 20; i++) {
+      clock.elapse(const Duration(seconds: 5));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    expect(relinks, 1);
+  });
 }
 
 class _AnalysisNative extends FakeNative {

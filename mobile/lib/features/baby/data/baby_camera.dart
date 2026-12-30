@@ -42,7 +42,7 @@ class BabyCamera {
 
   Future<void> ensureOpen() {
     _wanted = true;
-    return _enqueue(() => _open(relink: false));
+    return _enqueue(_open);
   }
 
   Future<void> _enqueue(Future<void> Function() work) {
@@ -51,8 +51,9 @@ class BabyCamera {
     return run;
   }
 
-  Future<void> _open({required bool relink}) async {
+  Future<void> _open() async {
     if (!_wanted || capture.current != null) return;
+    final relink = _faultSince != null;
     try {
       final opened = await capture.open();
       if (!_wanted) {
@@ -108,7 +109,7 @@ class BabyCamera {
     if (!_wanted || (cameraOk && micOk)) return;
     var threw = false;
     if (capture.current == null) {
-      await _open(relink: true);
+      await _open();
       threw = capture.current == null;
     } else if (canReopen?.call() == true) {
       cameraOk = false;
@@ -118,7 +119,7 @@ class BabyCamera {
       if (!_wanted) return;
       await guardNativeVoid(native.stopAnalysis);
       if (!_wanted) return;
-      await _open(relink: true);
+      await _open();
       threw = capture.current == null;
     }
     if (!_wanted || (cameraOk && micOk)) return;
