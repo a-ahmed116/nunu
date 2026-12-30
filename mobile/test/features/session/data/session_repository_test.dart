@@ -759,6 +759,57 @@ void main() {
     expect(harness.parent.snapshot.sirenNeeded, isFalse);
   });
 
+  test('torch turned off during night exposure stays off', () async {
+    final harness = _Harness();
+    addTearDown(harness.dispose);
+    await harness.connect();
+    await harness.parent.setTorch(true);
+    await _pump(harness.clock, steps: 4);
+    expect(harness.capture.torch, isTrue);
+    final hold = Completer<void>();
+    harness.nativeBaby.holdExposure = hold;
+    for (var i = 0; i < 8; i++) {
+      harness.nativeBaby.emit(LumaMeasured(20));
+      harness.clock.elapse(const Duration(seconds: 1));
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    await _waitUntil(
+      harness.clock,
+      () => harness.nativeBaby.exposures.contains(true),
+    );
+    await harness.parent.setTorch(false);
+    await _pump(harness.clock, steps: 4);
+    expect(harness.baby.camera.torchOn, isFalse);
+    hold.complete();
+    harness.nativeBaby.holdExposure = null;
+    await _pump(harness.clock, steps: 6);
+    expect(harness.baby.camera.torchOn, isFalse);
+    expect(harness.capture.torch, isFalse);
+  });
+
+  test('close during night apply does not turn the glow back on', () async {
+    final harness = _Harness();
+    addTearDown(harness.dispose);
+    await harness.connect();
+    final hold = Completer<void>();
+    harness.nativeBaby.holdExposure = hold;
+    for (var i = 0; i < 8; i++) {
+      harness.nativeBaby.emit(LumaMeasured(10));
+      harness.clock.elapse(const Duration(seconds: 1));
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    await _waitUntil(
+      harness.clock,
+      () => harness.nativeBaby.exposures.contains(true),
+    );
+    final closing = harness.baby.night.close();
+    hold.complete();
+    harness.nativeBaby.holdExposure = null;
+    await closing;
+    await _pump(harness.clock, steps: 6);
+    expect(harness.nativeBaby.brightness.last, isNull);
+  });
+
   test('a live parent sees a stopped camera after 5 s', () async {
     final harness = _Harness();
     addTearDown(harness.dispose);

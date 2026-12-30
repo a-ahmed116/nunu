@@ -65,6 +65,7 @@ class FakeNative implements NunuNative {
   var exposureOk = false;
   var analysisStarts = 0;
   void Function()? onExposure;
+  Completer<void>? holdExposure;
 
   @override
   Future<void> startAnalysis({
@@ -78,6 +79,8 @@ class FakeNative implements NunuNative {
   Future<bool> setNightExposure(bool enabled) async {
     exposures.add(enabled);
     onExposure?.call();
+    final hold = holdExposure;
+    if (hold != null) await hold.future;
     return exposureOk;
   }
 
