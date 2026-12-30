@@ -1,0 +1,32 @@
+enum AnalysisNumbers {
+  static let motionWidth = 64
+  static let motionHeight = 48
+  static let motionPixels = motionWidth * motionHeight
+  static let motionDiff = 24
+  static let lumaIntervalMs = 1000
+  static let motionIntervalMs = 250
+  static let framesStoppedMs = 5000
+  static let micStoppedMs = 3000
+  static let temporalAMin = 0.25
+  static let temporalDiffLow = 12
+  static let temporalDiffHigh = 40
+  static let targetMean = 90.0
+  static let gainMin = 1.0
+  static let gainMax = 6.0
+  static let gainStep = 0.05
+  static let gamma = 1.0 / 1.4
+  static let blackPercentile = 0.02
+  static let chromaNeutral = 128
+  static let budgetMs = 25
+  static let overBudgetFrames = 20
+  static let loudnessWindowMs = 200
+  static let loudnessMinDb = -60.0
+  static let loudnessMaxDb = -10.0
+  static let crySampleRate = 16000
+  static let cryWindow = 15600
+  static let cryHop = 7800
+  static let cryLabel = 20
+  static let scoreBudgetMs = 100
+  static let nightFps = 10
+  static let pcmFullScale = 32768.0
+}
