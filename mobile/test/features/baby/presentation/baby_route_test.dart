@@ -10,9 +10,12 @@ import 'package:nunu/core/router/app_router.dart';
 import 'package:nunu/core/router/route_names.dart';
 import 'package:nunu/core/theme/app_theme.dart';
 import 'package:nunu/core/time/clock.dart';
+import 'package:nunu/core/widgets/video_surface.dart';
 import 'package:nunu/features/baby/domain/baby_session_repository.dart';
 import 'package:nunu/features/baby/presentation/screens/baby_dim_view.dart';
 import 'package:nunu/features/baby/presentation/screens/baby_live_view.dart';
+import 'package:nunu/features/baby/presentation/screens/baby_qr_view.dart';
+import 'package:nunu/features/baby/presentation/screens/baby_waiting_view.dart';
 import 'package:nunu/features/settings/domain/app_settings.dart';
 import 'package:nunu/features/settings/domain/settings_repository.dart';
 import 'package:nunu/features/settings/presentation/bloc/settings_cubit.dart';
@@ -77,6 +80,72 @@ void main() {
     await tester.tap(find.byType(BabyDimView));
     await tester.pump();
     expect(find.byType(BabyLiveView), findsOneWidget);
+  });
+
+  testWidgets('waiting does not dim, and the camera stays across QR and live', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(780, 1688);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      BlocProvider(
+        create: (_) => SettingsCubit(_MemorySettings()),
+        child: MaterialApp.router(
+          locale: const Locale('ar'),
+          theme: AppTheme.dark(),
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          routerConfig: createRouter(initialLocation: RouteNames.baby),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(find.byType(BabyWaitingView), findsOneWidget);
+
+    clock.elapse(const Duration(seconds: 30));
+    await tester.pump();
+    expect(find.byType(BabyWaitingView), findsOneWidget);
+    expect(find.byType(BabyDimView), findsNothing);
+
+    final preview = tester.state(
+      find.byWidgetPredicate(
+        (widget) => widget is VideoSurface && widget.key is GlobalKey,
+      ),
+    );
+
+    await tester.tap(find.text('رمز QR'));
+    await tester.pump();
+    expect(find.byType(BabyQrView), findsOneWidget);
+    expect(
+      tester.state(
+        find.byWidgetPredicate(
+          (widget) => widget is VideoSurface && widget.key is GlobalKey,
+        ),
+      ),
+      same(preview),
+    );
+
+    session.push(watching: 1);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(find.byType(BabyLiveView), findsOneWidget);
+    expect(
+      tester.state(
+        find.byWidgetPredicate(
+          (widget) => widget is VideoSurface && widget.key is GlobalKey,
+        ),
+      ),
+      same(preview),
+    );
   });
 }
 
