@@ -100,22 +100,28 @@ enum FrameMath {
     let span = radius * 2 + 1
     for y in 0..<height {
       let row = y * width
-      for x in 0..<width {
-        var sum = 0
-        for k in -radius...radius {
-          let xx = min(width - 1, max(0, x + k))
-          sum += Int(src[row + xx])
-        }
+      var sum = 0
+      for k in -radius...radius {
+        sum += Int(src[row + min(width - 1, max(0, k))])
+      }
+      tmp[row] = Int32(sum)
+      for x in 1..<width {
+        let leave = min(width - 1, max(0, x - 1 - radius))
+        let enter = min(width - 1, max(0, x + radius))
+        sum += Int(src[row + enter]) - Int(src[row + leave])
         tmp[row + x] = Int32(sum)
       }
     }
-    for y in 0..<height {
-      for x in 0..<width {
-        var sum = 0
-        for k in -radius...radius {
-          let yy = min(height - 1, max(0, y + k))
-          sum += Int(tmp[yy * width + x])
-        }
+    for x in 0..<width {
+      var sum = 0
+      for k in -radius...radius {
+        sum += Int(tmp[min(height - 1, max(0, k)) * width + x])
+      }
+      dst[x] = Int32(sum / (span * span))
+      for y in 1..<height {
+        let leave = min(height - 1, max(0, y - 1 - radius))
+        let enter = min(height - 1, max(0, y + radius))
+        sum += Int(tmp[enter * width + x]) - Int(tmp[leave * width + x])
         dst[y * width + x] = Int32(sum / (span * span))
       }
     }
