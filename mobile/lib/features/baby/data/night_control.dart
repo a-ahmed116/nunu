@@ -21,6 +21,7 @@ class NightControl {
   NightDecider decider;
 
   void reset() {
+    _generation += 1;
     decider = NightDecider(clock);
     _appliedNight = false;
     _appliedGlow = false;
@@ -28,6 +29,7 @@ class NightControl {
     _wishGlow = false;
   }
 
+  var _generation = 0;
   var _applying = false;
   var _appliedNight = false;
   var _appliedGlow = false;
@@ -64,18 +66,22 @@ class NightControl {
   }
 
   Future<void> _apply() async {
+    final generation = _generation;
     _applying = true;
     try {
       while (_wishNight != _appliedNight || _wishGlow != _appliedGlow) {
         final night = _wishNight;
         final glow = _wishGlow;
         await guardNativeVoid(() => native.setNightProcessing(night));
+        if (generation != _generation) return;
         if (night != _appliedNight) {
           await _setExposure(night);
+          if (generation != _generation) return;
         }
         await guardNativeVoid(
           () => native.setScreenBrightness(glow ? 0.35 : null),
         );
+        if (generation != _generation) return;
         _appliedNight = night;
         _appliedGlow = glow;
         _wishNight = decider.state.nightOn;
@@ -89,17 +95,18 @@ class NightControl {
 
   Future<void> restoreExposure() async {
     if (!decider.state.nightOn) return;
+    await guardNativeVoid(() => native.setNightProcessing(true));
     await _setExposure(true);
   }
 
   Future<void> _setExposure(bool night) async {
-    final torchWas = camera.torchOn;
     final exposure = await guardNative(() => native.setNightExposure(night));
     if (exposure == true) scene.markChange();
-    if (torchWas) await camera.setTorch(true);
+    if (camera.torchOn) await camera.setTorch(true);
   }
 
   Future<void> close() async {
+    _generation += 1;
     _wishNight = false;
     _wishGlow = false;
     await guardNativeVoid(() => native.setNightProcessing(false));

@@ -64,6 +64,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
       buildStatus: _buildStatus,
     );
     camera.onReopened = _relinkParents;
+    camera.canReopen = _canReopenDead;
     camera.onChange = _broadcastStatus;
     camera.onTorch = night.setTorch;
     night.onChange = () {
@@ -251,6 +252,16 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
       busy: busy,
     );
     await _refreshQr();
+  }
+
+  bool _canReopenDead() {
+    final now = clock.uptime();
+    for (final parent in parents.all) {
+      final since = parent.liveSince;
+      if (!parent.linkLive || since == null) continue;
+      if (now - since >= const Duration(seconds: 5)) return true;
+    }
+    return false;
   }
 
   bool _settled(BabyParent parent) {

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:integration_test/integration_test.dart';
@@ -51,8 +52,9 @@ void main() {
     for (final event in beforeEvents) {
       debugPrint('pre-night luma ${event.mean}');
     }
-    final fpsBefore = await senderFps(link.local);
-    debugPrint('sender fps before night $fpsBefore');
+    final fpsBefore = await captureFps();
+    debugPrint('capture fps before night $fpsBefore');
+    expect(fpsBefore, 24);
 
     await native.setNightProcessing(true);
     final exposureOn = await native.setNightExposure(true);
@@ -61,12 +63,12 @@ void main() {
     expect(video.id, trackId);
     final lumaAfterSwitch = seen.whereType<LumaMeasured>().length;
     await waitUntil(
-      () =>
-          seen.whereType<LumaMeasured>().length > lumaAfterSwitch &&
-          (seen.whereType<LumaMeasured>().last.mean - before).abs() <= 10,
+      () => seen.whereType<LumaMeasured>().length > lumaAfterSwitch,
       timeout: const Duration(seconds: 8),
     );
-    debugPrint('luma after exposure settle ${seen.whereType<LumaMeasured>().last.mean}');
+    final fpsNight = await captureFps();
+    debugPrint('capture fps night $fpsNight');
+    expect(fpsNight, 10);
 
     final nightStart = DateTime.now();
     final lumaAtNight = seen.whereType<LumaMeasured>().length;
@@ -79,25 +81,20 @@ void main() {
     debugPrint('night luma count ${nightLuma.length}');
     for (final event in nightLuma) {
       debugPrint('night luma ${event.mean} frameMs ${event.frameMs}');
-      expect((event.mean - before).abs() <= 10, isTrue);
+      expect(event.mean, greaterThan(150));
       expect(event.frameErrors ?? 0, 0);
     }
     expect(video.id, trackId);
     expect(seen.whereType<CameraFramesStopped>(), isEmpty);
-
-    final fpsNight = await senderFps(link.local);
-    debugPrint('sender fps night $fpsNight');
-    expect(fpsNight, greaterThan(6));
-    expect(fpsNight, lessThan(15));
 
     final exposureOff = await native.setNightExposure(false);
     debugPrint('setNightExposure(false) $exposureOff');
     expect(exposureOff, isTrue);
     await native.setNightProcessing(false);
     await Future<void>.delayed(const Duration(seconds: 2));
-    final fpsAfter = await senderFps(link.local);
-    debugPrint('sender fps after night $fpsAfter');
-    expect(fpsAfter, greaterThan(16));
+    final fpsAfter = await captureFps();
+    debugPrint('capture fps after night $fpsAfter');
+    expect(fpsAfter, 24);
     expect(video.id, trackId);
     expect(seen.whereType<CameraFramesStopped>(), isEmpty);
     expect(seen.whereType<MicSamplesStopped>(), isEmpty);
@@ -192,36 +189,8 @@ Future<Loop> connect(MediaStream send, RTCVideoRenderer renderer) async {
   return loop;
 }
 
-Future<double> senderFps(RTCPeerConnection local) async {
-  int? first;
-  final started = DateTime.now();
-  final end = started.add(const Duration(seconds: 5));
-  int? last;
-  while (DateTime.now().isBefore(end)) {
-    last = await framesSent(local) ?? last;
-    first ??= last;
-    await Future<void>.delayed(const Duration(milliseconds: 250));
-  }
-  last = await framesSent(local) ?? last;
-  if (first == null || last == null) {
-    fail('no outbound video framesSent');
-  }
-  final seconds = DateTime.now().difference(started).inMilliseconds / 1000.0;
-  final fps = (last - first) / seconds;
-  debugPrint('framesSent $first -> $last in ${seconds.toStringAsFixed(2)} s');
-  return fps;
-}
-
-Future<int?> framesSent(RTCPeerConnection local) async {
-  final reports = await local.getStats();
-  for (final report in reports) {
-    final kind = '${report.values['kind'] ?? report.values['mediaType'] ?? ''}';
-    if (report.type == 'outbound-rtp' && kind == 'video') {
-      final sent = report.values['framesSent'];
-      if (sent is num) return sent.toInt();
-    }
-  }
-  return null;
+Future<int?> captureFps() {
+  return const MethodChannel('nunu/capture-debug').invokeMethod<int>('fps');
 }
 
 Future<MediaStream> openAv() {

@@ -116,7 +116,9 @@ class BabyParent {
   }
 
   Future<void> openLink(Object? localStream) async {
+    final since = liveSince;
     await closeLink();
+    liveSince = since;
     final media = mediaFactory(
       localStream: localStream is MediaStream ? localStream : null,
     );

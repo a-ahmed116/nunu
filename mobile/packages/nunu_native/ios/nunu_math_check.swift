@@ -139,6 +139,26 @@ func checkSound() {
   near(AudioMath.rms(Array(input[256...]), count: input.count - 256), 0.7070515835619849, 1e-4, "dry 440")
 }
 
+func checkSampleGap() {
+  let late = SampleGap(stoppedAfterMs: Int64(AnalysisNumbers.framesStoppedMs))
+  late.restart(0)
+  if late.stopped(now: 500, lastSampleAt: 0) { fail("late setup") }
+  if late.stopped(now: 7500, lastSampleAt: 0) { fail("late watcher") }
+  let dead = SampleGap(stoppedAfterMs: Int64(AnalysisNumbers.framesStoppedMs))
+  dead.restart(0)
+  var alarms = 0
+  var sent = false
+  var now: Int64 = 0
+  while now < 8000 {
+    now += 500
+    if dead.stopped(now: now, lastSampleAt: 0) && !sent {
+      sent = true
+      alarms += 1
+    }
+  }
+  if alarms != 1 { fail("dead camera alarms \(alarms)") }
+}
+
 @main
 enum NunuMathCheck {
   static func main() {
@@ -146,6 +166,7 @@ enum NunuMathCheck {
     checkMotion()
     checkSmoothing()
     checkSound()
+    checkSampleGap()
     print("native maths match Kotlin")
   }
 }

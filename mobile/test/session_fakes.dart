@@ -51,15 +51,18 @@ class FakeNative implements NunuNative {
   @override
   Future<void> stopAnalysis() async {}
 
+  final nightProcessing = <bool>[];
+
   @override
   Future<void> setNightProcessing(bool enabled) async {
-    throw UnimplementedError('night');
+    nightProcessing.add(enabled);
   }
 
   final exposures = <bool>[];
   var exposureOk = false;
   var analysisStarts = 0;
   void Function()? onExposure;
+  Completer<void>? holdExposure;
 
   @override
   Future<void> startAnalysis({
@@ -73,6 +76,8 @@ class FakeNative implements NunuNative {
   Future<bool> setNightExposure(bool enabled) async {
     exposures.add(enabled);
     onExposure?.call();
+    final hold = holdExposure;
+    if (hold != null) await hold.future;
     return exposureOk;
   }
 
@@ -115,7 +120,9 @@ class FakeCapture implements BabyCapture {
   CapturedMedia? _current;
   var torch = false;
   var opens = 0;
+  var closes = 0;
   var failOpens = 0;
+  Completer<void>? holdClose;
   CaptureTrack? audioTrack;
   CaptureTrack? videoTrack;
 
@@ -159,6 +166,9 @@ class FakeCapture implements BabyCapture {
 
   @override
   Future<void> close() async {
+    closes += 1;
+    final hold = holdClose;
+    if (hold != null) await hold.future;
     audioTrack?.stopped = true;
     videoTrack?.stopped = true;
     _current = null;
@@ -366,7 +376,6 @@ class LinkedMedia implements PeerMedia {
     other._channel.add(text);
   }
 
-  @override
   @override
   Future<void> setRemoteAudioEnabled(bool enabled) async {
     muteRemote = !enabled;

@@ -169,7 +169,6 @@ class NunuNativePlugin :
                 result.success(null)
             }
             "stopAnalysis" -> {
-                CameraFormat.setNight(false)
                 frames?.stop()
                 mic?.stop()
                 result.success(null)
@@ -181,7 +180,9 @@ class NunuNativePlugin :
             }
             "setNightExposure" -> {
                 val enabled = call.argument<Boolean>("enabled") ?: false
-                result.success(CameraFormat.setNight(enabled))
+                val ok = CameraFormat.setNight(enabled)
+                frames?.restartWatch()
+                result.success(ok)
             }
             "play" -> {
                 playSound(call.argument<String>("sound").orEmpty())

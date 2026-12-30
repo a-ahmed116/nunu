@@ -113,7 +113,9 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
       result(nil)
     case "setNightExposure":
       let args = call.arguments as? [String: Any] ?? [:]
-      result(NightExposure.set(args["enabled"] as? Bool ?? false))
+      let ok = NightExposure.set(args["enabled"] as? Bool ?? false)
+      frames?.restartWatch()
+      result(ok)
     case "play":
       let args = call.arguments as? [String: Any] ?? [:]
       play(args["sound"] as? String ?? "")

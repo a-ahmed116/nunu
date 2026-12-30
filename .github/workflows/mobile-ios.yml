@@ -33,7 +33,7 @@ jobs:
         working-directory: mobile
         run: |
           SRC=packages/nunu_native/ios/nunu_native/Sources/nunu_native
-          swiftc -O -parse-as-library "$SRC/AnalysisNumbers.swift" "$SRC/FrameMath.swift" "$SRC/AudioMath.swift" packages/nunu_native/ios/nunu_math_check.swift -o /tmp/nunu_math_check
+          swiftc -O -parse-as-library "$SRC/AnalysisNumbers.swift" "$SRC/FrameMath.swift" "$SRC/AudioMath.swift" "$SRC/SampleGap.swift" packages/nunu_native/ios/nunu_math_check.swift -o /tmp/nunu_math_check
           /tmp/nunu_math_check
       - name: Check SoundAnalysis cry scores
         working-directory: mobile

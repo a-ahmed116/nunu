@@ -27,16 +27,18 @@ class MicProcessor(
     private var track: LocalAudioTrack? = null
     private var clientSilenced = false
     private var stoppedSent = false
+    private val stallGap = SampleGap(AnalysisNumbers.MIC_STOPPED_MS)
+    private val silenceGap = SampleGap(AnalysisNumbers.MIC_STOPPED_MS)
     private var recordingCallback: AudioManager.AudioRecordingCallback? = null
     private val watch = object : Runnable {
         override fun run() {
             val current = session ?: return
             if (!current.running) return
             val now = SystemClock.elapsedRealtime()
-            val last = current.lastProcessedAt
-            val stalled = last > 0L && now - last >= AnalysisNumbers.MIC_STOPPED_MS
+            val stalled = stallGap.stopped(now, current.lastProcessedAt)
             val zeros = current.zerosSince
-            val silenced = clientSilenced && zeros > 0L && now - zeros >= AnalysisNumbers.MIC_STOPPED_MS
+            val silenceStopped = silenceGap.stopped(now, if (zeros > 0L) zeros else now)
+            val silenced = clientSilenced && zeros > 0L && silenceStopped
             current.silenced = silenced
             if ((stalled || silenced) && !stoppedSent) {
                 stoppedSent = true
@@ -59,6 +61,9 @@ class MicProcessor(
         track = found
         stoppedSent = false
         clientSilenced = false
+        val now = SystemClock.elapsedRealtime()
+        stallGap.restart(now)
+        silenceGap.restart(now)
         created.start()
         found.addSink(this)
         listenRecording()

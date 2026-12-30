@@ -27,6 +27,7 @@ class FrameProcessor(
     private var lastLumaAt = 0L
     private var lastMotionAt = 0L
     @Volatile private var lastFrameAt = 0L
+    private val gap = SampleGap(AnalysisNumbers.FRAMES_STOPPED_MS)
     @Volatile private var nightWanted = false
     @Volatile private var resetNight = false
     @Volatile private var running = false
@@ -40,8 +41,8 @@ class FrameProcessor(
     private val watch = object : Runnable {
         override fun run() {
             if (!running) return
-            val last = lastFrameAt
-            if (last > 0L && SystemClock.elapsedRealtime() - last >= AnalysisNumbers.FRAMES_STOPPED_MS) {
+            val now = SystemClock.elapsedRealtime()
+            if (gap.stopped(now, lastFrameAt)) {
                 if (!stoppedSent) {
                     stoppedSent = true
                     emit(mapOf("type" to "cameraStopped"))
@@ -57,6 +58,7 @@ class FrameProcessor(
         track = found
         running = true
         lastFrameAt = SystemClock.elapsedRealtime()
+        gap.restart(lastFrameAt)
         stoppedSent = false
         hasMotion = false
         found.addProcessor(this)
@@ -68,6 +70,14 @@ class FrameProcessor(
     fun setNight(enabled: Boolean) {
         nightWanted = enabled
         if (!enabled) resetNight = true
+    }
+
+    fun restartWatch() {
+        if (!running) return
+        val now = SystemClock.elapsedRealtime()
+        lastFrameAt = now
+        gap.restart(now)
+        stoppedSent = false
     }
 
     fun stopKeepingNight() {
