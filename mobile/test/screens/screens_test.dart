@@ -11,8 +11,13 @@ import 'package:nunu/core/theme/app_colors.dart';
 import 'package:nunu/core/theme/app_theme.dart';
 import 'package:nunu/core/widgets/always_dark.dart';
 import 'package:nunu/core/widgets/edge_rim.dart';
+import 'package:nunu/features/baby/presentation/screens/camera_blocked_view.dart';
+import 'package:nunu/features/parent/presentation/bloc/find_phone_state.dart';
+import 'package:nunu/features/parent/presentation/screens/find_phone_view.dart';
+import 'package:nunu/features/parent/presentation/screens/scan_view.dart';
 import 'package:nunu/features/privacy/presentation/screens/privacy_view.dart';
 import 'package:nunu/features/role/presentation/screens/role_view.dart';
+import 'package:nunu/features/session/domain/nearby_phone.dart';
 import 'package:nunu/features/session/domain/sensitivity_level.dart';
 import 'package:nunu/features/settings/domain/app_settings.dart';
 import 'package:nunu/features/settings/presentation/screens/settings_view.dart';
@@ -53,11 +58,26 @@ class _ScreenPage {
   final double topInset;
 }
 
-const _screenPages = <_ScreenPage>[
+final _screenPages = <_ScreenPage>[
   _ScreenPage(name: 'Role', kind: 'role', locale: Locale('ar'), light: false),
-  _ScreenPage(name: 'RoleLight', kind: 'role', locale: Locale('ar'), light: true),
-  _ScreenPage(name: 'RoleEnglish', kind: 'role', locale: Locale('en'), light: false),
-  _ScreenPage(name: 'Role-en', kind: 'role', locale: Locale('en'), light: false),
+  _ScreenPage(
+    name: 'RoleLight',
+    kind: 'role',
+    locale: Locale('ar'),
+    light: true,
+  ),
+  _ScreenPage(
+    name: 'RoleEnglish',
+    kind: 'role',
+    locale: Locale('en'),
+    light: false,
+  ),
+  _ScreenPage(
+    name: 'Role-en',
+    kind: 'role',
+    locale: Locale('en'),
+    light: false,
+  ),
   _ScreenPage(
     name: 'Role-small',
     kind: 'role',
@@ -79,7 +99,12 @@ const _screenPages = <_ScreenPage>[
     light: false,
     topInset: 24,
   ),
-  _ScreenPage(name: 'Settings', kind: 'settings', locale: Locale('ar'), light: false),
+  _ScreenPage(
+    name: 'Settings',
+    kind: 'settings',
+    locale: Locale('ar'),
+    light: false,
+  ),
   _ScreenPage(
     name: 'SettingsLight',
     kind: 'settings',
@@ -92,7 +117,12 @@ const _screenPages = <_ScreenPage>[
     locale: Locale('en'),
     light: false,
   ),
-  _ScreenPage(name: 'Settings-en', kind: 'settings', locale: Locale('en'), light: false),
+  _ScreenPage(
+    name: 'Settings-en',
+    kind: 'settings',
+    locale: Locale('en'),
+    light: false,
+  ),
   _ScreenPage(
     name: 'Settings-small',
     kind: 'settings',
@@ -114,7 +144,12 @@ const _screenPages = <_ScreenPage>[
     light: false,
     topInset: 59,
   ),
-  _ScreenPage(name: 'Privacy', kind: 'privacy', locale: Locale('ar'), light: false),
+  _ScreenPage(
+    name: 'Privacy',
+    kind: 'privacy',
+    locale: Locale('ar'),
+    light: false,
+  ),
   _ScreenPage(
     name: 'PrivacyLight',
     kind: 'privacy',
@@ -127,7 +162,12 @@ const _screenPages = <_ScreenPage>[
     locale: Locale('en'),
     light: false,
   ),
-  _ScreenPage(name: 'Privacy-en', kind: 'privacy', locale: Locale('en'), light: false),
+  _ScreenPage(
+    name: 'Privacy-en',
+    kind: 'privacy',
+    locale: Locale('en'),
+    light: false,
+  ),
   _ScreenPage(
     name: 'Privacy-small',
     kind: 'privacy',
@@ -142,7 +182,89 @@ const _screenPages = <_ScreenPage>[
     light: false,
     textScale: 2,
   ),
+  ..._connectPages('Nearby', 'nearby'),
+  ..._connectPages('NearbyMany', 'nearbyMany'),
+  ..._connectPages('Searching', 'searching'),
+  ..._connectPages('Unreachable', 'unreachable'),
+  ..._connectPages('Scan', 'scan'),
+  ..._connectPages('CameraBlocked', 'camera'),
+  _ScreenPage(
+    name: 'NearbyBusy',
+    kind: 'nearbyBusy',
+    locale: Locale('ar'),
+    light: false,
+  ),
+  _ScreenPage(
+    name: 'NearbyConnecting',
+    kind: 'nearbyConnecting',
+    locale: Locale('ar'),
+    light: false,
+  ),
+  _ScreenPage(
+    name: 'NetworkBlocked',
+    kind: 'network',
+    locale: Locale('ar'),
+    light: false,
+  ),
+  _ScreenPage(
+    name: 'ScanInvalid',
+    kind: 'scanInvalid',
+    locale: Locale('ar'),
+    light: false,
+  ),
+  _ScreenPage(
+    name: 'CameraBlockedScan',
+    kind: 'cameraScan',
+    locale: Locale('ar'),
+    light: false,
+  ),
 ];
+
+List<_ScreenPage> _connectPages(String name, String kind) {
+  return [
+    _ScreenPage(
+      name: name,
+      kind: kind,
+      locale: const Locale('ar'),
+      light: false,
+    ),
+    _ScreenPage(
+      name: '$name-en',
+      kind: kind,
+      locale: const Locale('en'),
+      light: false,
+    ),
+    _ScreenPage(
+      name: '$name-small',
+      kind: kind,
+      locale: const Locale('ar'),
+      light: false,
+      size: const Size(360, 640),
+    ),
+    _ScreenPage(
+      name: '$name-200',
+      kind: kind,
+      locale: const Locale('ar'),
+      light: false,
+      textScale: 2,
+    ),
+  ];
+}
+
+const _iphone = NearbyPhone(
+  id: '1',
+  name: 'iPhone 13',
+  busy: false,
+  addresses: ['192.168.1.8'],
+  port: 17432,
+);
+const _galaxy = NearbyPhone(
+  id: '2',
+  name: 'Galaxy A54',
+  busy: true,
+  addresses: ['192.168.1.9'],
+  port: 17432,
+);
 
 AppSettings _settingsFor(_ScreenPage page) {
   return AppSettings(
@@ -178,10 +300,69 @@ Widget _screenFor(_ScreenPage page) {
         onBack: () {},
         onPrivacy: () {},
       );
+    case 'privacy':
+      return PrivacyView(onBack: () {});
+    case 'searching':
+      return _find(const FindPhoneState.searching());
+    case 'nearby':
+      return _find(const FindPhoneState.nearby(phones: [_iphone]));
+    case 'nearbyBusy':
+      return _find(
+        const FindPhoneState.nearby(
+          phones: [
+            NearbyPhone(
+              id: '1',
+              name: 'iPhone 13',
+              busy: true,
+              addresses: ['192.168.1.8'],
+              port: 17432,
+            ),
+          ],
+        ),
+      );
+    case 'nearbyConnecting':
+      return _find(const FindPhoneState.connecting(phone: _iphone));
+    case 'nearbyMany':
+      return _find(const FindPhoneState.nearby(phones: [_iphone, _galaxy]));
+    case 'unreachable':
+      return _find(const FindPhoneState.unreachable(phone: _iphone));
+    case 'network':
+      return _find(const FindPhoneState.networkBlocked());
+    case 'scan':
+      return ScanView(onBack: () {}, preview: _scanPreview);
+    case 'scanInvalid':
+      return ScanView(onBack: () {}, preview: _scanPreview, invalid: true);
+    case 'camera':
+      return CameraBlockedView(
+        kind: CameraBlockedKind.camera,
+        onBack: () {},
+        onOpenSettings: () {},
+        onRetry: () {},
+      );
+    case 'cameraScan':
+      return CameraBlockedView(
+        kind: CameraBlockedKind.scan,
+        onBack: () {},
+        onOpenSettings: () {},
+        onRetry: () {},
+      );
     default:
       return PrivacyView(onBack: () {});
   }
 }
+
+Widget _find(FindPhoneState state) {
+  return FindPhoneView(
+    state: state,
+    onBack: () {},
+    onConnect: (_) {},
+    onQr: () {},
+    onRetry: () {},
+    onOpenSettings: () {},
+  );
+}
+
+late final MemoryImage _scanPreview;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -190,6 +371,9 @@ void main() {
     final font = FontLoader('ReadexPro')
       ..addFont(rootBundle.load('assets/fonts/ReadexPro-Variable.ttf'));
     await font.load();
+    _scanPreview = MemoryImage(
+      File('../docs/mobile/design/assets/scan.png').readAsBytesSync(),
+    );
     Directory('build/screens').createSync(recursive: true);
   });
 
@@ -202,13 +386,15 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.view.resetPadding);
 
-      final withFeed = entry.key == 'Live' ||
+      final withFeed =
+          entry.key == 'Live' ||
           entry.key == 'LiveCrying' ||
           entry.key == 'BabyLive';
       final key = GlobalKey();
       MemoryImage? feed;
       if (withFeed) {
-        final bytes = File('../docs/mobile/design/assets/feed.png').readAsBytesSync();
+        final bytes = File('../docs/mobile/design/assets/feed.png')
+            .readAsBytesSync();
         feed = MemoryImage(bytes);
       }
       await tester.pumpWidget(
@@ -262,9 +448,15 @@ void main() {
   for (final page in _screenPages) {
     testWidgets('render ${page.name}', (tester) async {
       const dpr = 2.0;
-      tester.view.physicalSize = Size(page.size.width * dpr, page.size.height * dpr);
+      tester.view.physicalSize = Size(
+        page.size.width * dpr,
+        page.size.height * dpr,
+      );
       tester.view.devicePixelRatio = dpr;
-      tester.view.padding = FakeViewPadding(top: page.topInset * dpr, bottom: 68);
+      tester.view.padding = FakeViewPadding(
+        top: page.topInset * dpr,
+        bottom: 68,
+      );
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.view.resetPadding);
@@ -290,10 +482,7 @@ void main() {
               GlobalCupertinoLocalizations.delegate,
             ],
             supportedLocales: AppLocalizations.supportedLocales,
-            home: RepaintBoundary(
-              key: key,
-              child: _screenFor(page),
-            ),
+            home: RepaintBoundary(key: key, child: _screenFor(page)),
           ),
         ),
       );
@@ -307,7 +496,11 @@ void main() {
         ]) {
           await precacheImage(AssetImage(asset), context);
         }
+        if (page.kind == 'scan' || page.kind == 'scanInvalid') {
+          await precacheImage(_scanPreview, context);
+        }
       });
+      await tester.pump();
       await tester.pump();
 
       await tester.runAsync(() async {

@@ -3,7 +3,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/baby/presentation/screens/baby_placeholder_screen.dart';
 import '../../features/diagnostics/presentation/diagnostics_screen.dart';
+import '../../features/parent/presentation/bloc/find_phone_state.dart';
+import '../../features/parent/presentation/screens/find_phone_view.dart';
 import '../../features/parent/presentation/screens/parent_placeholder_screen.dart';
+import '../../features/parent/presentation/screens/scan_view.dart';
 import '../../features/privacy/presentation/screens/privacy_view.dart';
 import '../../features/role/presentation/screens/role_view.dart';
 import '../../features/settings/domain/app_settings.dart';
@@ -58,11 +61,18 @@ GoRouter createRouter() {
       ),
       GoRoute(
         path: RouteNames.parent,
-        builder: (context, state) => const ParentPlaceholderScreen(),
+        builder: (context, state) => FindPhoneView(
+          state: const FindPhoneState.searching(),
+          onBack: () => context.go(RouteNames.role),
+          onConnect: (_) {},
+          onQr: () => context.push(RouteNames.parentScan),
+          onRetry: () {},
+          onOpenSettings: () {},
+        ),
       ),
       GoRoute(
         path: RouteNames.parentScan,
-        builder: (context, state) => const ParentScanPlaceholderScreen(),
+        builder: (context, state) => ScanView(onBack: () => context.pop()),
       ),
       GoRoute(
         path: RouteNames.parentLive,
