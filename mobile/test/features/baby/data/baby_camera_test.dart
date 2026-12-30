@@ -82,15 +82,21 @@ void main() {
     camera.onLuma();
     camera.onLoudness();
     camera.onCameraStopped();
+    final hold = Completer<void>();
+    capture.holdClose = hold;
     clock.elapse(cameraDeadAfter);
     await Future<void>.delayed(const Duration(milliseconds: 20));
-    expect(capture.current, isNull);
-    await camera.ensureOpen();
-    final opens = capture.opens;
-    clock.elapse(cameraRetryEvery);
-    await Future<void>.delayed(const Duration(milliseconds: 20));
-    expect(capture.opens, opens);
+    final join = camera.ensureOpen();
+    hold.complete();
+    capture.holdClose = null;
+    await join;
+    expect(capture.opens, 2);
     expect(capture.current, isNotNull);
+    camera.onLuma();
+    camera.onLoudness();
+    clock.elapse(cameraDeadAfter);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(capture.opens, 2);
   });
 
   test('reopening a dead camera turns the torch flag off', () async {
@@ -207,4 +213,77 @@ void main() {
     expect(processingAt, greaterThanOrEqualTo(processingBefore));
     expect(exposureAt, greaterThanOrEqualTo(exposureBefore));
   });
+
+  test('A camera that is dead again after one reopen is tried again', () async {
+    final clock = FakeClock();
+    final capture = FakeCapture();
+    final camera = BabyCamera(clock: clock, capture: capture, native: FakeNative())
+      ..canReopen = () => true;
+    addTearDown(() async {
+      await camera.close();
+    });
+    await camera.ensureOpen();
+    camera.onLuma();
+    camera.onLoudness();
+    camera.onCameraStopped();
+    for (var i = 0; i < 60; i++) {
+      clock.elapse(const Duration(seconds: 5));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      if (capture.opens > 1) camera.onCameraStopped();
+    }
+    expect(capture.opens, greaterThan(2));
+  });
+
+  test('B a parent joining while the camera closes keeps the analysis on', () async {
+    final clock = FakeClock();
+    final capture = FakeCapture();
+    final native = _AnalysisNative();
+    final camera = BabyCamera(clock: clock, capture: capture, native: native)
+      ..canReopen = () => true;
+    addTearDown(() async {
+      await camera.close();
+      await native.close();
+    });
+    await camera.ensureOpen();
+    camera.onLuma();
+    camera.onLoudness();
+    camera.onCameraStopped();
+    final hold = Completer<void>();
+    capture.holdClose = hold;
+    clock.elapse(cameraDeadAfter);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    final join = camera.ensureOpen();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    hold.complete();
+    capture.holdClose = null;
+    await join;
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    for (var i = 0; i < 20; i++) {
+      clock.elapse(const Duration(seconds: 5));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    expect(native.on, isTrue);
+    expect(capture.current, isNotNull);
+  });
+}
+
+class _AnalysisNative extends FakeNative {
+  var on = false;
+
+  @override
+  Future<void> startAnalysis({
+    required String videoTrackId,
+    required String audioTrackId,
+  }) async {
+    on = true;
+    await super.startAnalysis(
+      videoTrackId: videoTrackId,
+      audioTrackId: audioTrackId,
+    );
+  }
+
+  @override
+  Future<void> stopAnalysis() async {
+    on = false;
+  }
 }

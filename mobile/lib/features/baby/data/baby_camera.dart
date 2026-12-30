@@ -23,10 +23,11 @@ class BabyCamera {
   final BabyCapture capture;
   final NunuNative native;
 
-  Future<void>? _opening;
+  Future<void>? _busy;
+  Timer? _check;
   Timer? _torchTimer;
-  Timer? _later;
   var _wanted = false;
+  Duration? _faultSince;
   var cameraOk = true;
   var micOk = true;
   var torchOn = false;
@@ -35,23 +36,23 @@ class BabyCamera {
   void Function(bool on)? onTorch;
   Future<void> Function()? onReopened;
   bool Function()? canReopen;
-  var _needsRelink = false;
-  var _recovering = false;
-  var _awaitingOpen = false;
-  Duration? _deadRetrySince;
+  var _parentsWatching = false;
 
   CapturedMedia? get current => capture.current;
 
   Future<void> ensureOpen() {
     _wanted = true;
-    if (_recovering && _opening == null) {
-      _later?.cancel();
-      _later = null;
-    }
-    return _opening ??= _open();
+    return _enqueue(() => _open(relink: false));
   }
 
-  Future<void> _open() async {
+  Future<void> _enqueue(Future<void> Function() work) {
+    final run = (_busy ?? Future<void>.value()).then((_) => work());
+    _busy = run.then((_) {}, onError: (_) {});
+    return run;
+  }
+
+  Future<void> _open({required bool relink}) async {
+    if (!_wanted || capture.current != null) return;
     try {
       final opened = await capture.open();
       if (!_wanted) {
@@ -63,7 +64,7 @@ class BabyCamera {
         await capture.close();
         return;
       }
-      if (!_recovering) {
+      if (!relink) {
         cameraOk = true;
         micOk = true;
       }
@@ -76,50 +77,53 @@ class BabyCamera {
         if (!_wanted) return;
       }
       onChange?.call();
-      if (_needsRelink) {
-        _needsRelink = false;
-        await onReopened?.call();
-      }
-      _awaitingOpen = false;
+      if (relink) await onReopened?.call();
     } catch (_) {
       cameraOk = false;
       micOk = false;
-      _opening = null;
-      _needsRelink = true;
+      _faultSince ??= clock.uptime();
       onChange?.call();
-      _awaitingOpen = true;
-      _tryAgain(_retryWait());
+      _arm(_retryWait(threw: true));
     }
   }
 
-  Duration _retryWait() {
-    final since = _deadRetrySince;
-    if (since == null) return cameraRetryEvery;
-    return clock.uptime() - since < cameraDeadSlowAfter
-        ? cameraRetryEvery
-        : cameraDeadSlowEvery;
+  Duration _retryWait({bool threw = false}) {
+    final since = _faultSince;
+    if (since != null && clock.uptime() - since >= cameraDeadSlowAfter) {
+      return cameraDeadSlowEvery;
+    }
+    return threw ? cameraRetryEvery : cameraDeadAfter;
   }
 
-  void _tryAgain(Duration wait) {
-    _later?.cancel();
+  void _arm(Duration wait) {
+    _check?.cancel();
     if (!_wanted) return;
-    _later = clock.once(wait, () {
-      _later = null;
-      unawaited(_onLater());
+    _check = clock.once(wait, () {
+      _check = null;
+      unawaited(_enqueue(_look));
     });
   }
 
-  Future<void> _onLater() async {
-    if (!_wanted) return;
-    if (_awaitingOpen) {
-      if (_opening != null) return;
-      await ensureOpen();
-      return;
+  Future<void> _look() async {
+    if (!_wanted || (cameraOk && micOk)) return;
+    var threw = false;
+    if (capture.current == null) {
+      await _open(relink: true);
+      threw = capture.current == null;
+    } else if (canReopen?.call() == true) {
+      cameraOk = false;
+      micOk = false;
+      _setTorchOn(false);
+      await capture.close();
+      if (!_wanted) return;
+      await guardNativeVoid(native.stopAnalysis);
+      if (!_wanted) return;
+      await _open(relink: true);
+      threw = capture.current == null;
     }
-    await _onDeadDue();
+    if (!_wanted || (cameraOk && micOk)) return;
+    _arm(_retryWait(threw: threw));
   }
-
-  var _parentsWatching = false;
 
   void setWatching(bool watching) {
     _parentsWatching = watching;
@@ -157,7 +161,7 @@ class BabyCamera {
       cameraOk = true;
       onChange?.call();
     }
-    _clearDeadIfWell();
+    _clearIfWell();
   }
 
   void onLoudness() {
@@ -165,80 +169,47 @@ class BabyCamera {
       micOk = true;
       onChange?.call();
     }
-    _clearDeadIfWell();
+    _clearIfWell();
   }
 
   void onCameraStopped() {
     cameraOk = false;
     onChange?.call();
-    _noteDead();
+    _noteFault();
   }
 
   void onMicStopped() {
     micOk = false;
     onChange?.call();
-    _noteDead();
+    _noteFault();
   }
 
-  void _noteDead() {
-    if (_later != null || _recovering) return;
-    _tryAgain(cameraDeadAfter);
+  void _noteFault() {
+    if (!_wanted) return;
+    _faultSince ??= clock.uptime();
+    if (_check != null) return;
+    _arm(_retryWait());
   }
 
-  void _clearDeadIfWell() {
+  void _clearIfWell() {
     if (!cameraOk || !micOk) return;
-    _recovering = false;
-    _awaitingOpen = false;
-    _deadRetrySince = null;
-    _later?.cancel();
-    _later = null;
-  }
-
-  Future<void> _onDeadDue() async {
-    if (!_wanted || (cameraOk && micOk)) return;
-    if (canReopen?.call() != true) {
-      _tryAgain(cameraRetryEvery);
-      return;
-    }
-    await _reopenDead();
-  }
-
-  Future<void> _reopenDead() async {
-    if (!_wanted || (cameraOk && micOk)) return;
-    _recovering = true;
-    _needsRelink = true;
-    cameraOk = false;
-    micOk = false;
-    _opening = null;
-    _setTorchOn(false);
-    await capture.close();
-    if (!_wanted) return;
-    await guardNativeVoid(native.stopAnalysis);
-    if (!_wanted) return;
-    _deadRetrySince ??= clock.uptime();
-    _awaitingOpen = true;
-    _tryAgain(_retryWait());
+    _faultSince = null;
+    _check?.cancel();
+    _check = null;
   }
 
   Future<void> close() async {
     _wanted = false;
-    _later?.cancel();
-    _later = null;
-    _awaitingOpen = false;
-    _recovering = false;
-    _deadRetrySince = null;
+    _check?.cancel();
+    _check = null;
+    _faultSince = null;
     _torchTimer?.cancel();
     _torchTimer = null;
     _setTorchOn(false);
-    final opening = _opening;
-    if (opening != null) {
-      try {
-        await opening;
-      } catch (_) {}
-    }
-    _opening = null;
-    await capture.setTorch(false);
-    await guardNativeVoid(native.stopAnalysis);
-    await capture.close();
+    await _enqueue(() async {
+      await capture.setTorch(false);
+      await guardNativeVoid(native.stopAnalysis);
+      await capture.close();
+    });
   }
 }
