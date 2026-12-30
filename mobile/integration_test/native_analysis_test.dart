@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
@@ -14,21 +16,31 @@ void main() {
 
     final native = MethodChannelNunuNative();
     final seen = <NativeEvent>[];
-    final sub = native.events.listen(seen.add);
+    DateTime? firstLumaAt;
+    DateTime? firstLoudAt;
+    final sub = native.events.listen((event) {
+      seen.add(event);
+      firstLumaAt ??= event is LumaMeasured ? DateTime.now() : null;
+      firstLoudAt ??= event is LoudnessMeasured ? DateTime.now() : null;
+    });
     final renderer = RTCVideoRenderer();
     await renderer.initialize();
 
     final first = await openAv();
-    renderer.srcObject = first;
-    await tester.pump(const Duration(milliseconds: 200));
     final video = first.getVideoTracks().first;
     final audio = first.getAudioTracks().first;
-    await native.startAnalysis(videoTrackId: video.id!, audioTrackId: audio.id!);
+    var link = await connect(first, renderer);
+    final connectedAt = DateTime.now();
 
+    await native.startAnalysis(videoTrackId: video.id!, audioTrackId: audio.id!);
+    final analysisAt = DateTime.now();
     await waitFor(seen, (e) => e is LumaMeasured);
     await waitFor(seen, (e) => e is MotionMeasured);
     await waitFor(seen, (e) => e is LoudnessMeasured);
     final loud = seen.whereType<LoudnessMeasured>().last;
+    debugPrint('connection up before analysis ${analysisAt.difference(connectedAt).inMilliseconds} ms');
+    debugPrint('first luma ${firstLumaAt!.difference(analysisAt).inMilliseconds} ms after startAnalysis');
+    debugPrint('first loudness ${firstLoudAt!.difference(analysisAt).inMilliseconds} ms after startAnalysis');
     debugPrint('loudness level ${loud.level}');
 
     await native.setNightProcessing(true);
@@ -36,14 +48,15 @@ void main() {
     await waitUntil(() => seen.whereType<LumaMeasured>().length >= lumaBefore + 3);
     for (final event in seen.whereType<LumaMeasured>().skip(lumaBefore)) {
       expect(event.frameErrors ?? 0, 0);
+      expect(event.frameMs, isNotNull);
       debugPrint('night frameMs ${event.frameMs} skipTemporal ${event.skipTemporal}');
     }
 
     final second = await openVideo();
-    renderer.srcObject = second;
-    await tester.pump(const Duration(milliseconds: 200));
     final secondVideo = second.getVideoTracks().first;
+    await replaceVideo(link.local, secondVideo);
     await native.moveAnalysisToVideoTrack(secondVideo.id!);
+    await video.stop();
     final lumaAfterMove = seen.whereType<LumaMeasured>().length;
     final motionAfterMove = seen.whereType<MotionMeasured>().length;
     await waitUntil(
@@ -60,27 +73,97 @@ void main() {
       (e) => e is CameraFramesStopped,
       timeout: const Duration(seconds: 8),
     );
+    expect(seen.whereType<MicSamplesStopped>(), isEmpty);
 
     await native.stopAnalysis();
+    await link.close();
+    await first.dispose();
+    await second.dispose();
     seen.clear();
+    firstLumaAt = null;
+    firstLoudAt = null;
+
     final again = await openAv();
-    renderer.srcObject = again;
-    await tester.pump(const Duration(milliseconds: 200));
+    link = await connect(again, renderer);
     await native.startAnalysis(
       videoTrackId: again.getVideoTracks().first.id!,
       audioTrackId: again.getAudioTracks().first.id!,
     );
     await waitFor(seen, (e) => e is LoudnessMeasured);
     expect(seen.whereType<CryDetectorUnavailable>(), isEmpty);
+    expect(seen.whereType<MicSamplesStopped>(), isEmpty);
 
     await native.stopAnalysis();
     renderer.srcObject = null;
     await renderer.dispose();
-    await first.dispose();
-    await second.dispose();
+    await link.close();
     await again.dispose();
     await sub.cancel();
   });
+}
+
+class Loop {
+  Loop(this.local, this.remote);
+  final RTCPeerConnection local;
+  final RTCPeerConnection remote;
+
+  Future<void> close() async {
+    await local.close();
+    await remote.close();
+  }
+}
+
+Future<Loop> connect(MediaStream send, RTCVideoRenderer renderer) async {
+  final config = {
+    'iceServers': <Map<String, Object>>[],
+    'sdpSemantics': 'unified-plan',
+  };
+  final local = await createPeerConnection(config);
+  final remote = await createPeerConnection(config);
+  final loop = Loop(local, remote);
+  final gotRemote = Completer<void>();
+  final connected = Completer<void>();
+  remote.onTrack = (event) {
+    if (event.streams.isEmpty) return;
+    renderer.srcObject = event.streams.first;
+    if (!gotRemote.isCompleted) gotRemote.complete();
+  };
+  void markUp(RTCPeerConnectionState state) {
+    if (state == RTCPeerConnectionState.RTCPeerConnectionStateConnected &&
+        !connected.isCompleted) {
+      connected.complete();
+    }
+  }
+
+  local.onConnectionState = markUp;
+  remote.onConnectionState = markUp;
+  local.onIceCandidate = (candidate) {
+    if (candidate.candidate != null) remote.addCandidate(candidate);
+  };
+  remote.onIceCandidate = (candidate) {
+    if (candidate.candidate != null) local.addCandidate(candidate);
+  };
+  for (final track in send.getTracks()) {
+    await local.addTrack(track, send);
+  }
+  final offer = await local.createOffer();
+  await local.setLocalDescription(offer);
+  await remote.setRemoteDescription(offer);
+  final answer = await remote.createAnswer();
+  await remote.setLocalDescription(answer);
+  await local.setRemoteDescription(answer);
+  await gotRemote.future.timeout(const Duration(seconds: 15));
+  await connected.future.timeout(const Duration(seconds: 15));
+  return loop;
+}
+
+Future<void> replaceVideo(RTCPeerConnection local, MediaStreamTrack track) async {
+  final senders = await local.getSenders();
+  for (final sender in senders) {
+    if (sender.track?.kind == 'video') {
+      await sender.replaceTrack(track);
+    }
+  }
 }
 
 Future<MediaStream> openAv() {

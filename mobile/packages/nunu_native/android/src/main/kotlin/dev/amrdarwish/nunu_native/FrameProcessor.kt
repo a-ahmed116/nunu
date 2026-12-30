@@ -7,6 +7,8 @@ import com.cloudwebrtc.webrtc.FlutterWebRTCPlugin
 import com.cloudwebrtc.webrtc.video.LocalVideoTrack
 import org.webrtc.JavaI420Buffer
 import org.webrtc.VideoFrame
+import org.webrtc.VideoSink
+import org.webrtc.VideoTrack
 import java.nio.ByteBuffer
 
 class FrameProcessor(
@@ -37,6 +39,8 @@ class FrameProcessor(
         private set
     @Volatile private var lastNightMs = 0L
     private var track: LocalVideoTrack? = null
+    private var videoTrack: VideoTrack? = null
+    private val reader = VideoSink { frame -> readFrame(frame) }
     private val watch = object : Runnable {
         override fun run() {
             if (!running) return
@@ -59,7 +63,7 @@ class FrameProcessor(
         lastFrameAt = SystemClock.elapsedRealtime()
         stoppedSent = false
         hasMotion = false
-        found.addProcessor(this)
+        attach(found)
         main.removeCallbacks(watch)
         main.postDelayed(watch, 500)
         return true
@@ -68,15 +72,12 @@ class FrameProcessor(
     fun moveTo(videoTrackId: String): Boolean {
         if (!running) return false
         val found = localVideoTrack(videoTrackId) ?: return false
-        val current = track
-        if (current != null) {
-            current.removeProcessor(this)
-        }
+        detach()
         track = found
         lastFrameAt = SystemClock.elapsedRealtime()
         stoppedSent = false
         hasMotion = false
-        found.addProcessor(this)
+        attach(found)
         main.removeCallbacks(watch)
         main.postDelayed(watch, 500)
         return true
@@ -124,10 +125,7 @@ class FrameProcessor(
             resetNight = false
         }
         val night = nightWanted
-        val now = SystemClock.elapsedRealtime()
-        val lumaDue = now - lastLumaAt >= AnalysisNumbers.LUMA_INTERVAL_MS
-        val motionDue = now - lastMotionAt >= AnalysisNumbers.MOTION_INTERVAL_MS
-        if (!night && !lumaDue && !motionDue) return frame
+        if (!night) return frame
         val src = frame.buffer.toI420() ?: return frame
         try {
             val width = src.width
@@ -136,8 +134,6 @@ class FrameProcessor(
             val chromaHeight = (height + 1) / 2
             ensure(width, height, chromaWidth)
             copyY(src.dataY, src.strideY, width, height, yCopy)
-            measure(width, height, now, lumaDue, motionDue, night)
-            if (!night) return frame
             val started = SystemClock.elapsedRealtime()
             pipeline.process(yCopy, width, height, width, yOut, width)
             lastNightMs = SystemClock.elapsedRealtime() - started
@@ -195,9 +191,39 @@ class FrameProcessor(
         }
     }
 
+    private fun attach(found: LocalVideoTrack) {
+        track = found
+        val outgoing = found.track as VideoTrack
+        videoTrack = outgoing
+        found.addProcessor(this)
+        outgoing.addSink(reader)
+    }
+
+    private fun readFrame(frame: VideoFrame) {
+        if (!running) return
+        lastFrameAt = SystemClock.elapsedRealtime()
+        stoppedSent = false
+        val now = lastFrameAt
+        val lumaDue = now - lastLumaAt >= AnalysisNumbers.LUMA_INTERVAL_MS
+        val motionDue = now - lastMotionAt >= AnalysisNumbers.MOTION_INTERVAL_MS
+        if (!lumaDue && !motionDue) return
+        val src = frame.buffer.toI420() ?: return
+        try {
+            val width = src.width
+            val height = src.height
+            ensure(width, height, (width + 1) / 2)
+            copyY(src.dataY, src.strideY, width, height, yCopy)
+            measure(width, height, now, lumaDue, motionDue, nightWanted)
+        } finally {
+            src.release()
+        }
+    }
+
     private fun detach() {
         track?.removeProcessor(this)
+        videoTrack?.removeSink(reader)
         track = null
+        videoTrack = null
     }
 
     companion object {
