@@ -35,6 +35,7 @@ class FrameProcessor(
         private set
     @Volatile var frameErrors: Int = 0
         private set
+    @Volatile private var lastNightMs = 0L
     private var track: LocalVideoTrack? = null
     private val watch = object : Runnable {
         override fun run() {
@@ -139,7 +140,8 @@ class FrameProcessor(
             if (!night) return frame
             val started = SystemClock.elapsedRealtime()
             pipeline.process(yCopy, width, height, width, yOut, width)
-            pipeline.noteDuration(SystemClock.elapsedRealtime() - started)
+            lastNightMs = SystemClock.elapsedRealtime() - started
+            pipeline.noteDuration(lastNightMs)
             skipTemporalVisible = pipeline.skipTemporal
             val dst = JavaI420Buffer.allocate(width, height)
             writeY(yOut, width, height, dst.dataY, dst.strideY)
@@ -167,6 +169,7 @@ class FrameProcessor(
                     "mean" to mean,
                     "skipTemporal" to skipTemporalVisible,
                     "frameErrors" to frameErrors,
+                    "frameMs" to lastNightMs,
                 ),
             )
         }

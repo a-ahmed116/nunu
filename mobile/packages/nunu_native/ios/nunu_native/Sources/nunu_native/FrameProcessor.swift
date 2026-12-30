@@ -19,6 +19,7 @@ final class FrameProcessor: NSObject, ExternalVideoProcessingDelegate {
   private var stoppedSent = false
   private var skipTemporalVisible = false
   private var frameErrors = 0
+  private var lastNightMs = 0
   private var track: LocalVideoTrack?
   private var pool: CVPixelBufferPool?
   private var poolWidth = 0
@@ -123,7 +124,8 @@ final class FrameProcessor: NSObject, ExternalVideoProcessingDelegate {
     if !night { return frame }
     let started = Self.nowMs()
     let out = try nightFrame(luma, frame: frame)
-    pipeline.noteDuration(Int(Self.nowMs() - started))
+    lastNightMs = Int(Self.nowMs() - started)
+    pipeline.noteDuration(lastNightMs)
     skipTemporalVisible = pipeline.skipTemporal
     return out
   }
@@ -137,6 +139,7 @@ final class FrameProcessor: NSObject, ExternalVideoProcessingDelegate {
         "mean": mean,
         "skipTemporal": skipTemporalVisible,
         "frameErrors": frameErrors,
+        "frameMs": lastNightMs,
       ])
     }
     if motionDue {
