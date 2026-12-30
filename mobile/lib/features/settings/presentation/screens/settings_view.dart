@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:nunu/core/l10n/generated/app_localizations.dart';
 
@@ -53,7 +55,7 @@ class SettingsView extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SizedBox(height: 52),
+            SizedBox(height: MediaQuery.paddingOf(context).top + 5),
             Padding(
               padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpacing.xl),
               child: ScreenBar(
@@ -157,7 +159,9 @@ class SettingsView extends StatelessWidget {
               padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpacing.xl),
               child: SettingsPrivacyRow(label: l10n.privacy, onPressed: onPrivacy),
             ),
-            const SizedBox(height: 34),
+            SizedBox(
+              height: math.max(MediaQuery.paddingOf(context).bottom, 16),
+            ),
           ],
         ),
       ),

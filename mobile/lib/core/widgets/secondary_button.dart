@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
+import 'nunu_tap.dart';
 
 class SecondaryButton extends StatelessWidget {
   const SecondaryButton({
@@ -22,16 +23,11 @@ class SecondaryButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
     final ink = overCamera ? AppColors.cream : AppColors.ink(brightness);
-    final tap = enabled ? onPressed : null;
-    return Semantics(
-      button: true,
-      enabled: tap != null,
+    return NunuTap(
       label: label,
-      onTap: tap,
-      excludeSemantics: true,
-      child: GestureDetector(
-        onTap: tap,
-        child: Opacity(
+      onPressed: onPressed,
+      enabled: enabled,
+      child: Opacity(
           opacity: enabled ? 1 : 0.4,
           child: Container(
             constraints: const BoxConstraints(minHeight: 56),
@@ -53,7 +49,6 @@ class SecondaryButton extends StatelessWidget {
             ),
           ),
         ),
-      ),
     );
   }
 }

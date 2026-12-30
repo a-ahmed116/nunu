@@ -36,9 +36,9 @@ class CardDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Rows keep the card height; the line sits on the boundary.
     return SizedBox(
       height: 0,
+      width: double.infinity,
       child: OverflowBox(
         alignment: Alignment.topCenter,
         minHeight: 1,
@@ -47,6 +47,7 @@ class CardDivider extends StatelessWidget {
           padding: EdgeInsetsDirectional.only(start: inset, end: inset),
           child: SizedBox(
             height: 1,
+            width: double.infinity,
             child: ColoredBox(
               color: AppColors.hairline(Theme.of(context).brightness),
             ),

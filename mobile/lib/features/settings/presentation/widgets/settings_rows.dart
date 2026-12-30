@@ -6,6 +6,7 @@ import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/nunu_card.dart';
 import '../../../../core/widgets/nunu_icons.dart';
 import '../../../../core/widgets/nunu_switch.dart';
+import '../../../../core/widgets/nunu_tap.dart';
 import '../../../../core/widgets/segmented_control.dart';
 
 class SettingsSectionLabel extends StatelessWidget {
@@ -137,7 +138,6 @@ class SettingsStackedSensitivityRow<T> extends StatelessWidget {
                 ],
               ),
             ),
-            // Track is 44, centred in the 48 hit box, so the track starts at 50.
             SizedBox(height: MediaQuery.textScalerOf(context).scale(1) > 1.3 ? 8 : 6),
             SegmentedControl<T>(
               value: value,
@@ -226,15 +226,10 @@ class SettingsPrivacyRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
-    return Semantics(
-      button: true,
+    return NunuTap(
       label: label,
-      onTap: onPressed,
-      excludeSemantics: true,
-      child: GestureDetector(
-        onTap: onPressed,
-        behavior: HitTestBehavior.opaque,
-        child: NunuCard(
+      onPressed: onPressed,
+      child: NunuCard(
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 60),
             child: Padding(
@@ -263,7 +258,6 @@ class SettingsPrivacyRow extends StatelessWidget {
             ),
           ),
         ),
-      ),
     );
   }
 }

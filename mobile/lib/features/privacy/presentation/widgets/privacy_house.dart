@@ -62,9 +62,17 @@ class _PrivacyHousePainter extends CustomPainter {
     final walls = Path()
       ..moveTo(22, 58)
       ..lineTo(22, 120)
-      ..arcToPoint(const Offset(30, 128), radius: const Radius.circular(8))
+      ..arcToPoint(
+        const Offset(30, 128),
+        radius: const Radius.circular(8),
+        clockwise: false,
+      )
       ..lineTo(210, 128)
-      ..arcToPoint(const Offset(218, 120), radius: const Radius.circular(8))
+      ..arcToPoint(
+        const Offset(218, 120),
+        radius: const Radius.circular(8),
+        clockwise: false,
+      )
       ..lineTo(218, 58);
     canvas.drawPath(walls, softStroke);
 

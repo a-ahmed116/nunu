@@ -8,6 +8,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/balanced_text.dart';
 import '../../../../core/widgets/nunu_icons.dart';
+import '../../../../core/widgets/nunu_tap.dart';
 import '../../../../core/widgets/round_icon_button.dart';
 import '../widgets/role_card.dart';
 
@@ -26,8 +27,7 @@ class RoleView extends StatelessWidget {
   final VoidCallback onSettings;
 
   static const double _cardGap = 16;
-  static const double _cardsTop = 216;
-  static const double _bottomInset = 34;
+  static const double _bottomMin = 16;
 
   @override
   Widget build(BuildContext context) {
@@ -50,7 +50,13 @@ class RoleView extends StatelessWidget {
         builder: (context, constraints) {
           final totalHeight = constraints.maxHeight;
           final scale = MediaQuery.textScalerOf(context).scale(1);
-          final remaining = totalHeight - _cardsTop - _bottomInset;
+          final topInset = MediaQuery.paddingOf(context).top + 9;
+          final bottomInset = math.max(
+            MediaQuery.paddingOf(context).bottom,
+            _bottomMin,
+          );
+          final cardsTop = topInset + 48 + 16 + 80 + 16;
+          final remaining = totalHeight - cardsTop - bottomInset;
           const fixedCardHeight = 284.0;
           final minCard = 120.0 + 72.0 * scale;
           final largeText = scale > 1.3;
@@ -64,14 +70,14 @@ class RoleView extends StatelessWidget {
           final cardsBlock = cardHeight * 2 + _cardGap;
           final needsScroll = largeText ||
               totalHeight < 700 ||
-              _cardsTop + cardsBlock + _bottomInset > totalHeight + 0.5;
+              cardsTop + cardsBlock + bottomInset > totalHeight + 0.5;
 
           final cards = Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(
+            padding: EdgeInsetsDirectional.fromSTEB(
               AppSpacing.xl,
               0,
               AppSpacing.xl,
-              _bottomInset,
+              bottomInset,
             ),
             child: Column(
               children: [
@@ -97,7 +103,7 @@ class RoleView extends StatelessWidget {
           );
 
           final header = <Widget>[
-            const SizedBox(height: 56),
+            SizedBox(height: topInset),
             Padding(
               padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpacing.xl),
               child: ConstrainedBox(
@@ -141,7 +147,7 @@ class RoleView extends StatelessWidget {
                 ),
               ),
             ),
-            SizedBox(height: math.max(16, _cardsTop - 200)),
+            const SizedBox(height: 16),
           ];
 
           if (needsScroll) {
@@ -174,31 +180,22 @@ class _LanguagePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
-    return Semantics(
-      button: true,
+    return NunuTap(
       label: label,
-      onTap: onPressed,
-      excludeSemantics: true,
-      child: GestureDetector(
-        onTap: onPressed,
-        behavior: HitTestBehavior.opaque,
-        child: SizedBox(
-          height: AppSpacing.minTouch,
-          child: Center(
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 48),
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: AppColors.card(brightness),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: AppColors.hairline(brightness)),
-              ),
-              child: Text(
-                label,
-                style: AppTextStyles.label(AppColors.ink(brightness)),
-              ),
-            ),
+      onPressed: onPressed,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: AppSpacing.minTouch),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: AppColors.card(brightness),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: AppColors.hairline(brightness)),
+          ),
+          child: Text(
+            label,
+            style: AppTextStyles.label(AppColors.ink(brightness)),
           ),
         ),
       ),

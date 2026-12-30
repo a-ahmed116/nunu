@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:nunu/core/l10n/generated/app_localizations.dart';
 
@@ -31,7 +33,7 @@ class PrivacyView extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SizedBox(height: 52),
+            SizedBox(height: MediaQuery.paddingOf(context).top + 5),
             Padding(
               padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpacing.xl),
               child: ScreenBar(
@@ -85,7 +87,7 @@ class PrivacyView extends StatelessWidget {
                       secondary: secondary,
                       ink: ink,
                     ),
-                    _PrivacyDivider(brightness: brightness),
+                    const CardDivider(inset: 0),
                     _PrivacyInfoRow(
                       icon: NunuGlyph.person,
                       title: l10n.privacyAccountTitle,
@@ -93,7 +95,7 @@ class PrivacyView extends StatelessWidget {
                       secondary: secondary,
                       ink: ink,
                     ),
-                    _PrivacyDivider(brightness: brightness),
+                    const CardDivider(inset: 0),
                     _PrivacyInfoRow(
                       icon: NunuGlyph.bin,
                       title: l10n.privacyServerTitle,
@@ -101,7 +103,7 @@ class PrivacyView extends StatelessWidget {
                       secondary: secondary,
                       ink: ink,
                     ),
-                    _PrivacyDivider(brightness: brightness),
+                    const CardDivider(inset: 0),
                     _PrivacyInfoRow(
                       icon: NunuGlyph.eye,
                       title: l10n.privacyWatchTitle,
@@ -113,7 +115,9 @@ class PrivacyView extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 34),
+            SizedBox(
+              height: math.max(MediaQuery.paddingOf(context).bottom, 16),
+            ),
           ],
         ),
       ),
@@ -168,20 +172,6 @@ class _PrivacyInfoRow extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _PrivacyDivider extends StatelessWidget {
-  const _PrivacyDivider({required this.brightness});
-
-  final Brightness brightness;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 1,
-      child: ColoredBox(color: AppColors.hairline(brightness)),
     );
   }
 }

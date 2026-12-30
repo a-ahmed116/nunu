@@ -23,7 +23,7 @@ GoRouter createRouter() {
           onParent: () => context.go(RouteNames.parent),
           onBaby: () => context.go(RouteNames.baby),
           onLanguage: () {},
-          onSettings: () => context.go(RouteNames.settings),
+          onSettings: () => context.push(RouteNames.settings),
         ),
       ),
       GoRoute(
@@ -39,8 +39,8 @@ GoRouter createRouter() {
                 onMove: (_) {},
                 onAutoNight: (_) {},
                 onFloatingWindow: (_) {},
-                onBack: () => context.go(RouteNames.role),
-                onPrivacy: () => context.go(RouteNames.privacy),
+                onBack: () => context.pop(),
+                onPrivacy: () => context.push(RouteNames.privacy),
               );
             },
           );
@@ -49,7 +49,7 @@ GoRouter createRouter() {
       GoRoute(
         path: RouteNames.privacy,
         builder: (context, state) => PrivacyView(
-          onBack: () => context.go(RouteNames.settings),
+          onBack: () => context.pop(),
         ),
       ),
       GoRoute(
@@ -81,7 +81,7 @@ GoRouter createRouter() {
       onParent: () => context.go(RouteNames.parent),
       onBaby: () => context.go(RouteNames.baby),
       onLanguage: () {},
-      onSettings: () => context.go(RouteNames.settings),
+      onSettings: () => context.push(RouteNames.settings),
     ),
   );
 }

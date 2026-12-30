@@ -6,6 +6,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/nunu_icons.dart';
+import '../../../../core/widgets/nunu_tap.dart';
 import '../../../../core/widgets/round_icon_button.dart';
 
 class RoleCard extends StatelessWidget {
@@ -46,10 +47,11 @@ class RoleCard extends StatelessWidget {
     final artHeight = large
         ? 168.0
         : short
-            ? blendTop + _blendFade
+            ? math.max(48.0, cardHeight - _textBand)
             : _artHeight;
     final artWidth = large || short ? double.infinity : _artWidth;
     final artTop = large || short ? 0.0 : _artTop;
+    final shortBlend = short ? math.max(0.0, artHeight - _blendFade) : blendTop;
 
     final text = Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 20, 14),
@@ -97,8 +99,8 @@ class RoleCard extends StatelessWidget {
 
     final art = Image.asset(
       assetPath,
-      fit: BoxFit.cover,
-      alignment: large || short ? Alignment.center : Alignment.topCenter,
+      fit: short || large ? BoxFit.contain : BoxFit.cover,
+      alignment: Alignment.center,
     );
 
     final body = large
@@ -136,7 +138,7 @@ class RoleCard extends StatelessWidget {
               Positioned(
                 left: 0,
                 right: 0,
-                top: blendTop,
+                top: shortBlend,
                 bottom: 0,
                 child: Column(
                   children: [
@@ -169,27 +171,22 @@ class RoleCard extends StatelessWidget {
             ],
           );
 
-    return Semantics(
-      button: true,
-      label: semanticLabel,
-      onTap: onPressed,
-      excludeSemantics: true,
-      child: GestureDetector(
-        onTap: onPressed,
-        behavior: HitTestBehavior.opaque,
-        child: SizedBox(
-          height: large ? null : cardHeight,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: ground,
-              borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-              border: Border.all(color: AppColors.roleBorder(brightness)),
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-              child: body,
-            ),
+    return NunuTap(
+      label: '$title. $subtitle',
+      onPressed: onPressed,
+      child: SizedBox(
+        height: large ? null : cardHeight,
+        child: Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: ground,
+            borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
           ),
+          foregroundDecoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
+            border: Border.all(color: AppColors.roleBorder(brightness)),
+          ),
+          child: body,
         ),
       ),
     );

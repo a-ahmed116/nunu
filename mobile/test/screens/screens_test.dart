@@ -41,6 +41,7 @@ class _ScreenPage {
     required this.light,
     this.size = const Size(390, 844),
     this.textScale = 1,
+    this.topInset = 47,
   });
 
   final String name;
@@ -49,6 +50,7 @@ class _ScreenPage {
   final bool light;
   final Size size;
   final double textScale;
+  final double topInset;
 }
 
 const _screenPages = <_ScreenPage>[
@@ -69,6 +71,13 @@ const _screenPages = <_ScreenPage>[
     locale: Locale('ar'),
     light: false,
     textScale: 2,
+  ),
+  _ScreenPage(
+    name: 'Role-inset24',
+    kind: 'role',
+    locale: Locale('ar'),
+    light: false,
+    topInset: 24,
   ),
   _ScreenPage(name: 'Settings', kind: 'settings', locale: Locale('ar'), light: false),
   _ScreenPage(
@@ -97,6 +106,13 @@ const _screenPages = <_ScreenPage>[
     locale: Locale('ar'),
     light: false,
     textScale: 2,
+  ),
+  _ScreenPage(
+    name: 'Settings-inset59',
+    kind: 'settings',
+    locale: Locale('ar'),
+    light: false,
+    topInset: 59,
   ),
   _ScreenPage(name: 'Privacy', kind: 'privacy', locale: Locale('ar'), light: false),
   _ScreenPage(
@@ -248,7 +264,7 @@ void main() {
       const dpr = 2.0;
       tester.view.physicalSize = Size(page.size.width * dpr, page.size.height * dpr);
       tester.view.devicePixelRatio = dpr;
-      tester.view.padding = const FakeViewPadding(top: 94, bottom: 68);
+      tester.view.padding = FakeViewPadding(top: page.topInset * dpr, bottom: 68);
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.view.resetPadding);
@@ -260,7 +276,7 @@ void main() {
             size: page.size,
             devicePixelRatio: dpr,
             textScaler: TextScaler.linear(page.textScale),
-            padding: const EdgeInsets.only(top: 47, bottom: 34),
+            padding: EdgeInsets.only(top: page.topInset, bottom: 34),
             disableAnimations: true,
           ),
           child: MaterialApp(

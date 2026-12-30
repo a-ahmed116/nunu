@@ -22,6 +22,7 @@ abstract final class AppTextStyles {
       fontVariations: [FontVariation('wght', weight)],
       color: color,
       height: height,
+      letterSpacing: 0,
       fontFeatures: tabular ? const [FontFeature.tabularFigures()] : null,
     );
   }

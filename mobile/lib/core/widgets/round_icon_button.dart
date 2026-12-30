@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import 'nunu_icons.dart';
+import 'nunu_tap.dart';
 
 enum RoundIconStyle { outline, card, glass, filled, close, camera }
 
@@ -35,35 +36,28 @@ class RoundIconButton extends StatelessWidget {
     final look = _look(brightness, ink);
     final drawnIcon = iconSize ?? (size >= 60 ? 28 : (size <= 44 ? 20 : 22));
     final hit = math.max(size, AppSpacing.minTouch);
-    final tap = enabled ? onPressed : null;
-    return Semantics(
-      button: true,
-      enabled: tap != null,
+    return NunuTap(
       label: semanticLabel,
-      onTap: tap,
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: tap,
-        child: SizedBox(
-          width: hit,
-          height: hit,
-          child: Center(
-            child: Opacity(
-              opacity: enabled ? 1 : 0.4,
-              child: Container(
-                width: size,
-                height: size,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: look.fill,
-                  shape: BoxShape.circle,
-                  border: look.border == null
-                      ? null
-                      : Border.all(color: look.border!, width: look.borderWidth),
-                ),
-                child: NunuIcon(glyph, size: drawnIcon, color: look.icon),
+      onPressed: onPressed,
+      enabled: enabled,
+      child: SizedBox(
+        width: hit,
+        height: hit,
+        child: Center(
+          child: Opacity(
+            opacity: enabled ? 1 : 0.4,
+            child: Container(
+              width: size,
+              height: size,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: look.fill,
+                shape: BoxShape.circle,
+                border: look.border == null
+                    ? null
+                    : Border.all(color: look.border!, width: look.borderWidth),
               ),
+              child: NunuIcon(glyph, size: drawnIcon, color: look.icon),
             ),
           ),
         ),
