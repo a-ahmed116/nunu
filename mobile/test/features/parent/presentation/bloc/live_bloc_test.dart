@@ -31,9 +31,69 @@ void main() {
     expect: () => [
       isA<LiveState>()
           .having((s) => s.status, 'status', LiveStatus.quiet)
+          .having((s) => s.pictureShown, 'picture', isFalse)
           .having((s) => s.controlsVisible, 'controls', isTrue),
     ],
   );
+
+  blocTest<LiveBloc, LiveState>(
+    'the first frame shows the picture and a new stream hides it',
+    build: () => LiveBloc(session: session, clock: clock),
+    act: (bloc) async {
+      session.push(phase: ParentPhase.live, link: LinkState.live);
+      bloc.add(const LiveEvent.started());
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      bloc.add(const LiveEvent.firstFrame());
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      session.push(
+        phase: ParentPhase.live,
+        link: LinkState.live,
+        remoteStream: 'stream-2',
+      );
+    },
+    expect: () => [
+      isA<LiveState>().having((s) => s.pictureShown, 'picture', isFalse),
+      isA<LiveState>().having((s) => s.pictureShown, 'picture', isTrue),
+      isA<LiveState>().having((s) => s.pictureShown, 'picture', isFalse),
+    ],
+  );
+
+  blocTest<LiveBloc, LiveState>(
+    'crying before the first frame stays crying',
+    build: () => LiveBloc(session: session, clock: clock),
+    act: (bloc) {
+      session.push(
+        phase: ParentPhase.live,
+        link: LinkState.live,
+        crying: true,
+      );
+      bloc.add(const LiveEvent.started());
+    },
+    expect: () => [
+      isA<LiveState>()
+          .having((s) => s.status, 'status', LiveStatus.crying)
+          .having((s) => s.pictureShown, 'picture', isFalse),
+    ],
+  );
+
+  test('end during the alarm stops it and opens the end question', () async {
+    final bloc = LiveBloc(session: session, clock: clock);
+    session.push(
+      phase: ParentPhase.live,
+      link: LinkState.lost,
+      faults: const [FaultKind.lost],
+      siren: true,
+    );
+    bloc.add(const LiveEvent.started());
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    expect(bloc.state.alarmOn, isTrue);
+    bloc.add(const LiveEvent.endPressed());
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    expect(session.alarmStops, 1);
+    expect(bloc.state.alarmOn, isFalse);
+    expect(bloc.state.overlay, LiveOverlay.confirm);
+    await bloc.close();
+  });
 
   blocTest<LiveBloc, LiveState>(
     'a lost link shows lost and the alarm',

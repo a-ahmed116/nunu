@@ -24,12 +24,14 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
     on<LiveKeepWatching>(_onKeep);
     on<LiveAlarmStopped>(_onAlarm);
     on<LiveSessionChanged>(_onSnapshot);
+    on<LiveFirstFrame>(_onFirstFrame);
   }
 
   final ParentSessionRepository session;
   final Clock clock;
   StreamSubscription<ParentSessionSnapshot>? _snapshots;
   int? _seenEventId;
+  Object? _stream;
 
   static LiveState _blank() => const LiveState(
     status: LiveStatus.quiet,
@@ -47,6 +49,7 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
     lastPictureTime: null,
     inWindow: false,
     ended: null,
+    pictureShown: false,
   );
 
   Future<void> _onStarted(LiveStarted event, Emitter<LiveState> emit) async {
@@ -80,8 +83,12 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
     emit(state.copyWith(overlay: LiveOverlay.sheet, unseenEvents: false));
   }
 
-  void _onEndPressed(LiveEndPressed event, Emitter<LiveState> emit) {
+  Future<void> _onEndPressed(
+    LiveEndPressed event,
+    Emitter<LiveState> emit,
+  ) async {
     emit(state.copyWith(overlay: LiveOverlay.confirm));
+    if (state.alarmOn) await session.stopAlarm();
   }
 
   Future<void> _onEndConfirmed(
@@ -104,6 +111,11 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
     _apply(session.snapshot, emit);
   }
 
+  void _onFirstFrame(LiveFirstFrame event, Emitter<LiveState> emit) {
+    if (state.pictureShown) return;
+    emit(state.copyWith(pictureShown: true));
+  }
+
   void _apply(ParentSessionSnapshot snap, Emitter<LiveState> emit) {
     final status = _status(snap);
     final faultNow =
@@ -124,6 +136,9 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
     } else if (lastId != null && lastId != _seenEventId) {
       unseen = true;
     }
+    final stream = snap.remoteStream;
+    final pictureShown = identical(stream, _stream) && state.pictureShown;
+    _stream = stream;
     emit(
       LiveState(
         status: status,
@@ -154,6 +169,7 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
             : state.lastPictureTime,
         inWindow: false,
         ended: snap.phase == ParentPhase.ended ? snap.endReason : null,
+        pictureShown: pictureShown,
       ),
     );
   }

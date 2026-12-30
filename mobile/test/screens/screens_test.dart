@@ -712,6 +712,7 @@ const _quiet = LiveState(
   lastPictureTime: null,
   inWindow: false,
   ended: null,
+  pictureShown: true,
 );
 
 Widget _live(LiveState state, {bool roomDim = false}) {
