@@ -73,7 +73,7 @@ class FindPhonePage extends StatelessWidget {
       builder: (context, state) {
         return FindPhoneView(
           state: state,
-          onBack: () => context.pop(),
+          onBack: () => context.go(RouteNames.role),
           onConnect: (phone) =>
               bloc.add(FindPhoneEvent.connectPressed(phone: phone)),
           onQr: () => context.push(RouteNames.parentScan),

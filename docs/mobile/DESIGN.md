@@ -42,7 +42,7 @@ Text scaling: follow the system up to 1.3. Live view row up to 1.15.
 The design is 390×844. Rules for the rest:
 
 - Rim: always 6 from the screen edges. Radius 44 on phones with rounded corners, 12 when the top inset is under 30.
-- Live row: vertical centre at `max(68, topInset + 21)`. Controls: centre 82 above the bottom edge, never under the system bar.
+- Live row: status, timer and battery sit at the bottom, centred, 32 high, above `liveBottomPad`, with a 12 gap under the three controls. The close button stays at the top. Controls move up with the row and never sit under the system bar.
 - Connect screens: scene and headline keep their share of the height; buttons stay 48 above the bottom.
 - Choose phone: the two cards share the height that is left, equally. Below 700 points of height the picture shrinks, never the text.
 - Settings and Privacy scroll.

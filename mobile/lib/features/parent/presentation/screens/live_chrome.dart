@@ -25,6 +25,8 @@ double liveBottomPad(BuildContext context) {
   return bottom > 34 ? bottom : 34;
 }
 
+const liveChromeLift = 26.0;
+
 class LiveScrims extends StatelessWidget {
   const LiveScrims({super.key});
 
@@ -57,7 +59,7 @@ class LiveScrims extends StatelessWidget {
         Align(
           alignment: Alignment.bottomCenter,
           child: SizedBox(
-            height: 170,
+            height: 170 + liveChromeLift,
             width: double.infinity,
             child: DecoratedBox(
               decoration: BoxDecoration(
@@ -88,8 +90,6 @@ class LiveStatusRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final top = MediaQuery.paddingOf(context).top;
-    final centre = top + 21 > 68 ? top + 21 : 68.0;
     final scale = MediaQuery.textScalerOf(context).scale(1);
     final scaler = scale > 1.15
         ? const TextScaler.linear(1.15)
@@ -118,47 +118,76 @@ class LiveStatusRow extends StatelessWidget {
     final batteryColor = state.batteryLow
         ? AppColors.amberDark
         : AppColors.white82;
-    return PositionedDirectional(
-      start: 26,
-      end: 82,
-      top: centre - 16,
+    return Positioned(
+      left: 26,
+      right: 26,
+      bottom: liveBottomPad(context),
       height: 32,
       child: MediaQuery(
         data: MediaQuery.of(context).copyWith(textScaler: scaler),
-        child: Row(
-          children: [
-            Flexible(
-              child: Text(
-                word,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTextStyles.status(wordColor)
-                    .copyWith(shadows: _rowShadow),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Text(
-              timerLabel(state.timer),
-              textDirection: TextDirection.ltr,
-              style: AppTextStyles.timer(AppColors.white82)
-                  .copyWith(shadows: _rowShadow),
-            ),
-            if (showBattery) ...[
-              const SizedBox(width: 12),
-              NunuIcon(
-                state.batteryLow ? NunuGlyph.batteryLow : NunuGlyph.battery,
-                size: 18,
-                color: batteryColor,
-              ),
-              const SizedBox(width: 4),
-              Text(
-                '${state.battery!.round()}%',
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final timerStyle = AppTextStyles.timer(AppColors.white82)
+                .copyWith(shadows: _rowShadow);
+            final batteryStyle = AppTextStyles.timer(batteryColor)
+                .copyWith(shadows: _rowShadow);
+            final batteryText = showBattery ? '${state.battery!.round()}%' : '';
+            final textScaler = MediaQuery.textScalerOf(context);
+            double widthOf(String text, TextStyle style) {
+              final painter = TextPainter(
+                text: TextSpan(text: text, style: style),
                 textDirection: TextDirection.ltr,
-                style: AppTextStyles.timer(batteryColor)
-                    .copyWith(shadows: _rowShadow),
-              ),
-            ],
-          ],
+                textScaler: textScaler,
+              )..layout();
+              return painter.width;
+            }
+
+            final reserved =
+                12 +
+                widthOf(timerLabel(state.timer), timerStyle) +
+                (showBattery
+                    ? 12 + 18 + 4 + widthOf(batteryText, batteryStyle)
+                    : 0);
+            final wordMax = (constraints.maxWidth - reserved).clamp(
+              0.0,
+              constraints.maxWidth,
+            );
+            return Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: wordMax),
+                  child: Text(
+                    word,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.status(wordColor)
+                        .copyWith(shadows: _rowShadow),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  timerLabel(state.timer),
+                  textDirection: TextDirection.ltr,
+                  style: timerStyle,
+                ),
+                if (showBattery) ...[
+                  const SizedBox(width: 12),
+                  NunuIcon(
+                    state.batteryLow ? NunuGlyph.batteryLow : NunuGlyph.battery,
+                    size: 18,
+                    color: batteryColor,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    batteryText,
+                    textDirection: TextDirection.ltr,
+                    style: batteryStyle,
+                  ),
+                ],
+              ],
+            );
+          },
         ),
       ),
     );
@@ -209,8 +238,8 @@ class LiveHandle extends StatelessWidget {
       left: 0,
       right: 0,
       bottom: raised
-          ? bottomPad + 78 + 12 + 48 + 12
-          : centreFromBottom - 24 + (bottomPad - 34),
+          ? bottomPad + 78 + 12 + 48 + 12 + liveChromeLift
+          : centreFromBottom - 24 + (bottomPad - 34) + liveChromeLift,
       height: 48,
       child: Center(
         child: GestureDetector(
@@ -287,7 +316,7 @@ class LiveControls extends StatelessWidget {
     return Positioned(
       left: 0,
       right: 0,
-      bottom: centreFromBottom - 30,
+      bottom: centreFromBottom - 30 + liveChromeLift,
       height: 60,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 69),
@@ -356,7 +385,7 @@ class LiveFaultBar extends StatelessWidget {
         Positioned(
           left: 26,
           right: 26,
-          bottom: pad + 94,
+          bottom: pad + 94 + liveChromeLift,
           child: Text(
             message,
             textAlign: TextAlign.center,
@@ -370,7 +399,7 @@ class LiveFaultBar extends StatelessWidget {
           Positioned(
             left: 28,
             right: 28,
-            bottom: pad + 16,
+            bottom: pad + 16 + liveChromeLift,
             child: PrimaryButton(
               label: l10n.stopAlarm,
               onPressed: onStopAlarm,

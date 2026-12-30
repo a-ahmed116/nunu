@@ -250,6 +250,11 @@ final _pages = <_Page>[
     locale: const Locale('en'),
     feed: true,
   ),
+  _Page(
+    'LivePaused',
+    () => _live(_quiet.copyWith(status: LiveStatus.videoPaused)),
+    feed: true,
+  ),
   _Page('Live-200', () => _live(_quiet), textScale: 2, feed: true),
   _Page(
     'LiveLost-en',

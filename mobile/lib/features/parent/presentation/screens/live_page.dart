@@ -17,7 +17,8 @@ import '../../domain/parent_session_repository.dart';
 import '../bloc/live_bloc.dart';
 import '../bloc/live_event.dart';
 import '../bloc/live_state.dart';
-import '../widgets/live_end_sheet.dart';
+import '../../../../core/l10n/generated/app_localizations.dart';
+import '../../../../core/widgets/end_sheet.dart';
 import '../widgets/live_log_sheet.dart';
 import '../widgets/live_pip_content.dart';
 import 'live_view.dart';
@@ -148,10 +149,7 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
   void _reveal() {
     final route = ModalRoute.of(context);
     if (route == null || route.isCurrent) return;
-    final router = GoRouter.of(context);
-    while (router.canPop() && ModalRoute.of(context)?.isCurrent != true) {
-      router.pop();
-    }
+    Navigator.of(context).popUntil((candidate) => candidate == route);
   }
 
   Widget _video() {
@@ -171,7 +169,8 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
         onClose: () => _bloc.add(const LiveEvent.keepWatching()),
         onSettings: () => context.push(RouteNames.settings),
       ),
-      LiveOverlay.confirm => LiveEndSheet(
+      LiveOverlay.confirm => EndSheet(
+        body: AppLocalizations.of(context).endBody,
         onConfirm: () => _bloc.add(const LiveEvent.endConfirmed()),
         onKeep: () => _bloc.add(const LiveEvent.keepWatching()),
       ),

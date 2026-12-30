@@ -113,7 +113,7 @@ class _LiveLightBarState extends State<LiveLightBar> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    final bottom = liveBottomPad(context) + 78 + 12;
+    final bottom = liveBottomPad(context) + 78 + 12 + liveChromeLift;
     final level = _level.clamp(0.05, 1.0);
     final percent = (level * 100).round();
     return Positioned(
