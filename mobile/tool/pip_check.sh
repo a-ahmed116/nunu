@@ -58,9 +58,18 @@ if m:
   return 0
 }
 
-read_bounds() {
+dump_state() {
   "${adb[@]}" shell dumpsys activity activities > "$out/pip_dumpsys.txt"
   "${adb[@]}" shell dumpsys window windows > "$out/pip_windows.txt"
+}
+
+is_pinned() {
+  dump_state
+  python3 "$window_py" pinned "$out/pip_dumpsys.txt" "$pkg"
+}
+
+read_bounds() {
+  dump_state
   size="$("${adb[@]}" shell wm size | tr -d '\r')"
   python3 "$window_py" bounds "$out/pip_dumpsys.txt" "$out/pip_windows.txt" "$pkg" "$size"
 }
@@ -90,50 +99,51 @@ if [ "$live" -ne 1 ]; then
 fi
 
 "${adb[@]}" shell input keyevent KEYCODE_HOME
-sleep 5
-"${adb[@]}" exec-out screencap -p > "$out/pip_at_5s.png"
+home_ms="$(date +%s%3N)"
+
+pinned=0
+for _ in $(seq 1 5); do
+  if is_pinned; then
+    pinned=1
+    break
+  fi
+  sleep 1
+done
+if [ "$pinned" -ne 1 ]; then
+  echo "task is not pinned within 5 s"
+  "${adb[@]}" exec-out screencap -p > "$out/pip_not_pinned.png"
+  exit 1
+fi
+echo "mode=pinned"
 
 bounds=""
-for _ in $(seq 1 15); do
+for _ in $(seq 1 20); do
   if bounds="$(read_bounds)"; then
     break
   fi
   bounds=""
   sleep 1
 done
+now_ms="$(date +%s%3N)"
+echo "time to small frame: $((now_ms - home_ms))ms"
 if [ -z "$bounds" ]; then
-  echo "pinned task for $pkg not found"
+  echo "small window frame not found"
   "${adb[@]}" exec-out screencap -p > "$out/pip_not_pinned.png"
   exit 1
 fi
 echo "pinned bounds: $bounds"
 
-video=0
-for _ in $(seq 1 10); do
-  "${adb[@]}" exec-out screencap -p > "$out/pip_1.png"
-  if python3 "$window_py" video "$out/pip_1.png" $bounds; then
-    video=1
-    break
-  fi
-  sleep 1
-done
-if [ "$video" -ne 1 ]; then
-  echo "pinned window has no video"
-  exit 1
-fi
-
 rim=""
 for _ in $(seq 1 20); do
   "${adb[@]}" exec-out screencap -p > "$out/pip_1.png"
-  bounds="$(read_bounds)"
-  if rim="$(python3 "$window_py" rim "$out/pip_1.png" $bounds)"; then
+  if bounds="$(read_bounds)" && rim="$(python3 "$window_py" ready "$out/pip_1.png" $bounds)"; then
     break
   fi
   rim=""
   sleep 1
 done
 if [ -z "$rim" ]; then
-  echo "pinned window has no rim"
+  echo "pinned window has no video or rim"
   exit 1
 fi
 echo "rim: $rim"

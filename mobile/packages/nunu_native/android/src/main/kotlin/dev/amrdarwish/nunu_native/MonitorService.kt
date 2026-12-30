@@ -23,12 +23,14 @@ class MonitorService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent == null) {
+        val title = intent?.getStringExtra(EXTRA_TITLE).orEmpty()
+        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(title), serviceType(intent))
+        startPending = false
+        if (intent == null || stopWanted) {
+            stopWanted = false
             stopSelf()
             return START_NOT_STICKY
         }
-        val title = intent.getStringExtra(EXTRA_TITLE).orEmpty()
-        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(title), serviceType(intent))
         acquireLocks()
         return START_NOT_STICKY
     }
@@ -39,9 +41,9 @@ class MonitorService : Service() {
         super.onDestroy()
     }
 
-    private fun serviceType(intent: Intent): Int = when {
+    private fun serviceType(intent: Intent?): Int = when {
         Build.VERSION.SDK_INT < Build.VERSION_CODES.Q -> 0
-        intent.getBooleanExtra(EXTRA_BABY, false) -> babyType()
+        intent?.getBooleanExtra(EXTRA_BABY, false) == true -> babyType()
         else -> ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
     }
 
@@ -90,14 +92,28 @@ class MonitorService : Service() {
         private const val EXTRA_TITLE = "title"
         private const val EXTRA_BABY = "baby"
 
+        private var startPending = false
+        private var stopWanted = false
+
         fun start(context: Context, title: String, baby: Boolean) {
+            stopWanted = false
+            startPending = true
             val intent = Intent(context, MonitorService::class.java)
                 .putExtra(EXTRA_TITLE, title)
                 .putExtra(EXTRA_BABY, baby)
-            ContextCompat.startForegroundService(context, intent)
+            try {
+                ContextCompat.startForegroundService(context, intent)
+            } catch (error: RuntimeException) {
+                startPending = false
+                throw error
+            }
         }
 
         fun stop(context: Context) {
+            if (startPending) {
+                stopWanted = true
+                return
+            }
             context.stopService(Intent(context, MonitorService::class.java))
         }
     }

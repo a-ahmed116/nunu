@@ -26,14 +26,16 @@ def smaller(box, screen):
     )
 
 
-def find_bounds(activities, windows, pkg, size_text):
-    screen = screen_size(size_text)
-    pinned = False
+def is_pinned(activities, pkg):
     for line in activities.splitlines():
         if pkg in line and "Task{" in line and "mode=pinned" in line:
-            pinned = True
-            break
-    if not pinned:
+            return True
+    return False
+
+
+def find_bounds(activities, windows, pkg, size_text):
+    screen = screen_size(size_text)
+    if not is_pinned(activities, pkg):
         raise SystemExit("pinned task for %s not found" % pkg)
     blocks = re.split(r"(?=\n\s*Window #\d+)", "\n" + windows)
     for block in blocks:
@@ -83,8 +85,6 @@ def changed(path_a, path_b, box, crop_a_path, crop_b_path):
     mean = ImageStat.Stat(inner_a).mean
     if sum(mean) / 3 < 8:
         raise SystemExit("pinned window is black")
-    if inner_a.tobytes() == inner_b.tobytes():
-        raise SystemExit("pinned window did not change")
     if ImageChops.difference(inner_a, inner_b).getbbox() is None:
         raise SystemExit("pinned window did not change")
 
@@ -128,6 +128,11 @@ def parse_box(values):
 
 def main():
     command = sys.argv[1]
+    if command == "pinned":
+        activities = open(sys.argv[2], encoding="utf-8", errors="replace").read()
+        if not is_pinned(activities, sys.argv[3]):
+            raise SystemExit(1)
+        return
     if command == "bounds":
         activities = open(sys.argv[2], encoding="utf-8", errors="replace").read()
         windows = open(sys.argv[3], encoding="utf-8", errors="replace").read()
@@ -146,6 +151,15 @@ def main():
         return
     if command == "rim":
         box = parse_box(sys.argv[3:7])
+        colour = rim_colour(sys.argv[2], box)
+        print(colour)
+        if colour == "none":
+            raise SystemExit(1)
+        return
+    if command == "ready":
+        box = parse_box(sys.argv[3:7])
+        if not has_video(sys.argv[2], box):
+            raise SystemExit(1)
         colour = rim_colour(sys.argv[2], box)
         print(colour)
         if colour == "none":

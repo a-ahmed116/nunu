@@ -16,31 +16,37 @@ object PipController {
 
     private var enabled = false
     private var ratio = Rational(9, 16)
+    private var inPip = false
     private var activity: Activity? = null
+    private var layoutView: View? = null
     private var layoutListener: View.OnLayoutChangeListener? = null
 
     fun isSupported(activity: Activity): Boolean =
         activity.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
 
     fun configure(activity: Activity, autoEnter: Boolean, width: Int, height: Int) {
-        this.activity = activity
         enabled = autoEnter
         ratio = clampedRatio(width, height)
-        watchLayout(activity)
-        apply(activity)
+        update(activity)
     }
 
     fun setAutoEnter(activity: Activity, autoEnter: Boolean) {
-        this.activity = activity
         enabled = autoEnter
-        watchLayout(activity)
-        apply(activity)
+        update(activity)
     }
 
     fun refresh(activity: Activity) {
-        this.activity = activity
-        watchLayout(activity)
-        apply(activity)
+        update(activity)
+    }
+
+    fun detach() {
+        layoutListener?.let { listener ->
+            layoutView?.removeOnLayoutChangeListener(listener)
+        }
+        layoutListener = null
+        layoutView = null
+        activity = null
+        inPip = false
     }
 
     fun enter(activity: Activity): Boolean =
@@ -51,7 +57,14 @@ object PipController {
     }
 
     fun onModeChanged(active: Boolean) {
+        inPip = active
         listener?.invoke(active)
+    }
+
+    private fun update(activity: Activity) {
+        this.activity = activity
+        watchLayout(activity)
+        apply(activity)
     }
 
     private fun apply(activity: Activity) {
@@ -60,7 +73,7 @@ object PipController {
 
     private fun params(activity: Activity): PictureInPictureParams {
         val builder = PictureInPictureParams.Builder().setAspectRatio(ratio)
-        sourceRect(activity)?.let { builder.setSourceRectHint(it) }
+        if (!inPip) sourceRect(activity)?.let { builder.setSourceRectHint(it) }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             builder.setAutoEnterEnabled(enabled).setSeamlessResizeEnabled(true)
         }
@@ -92,12 +105,15 @@ object PipController {
 
     private fun watchLayout(activity: Activity) {
         val content = activity.findViewById<View>(android.R.id.content) ?: return
-        layoutListener?.let { content.removeOnLayoutChangeListener(it) }
+        layoutListener?.let { listener ->
+            layoutView?.removeOnLayoutChangeListener(listener)
+        }
         val listener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             val current = this.activity ?: return@OnLayoutChangeListener
-            apply(current)
+            if (!inPip) apply(current)
         }
         layoutListener = listener
+        layoutView = content
         content.addOnLayoutChangeListener(listener)
     }
 
