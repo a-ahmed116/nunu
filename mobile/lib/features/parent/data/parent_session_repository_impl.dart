@@ -257,7 +257,6 @@ class ParentSessionRepositoryImpl implements ParentSessionRepository {
     if (message is WelcomeMessage) {
       connection.sessionId = message.session;
       _sessionStart ??= clock.now();
-      connection.markWelcome();
       return;
     }
     if (message is DeclinedMessage) {

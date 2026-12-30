@@ -95,10 +95,6 @@ class ParentConnection {
     _link?.setSocketOpen(true);
   }
 
-  void markWelcome() {
-    _link?.setSocketOpen(true);
-  }
-
   Future<void> _openPeer() async {
     final gen = _generation;
     await _link?.close();
