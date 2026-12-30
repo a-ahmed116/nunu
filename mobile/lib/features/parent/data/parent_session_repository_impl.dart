@@ -325,7 +325,6 @@ class ParentSessionRepositoryImpl implements ParentSessionRepository {
     if (message is LevelMessage) {
       _level.value = message.v;
       log.recordLevel(message.v, clock.now());
-      emit();
       return;
     }
     if (message is EventMessage) {

@@ -90,7 +90,7 @@ class BabyCamera {
       }
       await onVideoSwapped?.call(opened);
       await capture.stopReplacedVideo();
-      if (wasTorch) await setTorch(true, hold: _parentsWatching);
+      if (wasTorch) await setTorch(true);
       if (opened.usedFallback) {
         cameraOk = false;
         onChange?.call();
@@ -112,19 +112,19 @@ class BabyCamera {
   void setWatching(bool watching) {
     _parentsWatching = watching;
     if (!watching && torchOn) {
-      unawaited(setTorch(false, hold: false));
+      unawaited(setTorch(false));
     }
   }
 
-  Future<void> setTorch(bool on, {required bool hold}) async {
+  Future<void> setTorch(bool on) async {
     _torchTimer?.cancel();
     _torchTimer = null;
-    if (on && hold) {
+    if (on && _parentsWatching) {
       final ok = await capture.setTorch(true);
       _setTorchOn(ok);
       if (ok) {
         _torchTimer = clock.once(torchLimit, () {
-          unawaited(setTorch(false, hold: hold));
+          unawaited(setTorch(false));
         });
       }
     } else {

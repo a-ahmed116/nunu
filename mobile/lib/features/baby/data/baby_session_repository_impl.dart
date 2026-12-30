@@ -45,7 +45,10 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     camera.onVideoSwapped = _replaceVideo;
     camera.onChange = _broadcastStatus;
     camera.onTorch = night.setTorch;
-    night.onChange = emit;
+    night.onChange = () {
+      _broadcastStatus();
+      emit();
+    };
   }
 
   final Clock clock;
@@ -222,7 +225,20 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
       },
     );
     parent.onCommand = (command) => _onCommand(parent!, command);
+    parent.buildStatus = (crying) => PeerMessage.status(
+          battery: _battery,
+          charging: _charging,
+          camera: camera.cameraOk,
+          mic: camera.micOk,
+          torch: !camera.torchAvailable
+              ? TorchState.none
+              : (camera.torchOn ? TorchState.on : TorchState.off),
+          night: night.state.nightOn,
+          nightAuto: _autoNight,
+          crying: crying,
+        );
     _parents[sessionId] = parent;
+    camera.setWatching(_parents.isNotEmpty);
     await camera.ensureOpen();
     if (!_running || !_parents.containsKey(sessionId)) return;
     if (handle.left) {
@@ -235,7 +251,6 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
       }
       return;
     }
-    camera.setWatching(_connected.isNotEmpty);
     await parent.attach(
       handle,
       localStream: capture.current?.stream,
@@ -270,22 +285,18 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     parent.holdDrop(() {
       unawaited(_dropParent(sessionId));
     });
-    camera.setWatching(_heldOrWatching);
+    camera.setWatching(_parents.isNotEmpty);
     emit();
   }
-
-  bool get _heldOrWatching => _parents.isNotEmpty;
 
   Future<void> _dropParent(String sessionId) async {
     final parent = _parents.remove(sessionId);
     if (parent == null) return;
     await parent.close();
+    camera.setWatching(_parents.isNotEmpty);
     if (_parents.isEmpty) {
-      camera.setWatching(false);
       await camera.close();
       await night.close();
-    } else {
-      camera.setWatching(_connected.isNotEmpty || _parents.isNotEmpty);
     }
     await _setBusy();
     emit();
@@ -356,10 +367,8 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
 
   Future<void> _emitCryEdges() async {
     for (final parent in List<BabyParent>.from(_parents.values)) {
-      _fillStatus(parent);
       await parent.emitCryEdges();
     }
-    _broadcastStatus();
   }
 
   Future<void> _emitMotionEdges() async {
@@ -383,22 +392,9 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     _wakeWas = waking;
   }
 
-  void _fillStatus(BabyParent parent) {
-    parent.statusBattery = _battery;
-    parent.statusCharging = _charging;
-    parent.statusCamera = camera.cameraOk;
-    parent.statusMic = camera.micOk;
-    parent.statusTorch = !camera.torchAvailable
-        ? TorchState.none
-        : (camera.torchOn ? TorchState.on : TorchState.off);
-    parent.statusNight = night.state.nightOn;
-    parent.statusNightAuto = _autoNight;
-  }
-
   void _broadcastStatus() {
     for (final parent in _parents.values) {
       if (!parent.channelOpen) continue;
-      _fillStatus(parent);
       unawaited(parent.sendStatus());
     }
   }
@@ -411,8 +407,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
   }
 
   Future<void> _setTorch(bool on) async {
-    await camera.setTorch(on, hold: _parents.isNotEmpty);
-    night.setTorch(camera.torchOn);
+    await camera.setTorch(on);
     _scene.markChange();
     for (final parent in List<BabyParent>.from(_parents.values)) {
       parent.motion.onSceneChange();

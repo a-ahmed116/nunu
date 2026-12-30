@@ -23,27 +23,27 @@ class ParentAlarms {
     AppSettings? settings,
   })  : settings = settings ?? AppSettings.defaults(),
         watchdog = Watchdog(clock),
-        limiter = AlertLimiter(clock);
+        _limiter = AlertLimiter(clock);
 
   final Clock clock;
   final NunuNative native;
   final ParentAlerts alerts;
   AppSettings settings;
   final Watchdog watchdog;
-  final AlertLimiter limiter;
+  final AlertLimiter _limiter;
 
   StreamSubscription<WatchdogSnapshot>? _watch;
   var inFront = true;
   var cleanEnd = false;
-  var sirenPlaying = false;
-  var firedBattery = <int>[];
+  var _sirenPlaying = false;
+  var _firedBattery = <int>[];
   void Function()? onChange;
 
   void start() {
     watchdog.stop();
     cleanEnd = false;
-    limiter.reset();
-    firedBattery = [];
+    _limiter.reset();
+    _firedBattery = [];
     watchdog.start();
     unawaited(_watch?.cancel());
     _watch = watchdog.changes.listen((_) {
@@ -54,22 +54,22 @@ class ParentAlarms {
 
   Future<void> _onWatch() async {
     if (cleanEnd) {
-      if (sirenPlaying) {
-        sirenPlaying = false;
+      if (_sirenPlaying) {
+        _sirenPlaying = false;
         await guardNativeVoid(native.stopSiren);
       }
       return;
     }
     final need = watchdog.snapshot.sirenNeeded;
-    if (need && !sirenPlaying) {
-      sirenPlaying = true;
+    if (need && !_sirenPlaying) {
+      _sirenPlaying = true;
       await guardNativeVoid(() => native.play(NunuSound.siren));
       if (!inFront) {
         await guardNative(() => alerts.notify(ParentAlertKind.fault, _faultText()));
       }
     }
-    if (!need && sirenPlaying) {
-      sirenPlaying = false;
+    if (!need && _sirenPlaying) {
+      _sirenPlaying = false;
       await guardNativeVoid(native.stopSiren);
     }
   }
@@ -98,8 +98,8 @@ class ParentAlarms {
   }
 
   Future<void> onBattery(double? level, bool charging) async {
-    final result = evaluateBatteryAlert(firedBattery, level, charging);
-    firedBattery = List<int>.from(result.fired);
+    final result = evaluateBatteryAlert(_firedBattery, level, charging);
+    _firedBattery = List<int>.from(result.fired);
     if (result.alert == null) return;
     await guardNativeVoid(() => native.play(NunuSound.battery));
     if (!inFront) {
@@ -113,7 +113,7 @@ class ParentAlarms {
   }
 
   Future<void> onEvent(EventKind kind) async {
-    if (!limiter.allow(kind)) return;
+    if (!_limiter.allow(kind)) return;
     await guardNativeVoid(() => native.play(NunuSound.chime));
     if (inFront) return;
     final texts = _texts();
@@ -133,14 +133,14 @@ class ParentAlarms {
   Future<void> stopAlarm() async {
     watchdog.acknowledge();
     await guardNativeVoid(native.stopSiren);
-    sirenPlaying = false;
+    _sirenPlaying = false;
   }
 
   void markClean() {
     cleanEnd = true;
     watchdog.stop();
     unawaited(guardNativeVoid(native.stopSiren));
-    sirenPlaying = false;
+    _sirenPlaying = false;
   }
 
   void markLostSession() {
@@ -152,6 +152,6 @@ class ParentAlarms {
     _watch = null;
     watchdog.stop();
     await guardNativeVoid(native.stopSiren);
-    sirenPlaying = false;
+    _sirenPlaying = false;
   }
 }

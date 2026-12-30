@@ -30,83 +30,82 @@ class ParentConnection {
 
   SessionClient? client;
   PeerMedia? media;
-  PeerLink? link;
-  StreamSubscription<SessionMessage>? clientSub;
-  StreamSubscription<void>? closedSub;
-  StreamSubscription<String>? channelSub;
-  StreamSubscription<bool>? openSub;
-  NearbyPhone? phone;
   String? sessionId;
   String parentId = '';
-  Timer? reconnectWait;
-  Timer? connectTimeout;
-  var reconnecting = false;
-  var generation = 0;
   LinkState linkState = LinkState.connecting;
-  String? pendingOffer;
   var everLive = false;
   bool get linkLive => linkState == LinkState.live;
-  StreamSubscription<Object?>? remoteSub;
   void Function()? onRemote;
-
   void Function(SessionMessage message)? onSignal;
   void Function(String text)? onControl;
   void Function(LinkState state)? onLink;
   void Function()? onChannelOpen;
   void Function()? onUnreachable;
-  void Function()? onSocketLost;
+
+  PeerLink? _link;
+  StreamSubscription<SessionMessage>? _clientSub;
+  StreamSubscription<void>? _closedSub;
+  StreamSubscription<String>? _channelSub;
+  StreamSubscription<bool>? _openSub;
+  StreamSubscription<Object?>? _remoteSub;
+  NearbyPhone? _phone;
+  Timer? _reconnectWait;
+  Timer? _connectTimeout;
+  var _reconnecting = false;
+  var _generation = 0;
+  String? _pendingOffer;
 
   Future<void> connect(NearbyPhone next, {required String id}) async {
     await close();
-    final gen = generation;
-    phone = next;
+    final gen = _generation;
+    _phone = next;
     parentId = id;
     sessionId = null;
     linkState = LinkState.connecting;
     everLive = false;
-    pendingOffer = null;
-    connectTimeout = clock.once(parentConnectTimeout, () {
-      if (gen != generation || linkState == LinkState.live) return;
+    _pendingOffer = null;
+    _connectTimeout = clock.once(parentConnectTimeout, () {
+      if (gen != _generation || linkState == LinkState.live) return;
       onUnreachable?.call();
     });
-    await openSocket(next.addresses, next.port, session: null, gen: gen);
+    await _openSocket(next.addresses, next.port, session: null, gen: gen);
   }
 
-  Future<void> openSocket(
+  Future<void> _openSocket(
     List<String> hosts,
     int port, {
     required String? session,
     required int gen,
   }) async {
-    await clientSub?.cancel();
-    await closedSub?.cancel();
+    await _clientSub?.cancel();
+    await _closedSub?.cancel();
     await client?.close();
-    if (gen != generation) return;
+    if (gen != _generation) return;
     final next = clientFactory();
     client = next;
-    clientSub = next.messages.listen((message) => onSignal?.call(message));
-    closedSub = next.closed.listen((_) => _onClosed(gen));
+    _clientSub = next.messages.listen((message) => onSignal?.call(message));
+    _closedSub = next.closed.listen((_) => _onClosed(gen));
     await next.connectAny(hosts: hosts, port: port);
-    if (gen != generation) {
+    if (gen != _generation) {
       await next.close();
       return;
     }
     next.send(SessionMessage.hello(v: 1, parentId: parentId, session: session));
-    link?.setSocketOpen(true);
+    _link?.setSocketOpen(true);
   }
 
   Future<void> keepOrOpenPeer({required bool sameSession}) async {
     if (sameSession && linkLive) {
-      link?.setSocketOpen(true);
+      _link?.setSocketOpen(true);
       return;
     }
-    await openPeer();
+    await _openPeer();
   }
 
-  Future<void> openPeer() async {
-    await link?.close();
-    await channelSub?.cancel();
-    await openSub?.cancel();
+  Future<void> _openPeer() async {
+    await _link?.close();
+    await _channelSub?.cancel();
+    await _openSub?.cancel();
     final media = mediaFactory();
     this.media = media;
     final created = PeerLink(
@@ -120,87 +119,86 @@ class ParentConnection {
         linkState = state;
         if (state == LinkState.live) {
           everLive = true;
-          connectTimeout?.cancel();
+          _connectTimeout?.cancel();
         }
         onLink?.call(state);
       },
     );
-    link = created;
-    channelSub = media.channelMessages.listen((text) => onControl?.call(text));
-    openSub = media.channelOpenChanges.listen((open) {
+    _link = created;
+    _channelSub = media.channelMessages.listen((text) => onControl?.call(text));
+    _openSub = media.channelOpenChanges.listen((open) {
       if (open) onChannelOpen?.call();
     });
-    await remoteSub?.cancel();
-    remoteSub = media.remoteStreamChanges.listen((_) => onRemote?.call());
+    await _remoteSub?.cancel();
+    _remoteSub = media.remoteStreamChanges.listen((_) => onRemote?.call());
     await created.start();
-    final pending = pendingOffer;
-    pendingOffer = null;
+    final pending = _pendingOffer;
+    _pendingOffer = null;
     if (pending != null) await created.handleOffer(pending);
     if (media.channelOpen) onChannelOpen?.call();
   }
 
   Future<void> handleOffer(String sdp) async {
-    final current = link;
+    final current = _link;
     if (current == null) {
-      pendingOffer = sdp;
+      _pendingOffer = sdp;
       return;
     }
     await current.handleOffer(sdp);
   }
 
   void _onClosed(int gen) {
-    if (gen != generation) return;
-    link?.setSocketOpen(false);
-    onSocketLost?.call();
+    if (gen != _generation) return;
+    _link?.setSocketOpen(false);
     _scheduleReconnect(gen);
   }
 
   void _scheduleReconnect(int gen) {
-    reconnectWait?.cancel();
-    reconnectWait = clock.once(parentReconnectEvery, () {
+    _reconnectWait?.cancel();
+    _reconnectWait = clock.once(parentReconnectEvery, () {
       unawaited(_reconnect(gen));
     });
   }
 
   Future<void> _reconnect(int gen) async {
-    if (gen != generation || reconnecting) return;
+    if (gen != _generation || _reconnecting) return;
     if (client?.isOpen == true) return;
-    final current = phone;
+    final current = _phone;
     if (current == null) return;
-    reconnecting = true;
+    _reconnecting = true;
     final hosts = <String>[
       ...current.addresses,
       for (final found in discovery.current)
         if (found.id == current.id) ...found.addresses,
     ];
     try {
-      await openSocket(hosts, current.port, session: sessionId, gen: gen);
+      await _openSocket(hosts, current.port, session: sessionId, gen: gen);
     } catch (_) {
-      if (gen == generation) _scheduleReconnect(gen);
+      if (gen == _generation) _scheduleReconnect(gen);
     } finally {
-      reconnecting = false;
+      _reconnecting = false;
     }
   }
 
   Future<void> close() async {
-    generation += 1;
-    connectTimeout?.cancel();
-    reconnectWait?.cancel();
-    connectTimeout = null;
-    reconnectWait = null;
-    reconnecting = false;
-    await channelSub?.cancel();
-    await openSub?.cancel();
-    await remoteSub?.cancel();
-    await clientSub?.cancel();
-    await closedSub?.cancel();
-    channelSub = null;
-    openSub = null;
-    remoteSub = null;
-    clientSub = null;
-    closedSub = null;
-    await link?.close();
-    link = null;
+    _generation += 1;
+    _connectTimeout?.cancel();
+    _reconnectWait?.cancel();
+    _connectTimeout = null;
+    _reconnectWait = null;
+    _reconnecting = false;
+    await _channelSub?.cancel();
+    await _openSub?.cancel();
+    await _remoteSub?.cancel();
+    await _clientSub?.cancel();
+    await _closedSub?.cancel();
+    _channelSub = null;
+    _openSub = null;
+    _remoteSub = null;
+    _clientSub = null;
+    _closedSub = null;
+    await _link?.close();
+    _link = null;
     media = null;
     await client?.close();
     client = null;

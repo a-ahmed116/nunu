@@ -14,7 +14,6 @@ import '../../session/domain/peer_media_factory.dart';
 import '../../session/domain/peer_message.dart';
 import '../../session/domain/sensitivity_level.dart';
 import '../../session/domain/session_message.dart';
-import '../../session/domain/torch_state.dart';
 import '../domain/cry_judge.dart';
 import '../domain/motion_judge.dart';
 import '../domain/scene_quiet.dart';
@@ -72,7 +71,7 @@ class BabyParent {
   int? cryEventId;
   Duration? cryStartedAt;
   void Function(PeerMessage message)? onCommand;
-  void Function()? onChannelOpen;
+  PeerMessage Function(bool crying)? buildStatus;
 
   bool get connected => handle != null;
   bool get channelOpen => media?.channelOpen == true;
@@ -138,10 +137,7 @@ class BabyParent {
       if (message != null) onCommand?.call(message);
     });
     openSub = media.channelOpenChanges.listen((open) {
-      if (open) {
-        unawaited(sendStatus());
-        onChannelOpen?.call();
-      }
+      if (open) unawaited(sendStatus());
     });
     await link.start();
     if (media.channelOpen) await sendStatus();
@@ -163,26 +159,11 @@ class BabyParent {
     } catch (_) {}
   }
 
-  Future<void> sendStatus() => send(
-        PeerMessage.status(
-          battery: statusBattery,
-          charging: statusCharging,
-          camera: statusCamera,
-          mic: statusMic,
-          torch: statusTorch,
-          night: statusNight,
-          nightAuto: statusNightAuto,
-          crying: cry.crying,
-        ),
-      );
-
-  double? statusBattery;
-  var statusCharging = false;
-  var statusCamera = true;
-  var statusMic = true;
-  var statusTorch = TorchState.off;
-  var statusNight = false;
-  var statusNightAuto = true;
+  Future<void> sendStatus() {
+    final build = buildStatus;
+    if (build == null) return Future.value();
+    return send(build(cry.crying));
+  }
 
   Future<void> emitCryEdges() async {
     final now = cry.crying;
@@ -198,6 +179,7 @@ class BabyParent {
           ms: null,
         ),
       );
+      await sendStatus();
     } else if (cryWas && !now && cryEventId != null && cryStartedAt != null) {
       cryWas = false;
       final length = (clock.uptime() - cryStartedAt!).inMilliseconds;
@@ -212,6 +194,7 @@ class BabyParent {
           ms: length < 0 ? 0 : length,
         ),
       );
+      await sendStatus();
     }
     cryWas = now;
   }
