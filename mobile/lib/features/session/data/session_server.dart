@@ -59,6 +59,7 @@ class SessionServer {
       await client.socket.close();
     }
     _clients.clear();
+    _sessions.clear();
     await _server?.close(force: true);
     _server = null;
   }
@@ -127,6 +128,14 @@ class SessionServer {
       handle.helloReceived = true;
       handle.parentId = message.parentId;
       _onHello(handle, message);
+      return;
+    }
+    if (message is ByeMessage) {
+      final sessionId = handle.sessionId;
+      if (sessionId != null) _sessions.remove(sessionId);
+      handle.sessionId = null;
+      _drop(handle);
+      handle.socket.close();
       return;
     }
     _messages.add(SessionInbound(handle, message));

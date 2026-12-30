@@ -104,8 +104,6 @@
   "diagnosticsTitle": "Diagnostics",
   "diagnosticsCopy": "Copy",
   "diagnosticsCopied": "Copied",
-  "audioSessionCategory": "Audio session",
   "pipState": "Floating window",
-  "pipFrames": "Frames in window",
   "stopSpike": "Stop"
 }

@@ -102,8 +102,10 @@ final class PipController: NSObject, AVPictureInPictureControllerDelegate {
     }
 
     func setRim(_ rim: PipRim) {
-        contentController.view.layer.borderColor = rim.color.cgColor
-        contentController.view.layer.borderWidth = rim.width
+        DispatchQueue.main.async {
+            self.contentController.view.layer.borderColor = rim.color.cgColor
+            self.contentController.view.layer.borderWidth = rim.width
+        }
     }
 
     func pictureInPictureControllerDidStartPictureInPicture(_ controller: AVPictureInPictureController) {

@@ -32,9 +32,7 @@ class DiagnosticsScreen extends StatelessWidget {
                   final text = [
                     '${l10n.linkState}: ${session.linkLabel}',
                     '${l10n.candidateTypes}: ${session.candidateLabel}',
-                    '${l10n.audioSessionCategory}: playback',
                     '${l10n.pipState}: ${session.inWindow}',
-                    '${l10n.pipFrames}: 0',
                     DiagnosticsLog.dump(),
                   ].join('\n');
                   return Column(

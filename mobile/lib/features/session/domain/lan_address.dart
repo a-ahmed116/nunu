@@ -23,12 +23,18 @@ bool isAllowedRemote(InternetAddress address) => isPrivateOrLinkLocal(address);
 bool isAllowedRemoteOrLoopback(InternetAddress address) =>
     isPrivateOrLinkLocal(address) || address.isLoopback;
 
+bool isAllowedConnectHost(String host) {
+  final parsed = InternetAddress.tryParse(host);
+  if (parsed == null) return false;
+  if (parsed.type != InternetAddressType.IPv4) return false;
+  return isPrivateOrLinkLocal(parsed);
+}
+
 List<String> filterLanAddresses(Iterable<String> values) {
   final out = <String>[];
   for (final value in values) {
-    final parsed = InternetAddress.tryParse(value);
-    if (parsed == null) continue;
-    if (!isPrivateOrLinkLocal(parsed)) continue;
+    if (!isAllowedConnectHost(value)) continue;
+    final parsed = InternetAddress.tryParse(value)!;
     if (!out.contains(parsed.address)) out.add(parsed.address);
     if (out.length == 4) break;
   }

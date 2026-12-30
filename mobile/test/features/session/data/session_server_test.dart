@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -69,4 +70,133 @@ void main() {
       throwsA(anything),
     );
   });
+
+  test(
+    'a client that drops and returns with the same session and parentId gets welcome with the same session',
+    () async {
+      final first = await _open(server.port);
+      addTearDown(first.socket.close);
+      first.socket.add(
+        const SessionMessage.hello(
+          v: 1,
+          parentId: 'parent-1',
+          session: null,
+        ).encode(),
+      );
+      final welcome = await first.next();
+      expect(welcome, isA<WelcomeMessage>());
+      final session = (welcome as WelcomeMessage).session;
+      await first.socket.close();
+      await _waitUntil(() => server.clientCount == 0);
+
+      final second = await _open(server.port);
+      addTearDown(second.socket.close);
+      second.socket.add(
+        SessionMessage.hello(
+          v: 1,
+          parentId: 'parent-1',
+          session: session,
+        ).encode(),
+      );
+      final resumed = await second.next();
+      expect(resumed, isA<WelcomeMessage>());
+      expect((resumed as WelcomeMessage).session, session);
+    },
+  );
+
+  test('the same session with another parentId gets declined ended', () async {
+    final first = await _open(server.port);
+    addTearDown(first.socket.close);
+    first.socket.add(
+      const SessionMessage.hello(
+        v: 1,
+        parentId: 'parent-1',
+        session: null,
+      ).encode(),
+    );
+    final welcome = await first.next();
+    expect(welcome, isA<WelcomeMessage>());
+    final session = (welcome as WelcomeMessage).session;
+
+    final other = await _open(server.port);
+    addTearDown(other.socket.close);
+    other.socket.add(
+      SessionMessage.hello(
+        v: 1,
+        parentId: 'parent-2',
+        session: session,
+      ).encode(),
+    );
+    final declined = await other.next();
+    expect(declined, isA<DeclinedMessage>());
+    expect((declined as DeclinedMessage).reason, 'ended');
+  });
+
+  test('after bye the session gets declined ended', () async {
+    final first = await _open(server.port);
+    addTearDown(first.socket.close);
+    first.socket.add(
+      const SessionMessage.hello(
+        v: 1,
+        parentId: 'parent-1',
+        session: null,
+      ).encode(),
+    );
+    final welcome = await first.next();
+    expect(welcome, isA<WelcomeMessage>());
+    final session = (welcome as WelcomeMessage).session;
+    first.socket.add(const SessionMessage.bye().encode());
+    await _waitUntil(() => server.clientCount == 0);
+
+    final second = await _open(server.port);
+    addTearDown(second.socket.close);
+    second.socket.add(
+      SessionMessage.hello(
+        v: 1,
+        parentId: 'parent-1',
+        session: session,
+      ).encode(),
+    );
+    final declined = await second.next();
+    expect(declined, isA<DeclinedMessage>());
+    expect((declined as DeclinedMessage).reason, 'ended');
+  });
+}
+
+class _Client {
+  _Client(this.socket, this._messages);
+
+  final WebSocket socket;
+  final StreamIterator<SessionMessage> _messages;
+
+  Future<SessionMessage> next() async {
+    final moved = await _messages.moveNext().timeout(const Duration(seconds: 5));
+    expect(moved, isTrue);
+    return _messages.current;
+  }
+}
+
+Future<_Client> _open(int port) async {
+  final socket = await WebSocket.connect(
+    'ws://127.0.0.1:$port/v1',
+    protocols: const ['nunu.v1'],
+  );
+  final messages = StreamIterator(
+    socket
+        .where((raw) => raw is String)
+        .map((raw) => parseSessionMessage(raw as String))
+        .where((message) => message != null)
+        .cast<SessionMessage>(),
+  );
+  return _Client(socket, messages);
+}
+
+Future<void> _waitUntil(bool Function() ready) async {
+  final deadline = DateTime.now().add(const Duration(seconds: 2));
+  while (!ready()) {
+    if (DateTime.now().isAfter(deadline)) {
+      fail('timeout');
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
 }

@@ -24,6 +24,11 @@ object PipController {
         if (isSupported(activity)) activity.setPictureInPictureParams(params())
     }
 
+    fun setAutoEnter(activity: Activity, autoEnter: Boolean) {
+        enabled = autoEnter
+        if (isSupported(activity)) activity.setPictureInPictureParams(params())
+    }
+
     fun enter(activity: Activity): Boolean =
         isSupported(activity) && activity.enterPictureInPictureMode(params())
 

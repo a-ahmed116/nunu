@@ -66,7 +66,7 @@ Deviations from the usual stack, on purpose: no `dio` and no `flutter_secure_sto
 
 `nunu://join?v=1&id=<id>&a=<ip>[,<ip>]&p=<port>&n=<name>` with the phone's LAN addresses. Size must stay under 200 characters. The code refreshes when addresses change.
 
-The parent accepts only: scheme `nunu`, host `join`, `v=1`, valid `id`, port in range, 1 to 4 addresses that parse with `InternetAddress.tryParse` and are private or link-local (10/8, 172.16/12, 192.168/16, 169.254/16, fc00::/7, fe80::/10). Anything else is refused. This stops a printed QR code from sending the app to an address on the internet. The same address filter applies to addresses from mDNS.
+The parent accepts only: scheme `nunu`, host `join`, `v=1`, valid `id`, port in range, 1 to 4 addresses that parse with `InternetAddress.tryParse` and are private or link-local IPv4 (10/8, 172.16/12, 192.168/16, 169.254/16). Anything else is refused. This stops a printed QR code from sending the app to an address on the internet. IPv6 is refused because the baby server listens on IPv4 only. The same address filter applies to addresses from mDNS.
 
 ## 4. Session setup over WebSocket
 

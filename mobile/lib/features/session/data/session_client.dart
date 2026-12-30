@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import '../domain/lan_address.dart';
 import '../domain/session_message.dart';
 
 class SessionClient {
@@ -15,6 +16,9 @@ class SessionClient {
     required int port,
   }) async {
     await close();
+    if (!isAllowedConnectHost(host)) {
+      throw StateError('refused');
+    }
     final socket = await WebSocket.connect(
       'ws://$host:$port/v1',
       protocols: const ['nunu.v1'],

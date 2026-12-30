@@ -19,6 +19,9 @@ class SpikePeer {
   Completer<void>? _gather;
   bool _closed = false;
   bool _rendererReady = false;
+  bool _waitForRemoteVideo = false;
+  bool _iceConnected = false;
+  bool _liveSent = false;
 
   Future<void> Function()? onLive;
   void Function(LinkState state)? onLink;
@@ -47,6 +50,7 @@ class SpikePeer {
   }
 
   Future<void> createBaby({required SdpReady sendOffer}) async {
+    _waitForRemoteVideo = false;
     await _createPc();
     final stream = localStream;
     if (stream == null) return;
@@ -62,6 +66,7 @@ class SpikePeer {
   }
 
   Future<void> createParent() async {
+    _waitForRemoteVideo = true;
     await _createPc();
   }
 
@@ -133,20 +138,28 @@ class SpikePeer {
   }
 
   Future<void> _createPc() async {
+    _iceConnected = false;
+    _liveSent = false;
     _pc = await createPeerConnection({
       'iceServers': <Map<String, Object>>[],
       'sdpSemantics': 'unified-plan',
     });
     _pc!.onIceGatheringState = (state) {
       if (state == RTCIceGatheringState.RTCIceGatheringStateComplete) {
-        _gather?.complete();
+        final gather = _gather;
+        if (gather != null && !gather.isCompleted) gather.complete();
       }
     };
     _pc!.onIceConnectionState = (state) {
       if (_closed) return;
       if (state == RTCIceConnectionState.RTCIceConnectionStateConnected ||
           state == RTCIceConnectionState.RTCIceConnectionStateCompleted) {
-        _setLink(LinkState.live);
+        _iceConnected = true;
+        if (_waitForRemoteVideo) {
+          _maybeGoLive();
+        } else {
+          _setLink(LinkState.live);
+        }
       } else if (state == RTCIceConnectionState.RTCIceConnectionStateFailed) {
         _setLink(LinkState.reconnecting);
       } else if (state ==
@@ -163,12 +176,12 @@ class SpikePeer {
       if (event.streams.isEmpty) return;
       remoteStream = event.streams.first;
       renderer.srcObject = remoteStream;
-      onLive?.call();
+      _maybeGoLive();
     };
     _pc!.onAddStream = (stream) {
       remoteStream = stream;
       renderer.srcObject = stream;
-      onLive?.call();
+      _maybeGoLive();
     };
     _pc!.onDataChannel = (incoming) {
       channel = incoming;
@@ -202,7 +215,8 @@ class SpikePeer {
     _gather = Completer<void>();
     _gatherTimer?.cancel();
     _gatherTimer = Timer(const Duration(seconds: 3), () {
-      if (!(_gather?.isCompleted ?? true)) _gather?.complete();
+      final gather = _gather;
+      if (gather != null && !gather.isCompleted) gather.complete();
     });
     await _gather!.future;
     _gatherTimer?.cancel();
@@ -231,5 +245,13 @@ class SpikePeer {
   void _setLink(LinkState state) {
     linkState = state;
     onLink?.call(state);
+  }
+
+  void _maybeGoLive() {
+    if (!_waitForRemoteVideo || _liveSent || !_iceConnected) return;
+    if (remoteVideoTrackId == null) return;
+    _liveSent = true;
+    _setLink(LinkState.live);
+    onLive?.call();
   }
 }

@@ -38,7 +38,6 @@ class NunuNativePlugin :
     private var siren: MediaPlayer? = null
     private var oneshot: MediaPlayer? = null
     private var batteryReceiver: BroadcastReceiver? = null
-    private var savedBrightness: Float? = null
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         appContext = binding.applicationContext
@@ -117,7 +116,7 @@ class NunuNativePlugin :
                 val current = activity
                 val enabled = call.argument<Boolean>("enabled") ?: false
                 if (current != null) {
-                    PipController.configure(current, enabled, 9, 16)
+                    PipController.setAutoEnter(current, enabled)
                 }
                 result.success(null)
             }
@@ -170,7 +169,6 @@ class NunuNativePlugin :
                 if (window != null) {
                     val params = window.attributes
                     val value = call.argument<Double>("value")
-                    if (savedBrightness == null) savedBrightness = params.screenBrightness
                     params.screenBrightness =
                         value?.toFloat() ?: WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
                     window.attributes = params
@@ -198,14 +196,22 @@ class NunuNativePlugin :
 
     private fun playSound(sound: String) {
         val context = appContext ?: return
-        if (sound == "siren") {
-            if (siren?.isPlaying == true) return
-            siren = player(context, "siren.wav", alarm = true, loop = true)
-            vibrate()
-            return
+        when (sound) {
+            "siren" -> {
+                if (siren?.isPlaying == true) return
+                siren?.release()
+                siren = player(context, "siren.wav", alarm = true, loop = true)
+                vibrate()
+            }
+            "chime" -> {
+                oneshot?.release()
+                oneshot = player(context, "chime.wav", alarm = false, loop = false)
+            }
+            "battery" -> {
+                oneshot?.release()
+                oneshot = player(context, "battery.wav", alarm = false, loop = false)
+            }
         }
-        oneshot?.release()
-        oneshot = player(context, "$sound.wav", alarm = false, loop = false)
     }
 
     private fun player(
@@ -214,9 +220,10 @@ class NunuNativePlugin :
         alarm: Boolean,
         loop: Boolean,
     ): MediaPlayer? {
+        val player = MediaPlayer()
         return try {
             val fd = context.assets.openFd(asset)
-            MediaPlayer().apply {
+            player.apply {
                 setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(
@@ -232,6 +239,7 @@ class NunuNativePlugin :
                 start()
             }
         } catch (_: Exception) {
+            player.release()
             null
         }
     }

@@ -72,14 +72,16 @@ class MonitorService : Service() {
             NotificationChannel(CHANNEL_ID, title, NotificationManager.IMPORTANCE_LOW),
         )
         val launch = packageManager.getLaunchIntentForPackage(packageName)
-        val open = PendingIntent.getActivity(this, 0, launch, PendingIntent.FLAG_IMMUTABLE)
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(title)
             .setSmallIcon(R.drawable.ic_stat_nunu)
-            .setContentIntent(open)
             .setOngoing(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .build()
+        if (launch != null) {
+            val open = PendingIntent.getActivity(this, 0, launch, PendingIntent.FLAG_IMMUTABLE)
+            builder.setContentIntent(open)
+        }
+        return builder.build()
     }
 
     companion object {

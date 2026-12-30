@@ -46,6 +46,8 @@ class SpikeSession extends ChangeNotifier {
 
   String _parentId = '';
   String? _session;
+  bool _pipAttached = false;
+  Completer<void>? _videoSizeWait;
 
   Future<void> startBaby() async {
     await stop();
@@ -86,6 +88,7 @@ class SpikeSession extends ChangeNotifier {
     peer = SpikePeer();
     role = SpikeRole.parent;
     errorKey = null;
+    _pipAttached = false;
     _parentId = discovery.newId();
     notifyListeners();
     await peer.initRenderer();
@@ -147,6 +150,9 @@ class SpikeSession extends ChangeNotifier {
     _connectTimer?.cancel();
     _rimTimer = null;
     _connectTimer = null;
+    final videoWait = _videoSizeWait;
+    _videoSizeWait = null;
+    if (videoWait != null && !videoWait.isCompleted) videoWait.complete();
     await _phonesSub?.cancel();
     await _serverSub?.cancel();
     await _clientSub?.cancel();
@@ -177,6 +183,7 @@ class SpikeSession extends ChangeNotifier {
     linkLabel = 'idle';
     candidateLabel = '';
     _session = null;
+    _pipAttached = false;
     notifyListeners();
   }
 
@@ -185,11 +192,29 @@ class SpikeSession extends ChangeNotifier {
       throw StateError('no address');
     }
     await _configureParentAudio();
-    final client = SessionClient();
-    _client = client;
-    await client.connect(host: phone.addresses.first, port: phone.port);
-    _clientSub = client.messages.listen(_onParentMessage);
-    client.send(
+    SessionClient? connected;
+    for (final host in phone.addresses) {
+      final attempt = SessionClient();
+      var abandoned = false;
+      final pending = attempt.connect(host: host, port: phone.port);
+      try {
+        await pending.timeout(const Duration(seconds: 3));
+        connected = attempt;
+        break;
+      } catch (_) {
+        abandoned = true;
+        pending.then((_) {
+          if (abandoned) attempt.close();
+        }, onError: (_) {});
+        await attempt.close();
+      }
+    }
+    if (connected == null) {
+      throw StateError('unreachable');
+    }
+    _client = connected;
+    _clientSub = connected.messages.listen(_onParentMessage);
+    connected.send(
       SessionMessage.hello(v: 1, parentId: _parentId, session: _session),
     );
     linkLabel = 'connecting';
@@ -273,11 +298,15 @@ class SpikeSession extends ChangeNotifier {
   }
 
   Future<void> _attachPip() async {
+    if (_pipAttached) return;
     final trackId = peer.remoteVideoTrackId;
     if (trackId == null) return;
-    final width = peer.renderer.videoWidth == 0 ? 9 : peer.renderer.videoWidth;
-    final height =
-        peer.renderer.videoHeight == 0 ? 16 : peer.renderer.videoHeight;
+    await _waitForVideoSize();
+    if (_pipAttached || role != SpikeRole.parent) return;
+    final width = peer.renderer.videoWidth;
+    final height = peer.renderer.videoHeight;
+    if (width <= 0 || height <= 0) return;
+    _pipAttached = true;
     await _native.attachPip(
       remoteTrackId: trackId,
       autoEnter: true,
@@ -285,6 +314,36 @@ class SpikeSession extends ChangeNotifier {
       height: height,
     );
     await _native.setPipRim(rim);
+  }
+
+  Future<void> _waitForVideoSize() async {
+    if (peer.renderer.videoWidth > 0 && peer.renderer.videoHeight > 0) return;
+    final ready = Completer<void>();
+    _videoSizeWait = ready;
+    void check() {
+      if (peer.renderer.videoWidth > 0 &&
+          peer.renderer.videoHeight > 0 &&
+          !ready.isCompleted) {
+        ready.complete();
+      }
+    }
+
+    peer.renderer.addListener(check);
+    final previous = peer.renderer.onResize;
+    peer.renderer.onResize = () {
+      previous?.call();
+      check();
+    };
+    check();
+    try {
+      await ready.future;
+    } finally {
+      if (identical(_videoSizeWait, ready)) _videoSizeWait = null;
+      try {
+        peer.renderer.removeListener(check);
+      } catch (_) {}
+      peer.renderer.onResize = previous;
+    }
   }
 
   void _onNative(NativeEvent event) {

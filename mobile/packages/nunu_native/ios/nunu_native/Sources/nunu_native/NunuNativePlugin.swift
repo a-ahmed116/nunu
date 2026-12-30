@@ -140,6 +140,11 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
       NotificationCenter.default.removeObserver(batteryObserver)
       self.batteryObserver = nil
     }
+    NotificationCenter.default.removeObserver(
+      self,
+      name: UIDevice.batteryStateDidChangeNotification,
+      object: nil
+    )
     guard enabled else { return }
     batteryObserver = NotificationCenter.default.addObserver(
       forName: UIDevice.batteryLevelDidChangeNotification,
