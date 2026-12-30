@@ -149,10 +149,7 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
   void _reveal() {
     final route = ModalRoute.of(context);
     if (route == null || route.isCurrent) return;
-    final router = GoRouter.of(context);
-    while (router.canPop() && ModalRoute.of(context)?.isCurrent != true) {
-      router.pop();
-    }
+    Navigator.of(context).popUntil((candidate) => candidate == route);
   }
 
   Widget _video() {

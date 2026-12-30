@@ -99,8 +99,7 @@ void main() {
       reason: ParentEndReason.user,
     );
     await tester.pump();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 20));
+    await tester.pumpAndSettle();
     expect(find.byType(RoleView), findsOneWidget);
     expect(find.byType(LivePage), findsNothing);
     await tester.runAsync(() => bloc.close());

@@ -23,6 +23,10 @@ Widget _themed(BuildContext context, Widget child) {
   );
 }
 
+MaterialPage<void> _page(GoRouterState state, Widget child) {
+  return MaterialPage<void>(key: state.pageKey, child: child);
+}
+
 Widget _roleView(BuildContext context) {
   final cubit = context.read<SettingsCubit>();
   final language = Localizations.localeOf(context).languageCode;
@@ -45,72 +49,79 @@ GoRouter createRouter({String initialLocation = RouteNames.role}) {
     routes: [
       GoRoute(
         path: RouteNames.role,
-        builder: (context, state) => _roleView(context),
-      ),
-      GoRoute(
-        path: RouteNames.settings,
-        builder: (context, state) {
-          return BlocBuilder<SettingsCubit, AppSettings>(
-            builder: (context, settings) {
-              final cubit = context.read<SettingsCubit>();
-              return _themed(
-                context,
-                SettingsView(
-                  settings: settings,
-                  onLanguage: cubit.setLanguage,
-                  onTheme: cubit.setTheme,
-                  onCry: cubit.setCry,
-                  onMove: cubit.setMove,
-                  onAutoNight: cubit.setAutoNight,
-                  onFloatingWindow: cubit.setFloatingWindow,
-                  onBack: () => context.pop(),
-                  onPrivacy: () => context.push(RouteNames.privacy),
-                ),
-              );
-            },
-          );
-        },
-      ),
-      GoRoute(
-        path: RouteNames.privacy,
-        builder: (context, state) => _themed(
-          context,
-          PrivacyView(onBack: () => context.pop()),
-        ),
-      ),
-      ShellRoute(
-        builder: (context, state, child) => FindPhoneScope(child: child),
+        pageBuilder: (context, state) => _page(state, _roleView(context)),
         routes: [
           GoRoute(
-            path: RouteNames.parent,
-            builder: (context, state) => const FindPhonePage(),
+            path: 'settings',
+            pageBuilder: (context, state) => _page(
+              state,
+              BlocBuilder<SettingsCubit, AppSettings>(
+                builder: (context, settings) {
+                  final cubit = context.read<SettingsCubit>();
+                  return _themed(
+                    context,
+                    SettingsView(
+                      settings: settings,
+                      onLanguage: cubit.setLanguage,
+                      onTheme: cubit.setTheme,
+                      onCry: cubit.setCry,
+                      onMove: cubit.setMove,
+                      onAutoNight: cubit.setAutoNight,
+                      onFloatingWindow: cubit.setFloatingWindow,
+                      onBack: () => context.pop(),
+                      onPrivacy: () => context.push(RouteNames.privacy),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+          GoRoute(
+            path: 'privacy',
+            pageBuilder: (context, state) => _page(
+              state,
+              _themed(context, PrivacyView(onBack: () => context.pop())),
+            ),
+          ),
+          ShellRoute(
+            pageBuilder: (context, state, child) =>
+                _page(state, FindPhoneScope(child: child)),
             routes: [
               GoRoute(
-                path: 'scan',
-                builder: (context, state) => const ScanPage(),
+                path: 'parent',
+                pageBuilder: (context, state) =>
+                    _page(state, const FindPhonePage()),
+                routes: [
+                  GoRoute(
+                    path: 'scan',
+                    pageBuilder: (context, state) =>
+                        _page(state, const ScanPage()),
+                  ),
+                ],
               ),
             ],
           ),
+          GoRoute(
+            path: 'parent/live',
+            pageBuilder: (context, state) => _page(state, const LivePage()),
+          ),
+          GoRoute(
+            path: 'baby',
+            pageBuilder: (context, state) => _page(state, const BabyPage()),
+          ),
+          GoRoute(
+            path: 'spike',
+            pageBuilder: (context, state) => _page(state, const SpikeScreen()),
+          ),
+          GoRoute(
+            path: 'diagnostics',
+            pageBuilder: (context, state) =>
+                _page(state, const DiagnosticsScreen()),
+          ),
         ],
       ),
-      GoRoute(
-        path: RouteNames.parentLive,
-        builder: (context, state) => const LivePage(),
-      ),
-      GoRoute(
-        path: RouteNames.baby,
-        builder: (context, state) => const BabyPage(),
-      ),
-      GoRoute(
-        path: RouteNames.spike,
-        builder: (context, state) => const SpikeScreen(),
-      ),
-      GoRoute(
-        path: RouteNames.diagnostics,
-        builder: (context, state) => const DiagnosticsScreen(),
-      ),
     ],
-    errorBuilder: (context, state) => _roleView(context),
+    errorPageBuilder: (context, state) => _page(state, _roleView(context)),
   );
 }
 
