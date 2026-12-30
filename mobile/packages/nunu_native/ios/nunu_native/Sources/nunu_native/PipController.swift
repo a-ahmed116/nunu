@@ -1,0 +1,130 @@
+import AVFoundation
+import AVKit
+import UIKit
+import WebRTC
+import flutter_webrtc
+
+enum PipRim: String {
+    case quiet
+    case crying
+    case lost
+    case none
+
+    var color: UIColor {
+        switch self {
+        case .quiet: return UIColor(red: 0x7F / 255, green: 0xCD / 255, blue: 0xB0 / 255, alpha: 1)
+        case .crying: return UIColor(red: 0xFF / 255, green: 0xB0 / 255, blue: 0x20 / 255, alpha: 1)
+        case .lost: return UIColor(red: 0xFF / 255, green: 0x5A / 255, blue: 0x4F / 255, alpha: 1)
+        case .none: return .clear
+        }
+    }
+
+    var width: CGFloat {
+        switch self {
+        case .quiet: return 3
+        case .crying, .lost: return 5
+        case .none: return 0
+        }
+    }
+}
+
+final class PipFrameForwarder: NSObject, RTCVideoRenderer {
+    private weak var view: FlutterRTCVideoPlatformView?
+
+    init(view: FlutterRTCVideoPlatformView) {
+        self.view = view
+    }
+
+    func setSize(_ size: CGSize) {}
+
+    func renderFrame(_ frame: RTCVideoFrame?) {
+        view?.renderFrame(frame)
+    }
+}
+
+final class PipController: NSObject, AVPictureInPictureControllerDelegate {
+    var onModeChanged: ((Bool) -> Void)?
+    var onFailure: ((String) -> Void)?
+
+    private let contentController = AVPictureInPictureVideoCallViewController()
+    private var videoView: FlutterRTCVideoPlatformView?
+    private var forwarder: PipFrameForwarder?
+    private var controller: AVPictureInPictureController?
+    private var track: RTCVideoTrack?
+
+    static var isSupported: Bool {
+        AVPictureInPictureController.isPictureInPictureSupported()
+    }
+
+    func attach(trackId: String, sourceView: UIView, autoEnter: Bool, size: CGSize) -> Bool {
+        detach()
+        guard Self.isSupported,
+              let remote = FlutterWebRTCPlugin.sharedSingleton()?.remoteTrack(forId: trackId) as? RTCVideoTrack
+        else { return false }
+
+        let view = FlutterRTCVideoPlatformView(frame: contentController.view.bounds)
+        view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        contentController.view.addSubview(view)
+        contentController.view.backgroundColor = .black
+        contentController.preferredContentSize = size
+        let forwarder = PipFrameForwarder(view: view)
+        remote.add(forwarder)
+
+        let source = AVPictureInPictureController.ContentSource(
+            activeVideoCallSourceView: sourceView,
+            contentViewController: contentController
+        )
+        let pip = AVPictureInPictureController(contentSource: source)
+        pip.canStartPictureInPictureAutomaticallyFromInline = autoEnter
+        pip.delegate = self
+
+        track = remote
+        videoView = view
+        self.forwarder = forwarder
+        controller = pip
+        return true
+    }
+
+    func detach() {
+        controller?.canStartPictureInPictureAutomaticallyFromInline = false
+        controller?.stopPictureInPicture()
+        controller?.contentSource = nil
+        controller = nil
+        if let forwarder { track?.remove(forwarder) }
+        forwarder = nil
+        videoView?.removeFromSuperview()
+        videoView = nil
+        track = nil
+    }
+
+    func setAutoEnter(_ enabled: Bool) {
+        controller?.canStartPictureInPictureAutomaticallyFromInline = enabled
+    }
+
+    func setRim(_ rim: PipRim) {
+        contentController.view.layer.borderColor = rim.color.cgColor
+        contentController.view.layer.borderWidth = rim.width
+    }
+
+    func pictureInPictureControllerDidStartPictureInPicture(_ controller: AVPictureInPictureController) {
+        onModeChanged?(true)
+    }
+
+    func pictureInPictureControllerDidStopPictureInPicture(_ controller: AVPictureInPictureController) {
+        onModeChanged?(false)
+    }
+
+    func pictureInPictureController(
+        _ controller: AVPictureInPictureController,
+        failedToStartPictureInPictureWithError error: Error
+    ) {
+        onFailure?(error.localizedDescription)
+    }
+
+    func pictureInPictureController(
+        _ controller: AVPictureInPictureController,
+        restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completionHandler: @escaping (Bool) -> Void
+    ) {
+        completionHandler(true)
+    }
+}

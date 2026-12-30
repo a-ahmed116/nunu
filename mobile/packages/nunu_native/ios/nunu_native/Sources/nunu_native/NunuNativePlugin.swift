@@ -1,0 +1,180 @@
+import AVFoundation
+import Flutter
+import UIKit
+
+public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
+  private var channel: FlutterMethodChannel?
+  private var events: FlutterEventChannel?
+  private var sink: FlutterEventSink?
+  private let pip = PipController()
+  private var siren: AVAudioPlayer?
+  private var oneshot: AVAudioPlayer?
+  private var batteryObserver: NSObjectProtocol?
+  private var savedBrightness: CGFloat?
+
+  public static func register(with registrar: FlutterPluginRegistrar) {
+    let instance = NunuNativePlugin()
+    let channel = FlutterMethodChannel(name: "nunu/native", binaryMessenger: registrar.messenger())
+    let events = FlutterEventChannel(name: "nunu/native/events", binaryMessenger: registrar.messenger())
+    instance.channel = channel
+    instance.events = events
+    registrar.addMethodCallDelegate(instance, channel: channel)
+    events.setStreamHandler(instance)
+    instance.pip.onModeChanged = { active in
+      instance.sink?(["type": "pipChanged", "active": active])
+    }
+    instance.pip.onFailure = { reason in
+      instance.sink?(["type": "pipFailed", "reason": reason])
+    }
+  }
+
+  public func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
+    sink = events
+    return nil
+  }
+
+  public func onCancel(withArguments arguments: Any?) -> FlutterError? {
+    sink = nil
+    return nil
+  }
+
+  public func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    switch call.method {
+    case "isPipSupported":
+      result(PipController.isSupported)
+    case "attachPip":
+      let args = call.arguments as? [String: Any] ?? [:]
+      let trackId = args["remoteTrackId"] as? String ?? ""
+      let autoEnter = args["autoEnter"] as? Bool ?? false
+      let width = args["width"] as? Int ?? 9
+      let height = args["height"] as? Int ?? 16
+      guard let source = Self.sourceView() else {
+        result(false)
+        return
+      }
+      let ok = pip.attach(
+        trackId: trackId,
+        sourceView: source,
+        autoEnter: autoEnter,
+        size: CGSize(width: width, height: height)
+      )
+      result(ok)
+    case "setPipAutoEnter":
+      let args = call.arguments as? [String: Any] ?? [:]
+      pip.setAutoEnter(args["enabled"] as? Bool ?? false)
+      result(nil)
+    case "setPipRim":
+      let args = call.arguments as? [String: Any] ?? [:]
+      let name = args["rim"] as? String ?? "none"
+      pip.setRim(PipRim(rawValue: name) ?? .none)
+      result(nil)
+    case "detachPip":
+      pip.detach()
+      result(nil)
+    case "startService", "stopService":
+      result(nil)
+    case "startAnalysis", "moveAnalysisToVideoTrack", "stopAnalysis", "setNightProcessing":
+      result(FlutterMethodNotImplemented)
+    case "setNightExposure":
+      result(false)
+    case "play":
+      let args = call.arguments as? [String: Any] ?? [:]
+      play(args["sound"] as? String ?? "")
+      result(nil)
+    case "stopSiren":
+      siren?.stop()
+      siren = nil
+      result(nil)
+    case "setKeepScreenOn":
+      let args = call.arguments as? [String: Any] ?? [:]
+      UIApplication.shared.isIdleTimerDisabled = args["enabled"] as? Bool ?? false
+      result(nil)
+    case "setScreenBrightness":
+      let args = call.arguments as? [String: Any] ?? [:]
+      if savedBrightness == nil {
+        savedBrightness = UIScreen.main.brightness
+      }
+      if let value = args["value"] as? Double {
+        UIScreen.main.brightness = CGFloat(value)
+      } else if let previous = savedBrightness {
+        UIScreen.main.brightness = previous
+        savedBrightness = nil
+      }
+      result(nil)
+    case "watchBattery":
+      let args = call.arguments as? [String: Any] ?? [:]
+      watchBattery(args["enabled"] as? Bool ?? false)
+      result(nil)
+    case "openAppSettings":
+      if let url = URL(string: UIApplication.openSettingsURLString) {
+        UIApplication.shared.open(url)
+      }
+      result(nil)
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func play(_ sound: String) {
+    guard let url = Bundle.module.url(forResource: sound, withExtension: "wav", subdirectory: "Sounds")
+            ?? Bundle.module.url(forResource: sound, withExtension: "wav") else { return }
+    do {
+      if sound == "siren" {
+        if siren?.isPlaying == true { return }
+        let player = try AVAudioPlayer(contentsOf: url)
+        player.numberOfLoops = -1
+        player.play()
+        siren = player
+        return
+      }
+      let player = try AVAudioPlayer(contentsOf: url)
+      player.play()
+      oneshot = player
+    } catch {
+    }
+  }
+
+  private func watchBattery(_ enabled: Bool) {
+    UIDevice.current.isBatteryMonitoringEnabled = enabled
+    if let batteryObserver {
+      NotificationCenter.default.removeObserver(batteryObserver)
+      self.batteryObserver = nil
+    }
+    guard enabled else { return }
+    batteryObserver = NotificationCenter.default.addObserver(
+      forName: UIDevice.batteryLevelDidChangeNotification,
+      object: nil,
+      queue: .main
+    ) { [weak self] _ in
+      self?.emitBattery()
+    }
+    NotificationCenter.default.addObserver(
+      self,
+      selector: #selector(batteryStateChanged),
+      name: UIDevice.batteryStateDidChangeNotification,
+      object: nil
+    )
+    emitBattery()
+  }
+
+  @objc private func batteryStateChanged() {
+    emitBattery()
+  }
+
+  private func emitBattery() {
+    let level = UIDevice.current.batteryLevel
+    let charging = UIDevice.current.batteryState == .charging || UIDevice.current.batteryState == .full
+    sink?([
+      "type": "battery",
+      "level": level < 0 ? NSNull() : Double(level),
+      "charging": charging,
+    ])
+  }
+
+  private static func sourceView() -> UIView? {
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
+    let window = scene?.windows.first { $0.isKeyWindow } ?? scene?.windows.first
+    return window?.rootViewController?.view
+  }
+}
