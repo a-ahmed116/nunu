@@ -204,6 +204,10 @@ final class NightPipeline {
   private var halfWork: UnsafeMutablePointer<Int32>?
   private var halfScratch: UnsafeMutablePointer<Int32>?
   private var halfAlpha: UnsafeMutablePointer<UInt16>?
+  private var mapX0: UnsafeMutablePointer<Int>?
+  private var mapFx: UnsafeMutablePointer<Int>?
+  private var mapY0: UnsafeMutablePointer<Int>?
+  private var mapFy: UnsafeMutablePointer<Int>?
   private var hist: UnsafeMutablePointer<Int>
   private var absHist: UnsafeMutablePointer<Int>
   private var shoulder: UnsafeMutablePointer<UInt8>
@@ -359,6 +363,11 @@ final class NightPipeline {
     useHalf = width >= 640 && height >= 360
     halfW = width / 2
     halfH = height / 2
+    mapX0 = allocInt(width)
+    mapFx = allocInt(width)
+    mapY0 = allocInt(height)
+    mapFy = allocInt(height)
+    fillBlendMaps(width: width, height: height)
     if useHalf {
       let halfCount = halfW * halfH
       halfSrc = alloc32(halfCount)
@@ -534,81 +543,60 @@ final class NightPipeline {
     measureTiles(shown, width: width, height: height, black: rawBlack)
     buildGains()
     holdMap(rawBlack: rawBlack)
-    let tileW = max(1, width / tilesX)
-    let tileH = max(1, height / tilesY)
+    guard let mapX0, let mapFx, let mapY0, let mapFy else { return }
     let black = shownBlack
     for y in 0..<height {
-      let yy = min(Double(tilesY - 1), max(0, (Double(y) + 0.5) / Double(tileH) - 0.5))
-      let y0 = min(Int(yy), tilesY - 2)
-      let fy = Int(((yy - Double(y0)) * 1024).rounded())
+      let y0 = mapY0[y]
+      let fy = mapFy[y]
       for tx in 0..<tilesX {
         let top = shownMap[y0 * tilesX + tx]
         let bot = shownMap[(y0 + 1) * tilesX + tx]
         colGain[tx] = top + (((bot - top) * fy + 512) >> 10)
       }
       let row = dst + y * dstStride
-      paintRow(shown, y: y, width: width, tileW: tileW, black: black, row: row)
-    }
-  }
-
-  private func paintRow(
-    _ shown: UnsafeMutablePointer<Int32>,
-    y: Int,
-    width: Int,
-    tileW: Int,
-    black: Int,
-    row: UnsafeMutablePointer<UInt8>
-  ) {
-    let den = max(1, tileW * 2)
-    var x = 0
-    var x0 = 0
-    var local = colGain[0]
-    var step = 0
-    var rem = 0
-    while x < width {
-      let num = 2 * x + 1 - tileW
-      if num <= 0 {
-        local = colGain[0]
-      } else if num >= (tilesX - 1) * den {
-        local = colGain[tilesX - 1]
-      } else {
-        let next = min(num / den, tilesX - 2)
-        if x == 0 || next != x0 || num - next * den < 2 {
+      let src = shown + y * width
+      var x = 0
+      var x0 = mapX0[0]
+      var local = colGain[x0]
+      var step = 0
+      while x < width {
+        let next = mapX0[x]
+        if x == 0 || next != x0 {
           x0 = next
-          let frac = num - x0 * den
-          let span = colGain[x0 + 1] - colGain[x0]
-          local = colGain[x0] + (span * frac + den / 2) / den
-          step = span * 2 / den
-          rem = (span * 2) % den
+          let g0 = colGain[min(x0, tilesX - 1)]
+          let g1 = colGain[min(x0 + 1, tilesX - 1)]
+          local = g0 + (((g1 - g0) * mapFx[x] + 512) >> 10)
+          step = ((g1 - g0) * (mapFx[min(width - 1, x + 1)] - mapFx[x]) + 512) >> 10
+          if next == x0 && mapFx[x] == 0 && (x + 1 >= width || mapX0[x + 1] != x0) {
+            step = 0
+          }
         } else {
           local += step
-          rem += (colGain[x0 + 1] - colGain[x0]) * 2 - step * den
-          if rem >= den {
-            local += 1
-            rem -= den
-          } else if rem <= -den {
-            local -= 1
-            rem += den
-          }
         }
+        let lifted = max(0, FrameMath.roundedState(Int(src[x])) - black)
+        let gained = (lifted * local + FrameMath.toneScale / 2) / FrameMath.toneScale
+        row[x] = shoulder[min(8191, max(0, gained))]
+        x += 1
       }
-      writeGain(shown, y: y, x: x, width: width, black: black, local: local, row: row)
-      x += 1
     }
   }
 
-  private func writeGain(
-    _ shown: UnsafeMutablePointer<Int32>,
-    y: Int,
-    x: Int,
-    width: Int,
-    black: Int,
-    local: Int,
-    row: UnsafeMutablePointer<UInt8>
-  ) {
-    let lifted = max(0, FrameMath.roundedState(Int(shown[y * width + x])) - black)
-    let gained = (lifted * local + FrameMath.toneScale / 2) / FrameMath.toneScale
-    row[x] = shoulder[min(8191, max(0, gained))]
+  private func fillBlendMaps(width: Int, height: Int) {
+    guard let mapX0, let mapFx, let mapY0, let mapFy else { return }
+    let tileW = max(1, width / tilesX)
+    let tileH = max(1, height / tilesY)
+    for y in 0..<height {
+      let yy = min(Double(tilesY - 1), max(0, (Double(y) + 0.5) / Double(tileH) - 0.5))
+      let y0 = min(Int(yy), tilesY - 2)
+      mapY0[y] = y0
+      mapFy[y] = Int(((yy - Double(y0)) * 1024).rounded())
+    }
+    for x in 0..<width {
+      let xx = min(Double(tilesX - 1), max(0, (Double(x) + 0.5) / Double(tileW) - 0.5))
+      let x0 = min(Int(xx), tilesX - 2)
+      mapX0[x] = xx >= Double(tilesX - 1) ? tilesX - 1 : x0
+      mapFx[x] = xx >= Double(tilesX - 1) ? 0 : Int(((xx - Double(x0)) * 1024).rounded())
+    }
   }
 
   private func holdMap(rawBlack: Int) {
@@ -726,6 +714,12 @@ final class NightPipeline {
     return next
   }
 
+  private func allocInt(_ count: Int) -> UnsafeMutablePointer<Int> {
+    let next = UnsafeMutablePointer<Int>.allocate(capacity: max(1, count))
+    next.initialize(repeating: 0, count: max(1, count))
+    return next
+  }
+
   private func releaseFrames() {
     state?.deallocate()
     diff?.deallocate()
@@ -739,6 +733,10 @@ final class NightPipeline {
     halfWork?.deallocate()
     halfScratch?.deallocate()
     halfAlpha?.deallocate()
+    mapX0?.deallocate()
+    mapFx?.deallocate()
+    mapY0?.deallocate()
+    mapFy?.deallocate()
     state = nil
     diff = nil
     work = nil
@@ -751,6 +749,10 @@ final class NightPipeline {
     halfWork = nil
     halfScratch = nil
     halfAlpha = nil
+    mapX0 = nil
+    mapFx = nil
+    mapY0 = nil
+    mapFy = nil
   }
 
   private static func tone(_ value: Double) -> Int {
