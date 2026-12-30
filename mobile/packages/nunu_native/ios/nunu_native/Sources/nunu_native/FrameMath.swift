@@ -307,7 +307,7 @@ final class NightPipeline {
       let refresh = !slowMotion || frameIndex % 2 == 0
       if refresh {
         if useHalf {
-          updateMotionHalf(src, state: state, alpha: alpha, width: width, height: height, stride: stride)
+          updateMotionHalf(src, state: state, width: width, height: height, stride: stride)
         } else {
           updateMotion(src, state: state, diff: diff, work: work, scratch: scratch, alpha: alpha, width: width, height: height, stride: stride)
         }
@@ -316,7 +316,7 @@ final class NightPipeline {
       if dropBlur {
         copyState(state, shown, count: width * height)
       } else if useHalf {
-        blurMovingHalf(state, alpha: alpha, shown: shown, width: width, height: height)
+        blurMovingHalf(state, shown: shown, width: width, height: height)
       } else {
         blurMoving(state, alpha: alpha, shown: shown, work: work, scratch: scratch, width: width, height: height)
       }
@@ -421,7 +421,6 @@ final class NightPipeline {
   private func updateMotionHalf(
     _ src: UnsafePointer<UInt8>,
     state: UnsafeMutablePointer<Int32>,
-    alpha: UnsafeMutablePointer<UInt16>,
     width: Int,
     height: Int,
     stride: Int
@@ -442,13 +441,6 @@ final class NightPipeline {
     fillAlphaTable()
     for i in 0..<halfCount {
       halfAlpha[i] = alphaTable[min(511, abs(Int(halfWork[i])))]
-    }
-    for y in 0..<height {
-      let hy = min(halfH - 1, y / 2)
-      for x in 0..<width {
-        let hx = min(halfW - 1, x / 2)
-        alpha[y * width + x] = halfAlpha[hy * halfW + hx]
-      }
     }
   }
 
@@ -476,10 +468,16 @@ final class NightPipeline {
     var i = 0
     for y in 0..<height {
       let row = src + y * stride
+      let hy = min(max(halfH - 1, 0), y / 2)
       for x in 0..<width {
         let prev = Int(state[i])
         let target = Int(row[x]) << FrameMath.stateShift
-        let a = Int(alpha[i])
+        let a: Int
+        if useHalf, let halfAlpha {
+          a = Int(halfAlpha[hy * halfW + min(halfW - 1, x / 2)])
+        } else {
+          a = Int(alpha[i])
+        }
         state[i] = Int32(prev + ((a * (target - prev)) >> 10))
         i += 1
       }
@@ -504,12 +502,11 @@ final class NightPipeline {
 
   private func blurMovingHalf(
     _ state: UnsafeMutablePointer<Int32>,
-    alpha: UnsafeMutablePointer<UInt16>,
     shown: UnsafeMutablePointer<Int32>,
     width: Int,
     height: Int
   ) {
-    guard let halfState, let halfWork, let halfScratch else { return }
+    guard let halfState, let halfWork, let halfScratch, let halfAlpha else { return }
     FrameMath.shrinkState(state, width: width, height: height, halfW: halfW, halfH: halfH, out: halfState)
     FrameMath.boxSigned(halfState, halfWork, width: halfW, height: halfH, radius: 1, tmp: halfScratch)
     let cut = UInt16((AnalysisNumbers.nightBlurAlpha * Double(FrameMath.alphaOne)).rounded())
@@ -517,7 +514,8 @@ final class NightPipeline {
       let hy = min(halfH - 1, y / 2)
       for x in 0..<width {
         let i = y * width + x
-        if alpha[i] > cut {
+        let hx = min(halfW - 1, x / 2)
+        if halfAlpha[hy * halfW + hx] > cut {
           let hx = min(halfW - 1, x / 2)
           shown[i] = halfWork[hy * halfW + hx]
         } else {
