@@ -161,6 +161,7 @@ class FrameProcessor(
                 mapOf(
                     "type" to "luma",
                     "mean" to mean,
+                    "seen" to mean,
                     "skipTemporal" to skipTemporalVisible,
                     "frameErrors" to frameErrors,
                     "frameMs" to if (night) lastNightMs else null,

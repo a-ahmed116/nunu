@@ -57,6 +57,23 @@ void main() {
     expect(decider.state.nightOn, isTrue);
   });
 
+  test('a bright seen does not end night when the day mean stays dark', () {
+    final clock = FakeClock();
+    final decider = NightDecider(clock);
+    decider.setAutoNight(true);
+    for (var i = 0; i < 4; i++) {
+      decider.onLuma(30, seen: 30);
+      clock.elapse(const Duration(seconds: 1));
+    }
+    expect(decider.state.nightOn, isTrue);
+    for (var i = 0; i < 6; i++) {
+      decider.onLuma(30, seen: 80);
+      clock.elapse(const Duration(seconds: 1));
+    }
+    expect(decider.state.nightOn, isTrue);
+    expect(decider.state.glowOn, isFalse);
+  });
+
   test('a later manual choice holds after an earlier one was released', () {
     final clock = FakeClock();
     final decider = NightDecider(clock);

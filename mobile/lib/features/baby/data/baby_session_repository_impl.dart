@@ -328,8 +328,8 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
       case MotionMeasured(:final share):
         babyEvents.addMotion(parents.all, share);
         unawaited(babyEvents.emitMotion(parents.connected));
-      case LumaMeasured(:final mean):
-        night.onLuma(mean.round());
+      case LumaMeasured(:final mean, :final seen):
+        night.onLuma(mean.round(), seen: seen.round());
       case LoudnessMeasured(:final level):
         camera.onLoudness();
         _level = level.clamp(0, 1);

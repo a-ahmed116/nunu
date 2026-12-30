@@ -105,6 +105,7 @@ final class FrameProcessor: NSObject, ExternalVideoProcessingDelegate {
       return (true, doReset, nightWanted, lastFrameAt)
     }
     if !snap.0 { return frame }
+    NightExposure.openedIfNeeded()
     let doReset = snap.1
     let night = snap.2
     let now = snap.3
@@ -130,10 +131,12 @@ final class FrameProcessor: NSObject, ExternalVideoProcessingDelegate {
   private func measure(_ luma: LumaPlane, now: Int64, lumaDue: Bool, motionDue: Bool, night: Bool) {
     if lumaDue {
       lastLumaAt = now
-      let mean = FrameMath.meanLuma(luma.ptr, width: luma.width, height: luma.height, stride: luma.stride)
+      let seen = FrameMath.meanLuma(luma.ptr, width: luma.width, height: luma.height, stride: luma.stride)
+      let mean = NightExposure.dayMean(seen)
       emit([
         "type": "luma",
         "mean": mean,
+        "seen": seen,
         "skipTemporal": skipTemporalVisible,
         "frameErrors": frameErrors,
         "frameMs": night ? lastNightMs : NSNull(),

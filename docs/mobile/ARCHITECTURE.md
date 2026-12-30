@@ -181,13 +181,13 @@ Input: mean luma of the **raw** frame (0-255), once a second. Decision in Dart, 
 | light | mean > 75 for 5 s, measured with the torch off |
 | automatic | dark turns on, light turns off, when `autoNight` is true |
 | manual | holds until the next dark or light change |
-| glow on | night mode on, torch off, mean < 14 for 5 s |
-| glow off | night mode off, torch on, or mean > 60 for 5 s |
+| glow on | night mode on, torch off, seen < 14 for 5 s |
+| glow off | night mode off, torch on, or seen > 60 for 5 s |
 
 Layers when on:
 
 1. **Longer exposure.** 10 fps so the camera can keep the shutter open longer.
-   - iPhone: `lockForConfiguration`, set `activeVideoMinFrameDuration` and `activeVideoMaxFrameDuration` to 1/10 s when the active format allows it, and `automaticallyEnablesLowLightBoostWhenAvailable` when supported. Restore on exit. The plugin sets frame duration only when capture starts, so later changes hold. **checked**
+   - iPhone: when the camera opens, pick a 1280x720 format with the same pixel type and at least 24 fps: the highest rate up to 60, then the highest ISO. Night then sets 1/10 s frame duration, `activeMaxExposureDuration` 1/10 s within the format limit, exposure bias +2 within the device limit, far focus when supported, and low-light boost. Restore on exit. The luma `mean` is the day value `seen * min(2^-bias, dayLimit / exposure)`; `seen` is the real average.
    - Android: `setNightExposure` changes the running camera to 10 fps on the same track. `false` means the camera stays at 24 fps and night processing goes on.
 2. **Frame processor**, before encoding, black and white:
    - temporal smoothing on luma: `out = prev + a × (cur − prev)`, `a` = 0.25 when the difference is under 12, rising linearly to 1.0 at 40;

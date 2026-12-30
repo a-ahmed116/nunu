@@ -46,6 +46,7 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
   var _left = false;
   var _pictureReady = false;
   var _pipWatch = 0;
+  bool? _askedPip;
   String? _attachedTrack;
   PipRim? _rim;
   Future<void> _windowWork = Future<void>.value();
@@ -136,7 +137,10 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
   Future<void> _syncPipMode() async {
     final active = await getIt<NunuNative>().isPipActive();
     if (!mounted) return;
-    DiagnosticsLog.add('window ask $active');
+    if (_askedPip != active) {
+      _askedPip = active;
+      DiagnosticsLog.add('window ask $active');
+    }
     _setWindow(active);
   }
 

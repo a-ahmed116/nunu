@@ -135,6 +135,7 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
       let args = call.arguments as? [String: Any] ?? [:]
       let videoTrackId = args["videoTrackId"] as? String ?? ""
       let audioTrackId = args["audioTrackId"] as? String ?? ""
+      NightExposure.opened()
       if !processor().start(videoTrackId) {
         result(FlutterError(code: "no_track", message: "local video track missing", details: nil))
         return
