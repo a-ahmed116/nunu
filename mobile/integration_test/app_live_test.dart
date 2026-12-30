@@ -50,15 +50,20 @@ void main() {
       expect(addresses.any((address) => address.startsWith('127.')), isFalse);
 
       SessionServer? babyServer;
+      final babyMedia = <WebrtcPeerMedia>[];
       final baby = BabySessionRepositoryImpl(
         clock: getIt<Clock>(),
         native: MethodChannelNunuNative(),
         discovery: DiscoveryRepositoryImpl(),
         capture: WebrtcBabyCapture(),
-        mediaFactory: ({localStream}) => WebrtcPeerMedia(
-          localStream: localStream,
-          clock: getIt<Clock>(),
-        ),
+        mediaFactory: ({localStream}) {
+          final media = WebrtcPeerMedia(
+            localStream: localStream,
+            clock: getIt<Clock>(),
+          );
+          babyMedia.add(media);
+          return media;
+        },
         cryPlatform: Platform.isIOS ? CryPlatform.ios : CryPlatform.android,
         serverFactory: (name) {
           final created = SessionServer(deviceName: name);
@@ -241,8 +246,11 @@ void main() {
       _step('log closed');
 
       expect(babyServer, isNotNull);
+      for (final media in List<WebrtcPeerMedia>.from(babyMedia)) {
+        await media.close();
+      }
       await babyServer!.stop();
-      _step('baby server stopped without goodbye');
+      _step('baby peers and server stopped without goodbye');
       await waitUntil(
         tester,
         () =>
