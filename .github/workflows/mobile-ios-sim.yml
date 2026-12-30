@@ -51,14 +51,14 @@ jobs:
         working-directory: .
         run: xcrun simctl privacy booted grant microphone dev.amrdarwish.nunu
       - name: Run iPhone smoke test
-        run: flutter test integration_test/ios_smoke_test.dart -d "$UDID"
+        run: flutter test --no-uninstall integration_test/ios_smoke_test.dart -d "$UDID"
       - name: Screenshot of the started app
         if: always()
         working-directory: .
         run: |
           set -euo pipefail
           mkdir -p /tmp/nunu-sim
-          xcrun simctl launch booted dev.amrdarwish.nunu || true
+          xcrun simctl launch booted dev.amrdarwish.nunu
           sleep 3
           xcrun simctl io booted screenshot /tmp/nunu-sim/ios_sim.png
       - uses: actions/upload-artifact@v7
