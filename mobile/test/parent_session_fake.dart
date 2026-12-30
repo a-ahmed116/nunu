@@ -20,6 +20,8 @@ class FakeParentSession implements ParentSessionRepository {
   var connects = 0;
   var alarmStops = 0;
   final attachedTracks = <String>[];
+  final attachResults = <bool>[];
+  var attachThrows = false;
 
   void setPhase(ParentPhase phase, {ParentEndReason? reason}) {
     push(
@@ -119,11 +121,17 @@ class FakeParentSession implements ParentSessionRepository {
   }
 
   @override
-  Future<void> attachWindow({
+  Future<bool> attachWindow({
     required String remoteTrackId,
     required bool autoEnter,
   }) async {
     attachedTracks.add(remoteTrackId);
+    if (attachThrows) {
+      attachThrows = false;
+      throw StateError('attach failed');
+    }
+    if (attachResults.isEmpty) return true;
+    return attachResults.removeAt(0);
   }
 
   @override

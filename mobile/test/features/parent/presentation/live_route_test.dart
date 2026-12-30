@@ -447,6 +447,56 @@ void main() {
     await tester.runAsync(() => bloc.close());
   });
 
+  testWidgets('attach false then true gives two calls and no third', (
+    tester,
+  ) async {
+    session.attachResults.addAll([false, true]);
+    await _openLive(tester, stream: _TrackStream('track-a'));
+    _firstFrame(tester);
+    await tester.pump();
+    expect(session.attachedTracks, ['track-a']);
+
+    session.push(
+      phase: ParentPhase.live,
+      link: LinkState.live,
+      remoteStream: _TrackStream('track-a'),
+    );
+    await tester.pump();
+    expect(session.attachedTracks, ['track-a', 'track-a']);
+
+    session.push(
+      phase: ParentPhase.live,
+      link: LinkState.live,
+      remoteStream: _TrackStream('track-a'),
+    );
+    await tester.pump();
+    expect(session.attachedTracks, ['track-a', 'track-a']);
+
+    final bloc = tester.element(find.byType(LiveView)).read<LiveBloc>();
+    await tester.runAsync(() => bloc.close());
+  });
+
+  testWidgets('an attach that throws does not stop the next one', (
+    tester,
+  ) async {
+    session.attachThrows = true;
+    await _openLive(tester, stream: _TrackStream('track-a'));
+    _firstFrame(tester);
+    await tester.pump();
+    expect(session.attachedTracks, ['track-a']);
+
+    session.push(
+      phase: ParentPhase.live,
+      link: LinkState.live,
+      remoteStream: _TrackStream('track-a'),
+    );
+    await tester.pump();
+    expect(session.attachedTracks, ['track-a', 'track-a']);
+
+    final bloc = tester.element(find.byType(LiveView)).read<LiveBloc>();
+    await tester.runAsync(() => bloc.close());
+  });
+
   testWidgets('floating window off gives no attach', (tester) async {
     await getIt<SettingsCubit>().setFloatingWindow(false);
     await _openLive(tester, stream: _TrackStream('track-a'));

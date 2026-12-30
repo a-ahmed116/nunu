@@ -17,10 +17,18 @@ class FakeNative implements NunuNative {
   @override
   Stream<NativeEvent> get events => _events.stream;
 
-  void emit(NativeEvent event) => _events.add(event);
+  var pipActive = false;
+
+  void emit(NativeEvent event) {
+    if (event is PipChanged) pipActive = event.active;
+    _events.add(event);
+  }
 
   @override
   Future<bool> isPipSupported() async => false;
+
+  @override
+  Future<bool> isPipActive() async => pipActive;
 
   @override
   Future<bool> attachPip({

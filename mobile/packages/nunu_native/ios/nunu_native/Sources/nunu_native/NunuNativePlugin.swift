@@ -99,6 +99,8 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
     switch call.method {
     case "isPipSupported":
       result(PipController.isSupported)
+    case "isPipActive":
+      result(pip.isActive)
     case "attachPip":
       let args = call.arguments as? [String: Any] ?? [:]
       let trackId = args["remoteTrackId"] as? String ?? ""

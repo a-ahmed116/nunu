@@ -273,6 +273,7 @@ abstract interface class NunuNative {
   Stream<NativeEvent> get events;
 
   Future<bool> isPipSupported();
+  Future<bool> isPipActive();
   Future<bool> attachPip({required String remoteTrackId, required bool autoEnter});
   Future<void> setPipAutoEnter(bool enabled);
   Future<void> setPipRim(PipRim rim);

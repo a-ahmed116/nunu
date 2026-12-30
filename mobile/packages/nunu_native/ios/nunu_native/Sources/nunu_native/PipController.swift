@@ -54,9 +54,14 @@ final class PipController: NSObject, AVPictureInPictureControllerDelegate {
     private var controller: AVPictureInPictureController?
     private var track: RTCVideoTrack?
     private var trackId: String?
+    private var rim: PipRim = .none
 
     static var isSupported: Bool {
         AVPictureInPictureController.isPictureInPictureSupported()
+    }
+
+    var isActive: Bool {
+        controller?.isPictureInPictureActive == true
     }
 
     func attach(trackId: String, sourceView: UIView, autoEnter: Bool) -> Bool {
@@ -98,6 +103,7 @@ final class PipController: NSObject, AVPictureInPictureControllerDelegate {
         videoView = view
         self.forwarder = forwarder
         controller = pip
+        setRim(rim)
         return true
     }
 
@@ -121,6 +127,7 @@ final class PipController: NSObject, AVPictureInPictureControllerDelegate {
     }
 
     func setRim(_ rim: PipRim) {
+        self.rim = rim
         DispatchQueue.main.async {
             self.contentController?.view.layer.borderColor = rim.color.cgColor
             self.contentController?.view.layer.borderWidth = rim.width

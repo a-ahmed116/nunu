@@ -45,6 +45,7 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
   var _attached = false;
   var _left = false;
   var _pictureReady = false;
+  var _pipWatch = 0;
   String? _attachedTrack;
   PipRim? _rim;
   Future<void> _windowWork = Future<void>.value();
@@ -62,11 +63,10 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
     _bloc = LiveBloc(session: _sessionRepo, clock: _clock)
       ..add(const LiveEvent.started());
     _native = getIt<NunuNative>().events.listen((event) {
-      if (event is PipNote) DiagnosticsLog.add(event.line);
       if (event is PipFailed) DiagnosticsLog.add('window failed ${event.reason}');
       if (event is PipChanged && mounted) {
-        if (event.active) _reveal();
-        setState(() => _inWindow = event.active);
+        DiagnosticsLog.add('window mode ${event.active}');
+        unawaited(_syncPipMode());
       }
     });
     _session = _sessionRepo.snapshots.listen((_) {
@@ -80,13 +80,27 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
   }
 
   void _queueWindow(Future<void> Function() work) {
-    _windowWork = _windowWork.then((_) => work());
+    _windowWork = _windowWork.then((_) => work()).catchError((Object error) {
+      DiagnosticsLog.add('window work failed $error');
+    });
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final front = state == AppLifecycleState.resumed;
     _sessionRepo.setAppInFront(front);
+    DiagnosticsLog.add('live life $state');
+    unawaited(_syncPipMode());
+    unawaited(_watchPip());
+  }
+
+  Future<void> _watchPip() async {
+    final token = ++_pipWatch;
+    for (var i = 0; mounted && token == _pipWatch && (i < 50 || _inWindow); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      if (!mounted || token != _pipWatch) return;
+      await _syncPipMode();
+    }
   }
 
   Future<void> _syncWindow() async {
@@ -108,13 +122,28 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
     }
     final supported = await getIt<NunuNative>().isPipSupported();
     DiagnosticsLog.add('window supported $supported');
-    await _sessionRepo.attachWindow(
+    final ok = await _sessionRepo.attachWindow(
       remoteTrackId: trackId,
       autoEnter: true,
     );
-    DiagnosticsLog.add('window attached');
+    DiagnosticsLog.add('window attached $ok');
+    if (!ok) return;
     _attached = true;
     _attachedTrack = trackId;
+    await _syncPipMode();
+  }
+
+  Future<void> _syncPipMode() async {
+    final active = await getIt<NunuNative>().isPipActive();
+    if (!mounted) return;
+    DiagnosticsLog.add('window ask $active');
+    _setWindow(active);
+  }
+
+  void _setWindow(bool active) {
+    if (active) _reveal();
+    if (_inWindow == active) return;
+    setState(() => _inWindow = active);
   }
 
   Future<void> _syncRim() async {
@@ -202,6 +231,7 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _pipWatch += 1;
     _logClock?.cancel();
     unawaited(_native?.cancel());
     unawaited(_session?.cancel());

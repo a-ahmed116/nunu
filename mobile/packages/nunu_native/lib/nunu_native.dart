@@ -69,6 +69,7 @@ abstract interface class NunuNative {
   Stream<NativeEvent> get events;
 
   Future<bool> isPipSupported();
+  Future<bool> isPipActive();
   Future<bool> attachPip({
     required String remoteTrackId,
     required bool autoEnter,
@@ -114,6 +115,11 @@ class MethodChannelNunuNative implements NunuNative {
   @override
   Future<bool> isPipSupported() async {
     return await _methods.invokeMethod<bool>('isPipSupported') ?? false;
+  }
+
+  @override
+  Future<bool> isPipActive() async {
+    return await _methods.invokeMethod<bool>('isPipActive') ?? false;
   }
 
   @override
