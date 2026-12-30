@@ -141,13 +141,13 @@ class WebrtcBabyCapture implements BabyCapture {
     _audioStream = null;
     _sendStream = null;
     _current = null;
-    for (final stream in [video, replaced, audio]) {
+    for (final stream in [video, replaced, audio, send]) {
       if (stream == null) continue;
-      for (final track in stream.getTracks()) {
+      for (final track in List<MediaStreamTrack>.from(stream.getTracks())) {
+        await stream.removeTrack(track);
         await track.stop();
       }
       await stream.dispose();
     }
-    await send?.dispose();
   }
 }
