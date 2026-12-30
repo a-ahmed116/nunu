@@ -14,6 +14,7 @@ import '../../features/settings/presentation/bloc/settings_cubit.dart';
 import '../../features/settings/presentation/screens/settings_view.dart';
 import '../../features/spike/spike_screen.dart';
 import '../widgets/page_overlay.dart';
+import '../widgets/watch_screen.dart';
 import 'route_names.dart';
 
 Widget _themed(BuildContext context, Widget child) {
@@ -85,7 +86,7 @@ GoRouter createRouter({String initialLocation = RouteNames.role}) {
           ),
           ShellRoute(
             pageBuilder: (context, state, child) =>
-                _page(state, FindPhoneScope(child: child)),
+                _page(state, WatchScreen(child: FindPhoneScope(child: child))),
             routes: [
               GoRoute(
                 path: 'parent',

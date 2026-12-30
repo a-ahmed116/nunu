@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +11,7 @@ import 'package:nunu/core/l10n/generated/app_localizations.dart';
 import 'package:nunu/core/router/app_router.dart';
 import 'package:nunu/core/router/route_names.dart';
 import 'package:nunu/core/theme/app_theme.dart';
+import 'package:nunu/core/widgets/watch_screen.dart';
 import 'package:nunu/features/parent/domain/parent_session_repository.dart';
 import 'package:nunu/features/parent/presentation/screens/find_phone_page.dart';
 import 'package:nunu/core/time/clock.dart';
@@ -79,7 +81,56 @@ void main() {
     },
   );
 
-  testWidgets('a scanned code that arrives twice connects once', (tester) async {
+  testWidgets('find to live keeps immersive bars and home restores them', (
+    tester,
+  ) async {
+    final modes = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'SystemChrome.setEnabledSystemUIMode') {
+          modes.add(call.arguments as String);
+        }
+        return null;
+      },
+    );
+    addTearDown(() {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      );
+    });
+
+    final router = createRouter(initialLocation: RouteNames.parent);
+    await _pump(tester, router);
+    tester.view.physicalSize = const Size(780, 2000);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+    discovery.current = const [_phone];
+    session.phonesNow.add(const [_phone]);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+
+    await tester.tap(find.text('اتصال'));
+    await tester.pump();
+    session.setPhase(ParentPhase.live);
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(find.byType(LivePage), findsOneWidget);
+    expect(modes, isNotEmpty);
+    expect(modes.last, 'SystemUiMode.immersiveSticky');
+
+    router.go(RouteNames.role);
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(find.byType(LivePage), findsNothing);
+    expect(modes.last, 'SystemUiMode.edgeToEdge');
+  });
+
+  testWidgets('a scanned code that arrives twice connects once', (
+    tester,
+  ) async {
     await getIt.reset();
     session = FakeParentSession();
     getIt.registerSingleton<ParentSessionRepository>(session);
@@ -98,7 +149,8 @@ void main() {
       initialLocation: RouteNames.parentScan,
       routes: [
         ShellRoute(
-          builder: (context, state, child) => FindPhoneScope(child: child),
+          builder: (context, state, child) =>
+              WatchScreen(child: FindPhoneScope(child: child)),
           routes: [
             GoRoute(
               path: RouteNames.parent,
