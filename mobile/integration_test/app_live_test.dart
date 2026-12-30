@@ -7,6 +7,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:nunu/app.dart';
 import 'package:nunu/core/di/injection.dart';
 import 'package:nunu/core/time/clock.dart';
+import 'package:nunu/core/widgets/video_surface.dart';
 import 'package:nunu/features/baby/data/baby_session_repository_impl.dart';
 import 'package:nunu/features/baby/data/webrtc_baby_capture.dart';
 import 'package:nunu/features/baby/domain/cry_judge.dart';
@@ -120,6 +121,8 @@ void main() {
       _step('join tapped');
 
       final parent = getIt<ParentSessionRepository>() as ParentSessionRepositoryImpl;
+      final alarms = AlarmRecorder(parent);
+      addTearDown(alarms.stop);
       await waitUntil(
         tester,
         () =>
@@ -137,10 +140,12 @@ void main() {
         label: () => 'status is not quiet',
       );
       expect(find.byType(LiveView), findsOneWidget);
+      alarms.start();
 
       final firstFrames = await _frames(parent);
       await _waitFrames(tester, parent, firstFrames);
       _step('quiet frames grew from $firstFrames');
+      alarms.check();
 
       await tester.tap(find.byType(LiveView));
       await tester.pump();
@@ -152,7 +157,21 @@ void main() {
         const Duration(seconds: 5),
         label: () => 'controls still visible after picture tap',
       );
+      final hiddenFrames = await _frames(parent);
+      await waitUntil(
+        tester,
+        () => find.byType(VideoSurface).evaluate().isNotEmpty,
+        const Duration(seconds: 5),
+        label: () => 'video surface missing while controls hidden',
+      );
+      await _waitFrames(tester, parent, hiddenFrames);
+      final holdUntil = DateTime.now().add(const Duration(seconds: 3));
+      while (DateTime.now().isBefore(holdUntil)) {
+        await tester.pump(const Duration(milliseconds: 50));
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
       _step('controls hidden');
+      alarms.check();
 
       await tester.tap(find.byType(LiveView));
       await tester.pump();
@@ -165,6 +184,7 @@ void main() {
         label: () => 'controls did not return',
       );
       _step('controls shown');
+      alarms.check();
 
       final soundWas = parent.snapshot.soundOn;
       await _tapSemantics(tester, 'Sound', 'الصوت');
@@ -182,6 +202,7 @@ void main() {
         label: () => 'sound did not toggle back',
       );
       _step('sound off and on');
+      alarms.check();
 
       if (parent.snapshot.torch == TorchState.none) {
         expect(parent.snapshot.torch, TorchState.none);
@@ -197,6 +218,7 @@ void main() {
         );
         _step('flash toggled');
       }
+      alarms.check();
 
       final nightWas = parent.snapshot.nightOn;
       await _tapSemantics(tester, 'Night mode', 'الوضع الليلي');
@@ -214,6 +236,7 @@ void main() {
         label: () => 'night did not toggle back',
       );
       _step('night on and off');
+      alarms.check();
 
       await _tapSemantics(tester, 'Night log', 'سجل الليلة');
       await waitUntil(
@@ -223,6 +246,7 @@ void main() {
         label: () => 'log sheet missing',
       );
       _step('log open');
+      alarms.check();
 
       await _tapLabel(tester, 'Settings', 'الإعدادات');
       await waitUntil(
@@ -241,6 +265,7 @@ void main() {
       );
       expect(parent.snapshot.phase, ParentPhase.live);
       _step('settings and back, still live');
+      alarms.check();
 
       if (find.byType(LiveLogSheet).evaluate().isNotEmpty) {
         final closeEn = find.descendant(
@@ -266,7 +291,9 @@ void main() {
       }
       expect(find.byType(LiveEndSheet), findsNothing);
       _step('log closed');
+      alarms.check();
 
+      alarms.allowExpected = true;
       expect(babyServer, isNotNull);
       for (final media in List<WebrtcPeerMedia>.from(babyMedia)) {
         await media.close();
@@ -316,6 +343,8 @@ void main() {
         label: () => 'alarm still on',
       );
       _step('stop alarm link=${parent.snapshot.link}');
+      alarms.allowExpected = false;
+      alarms.check();
       expect(find.byType(LivePage), findsOneWidget);
 
       await _tapSemantics(tester, 'Close', 'إغلاق');
@@ -364,6 +393,7 @@ void main() {
             'parent leftover phase=${parent.snapshot.phase} open=${parent.connection.client?.isOpen} media=${parent.connection.media != null} stream=${parent.snapshot.remoteStream != null}',
       );
       _step('ended on first page');
+      alarms.check();
     },
     timeout: const Timeout(Duration(minutes: 3)),
   );
