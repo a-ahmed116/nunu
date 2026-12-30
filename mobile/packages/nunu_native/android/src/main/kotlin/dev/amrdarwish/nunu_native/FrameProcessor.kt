@@ -86,10 +86,8 @@ class FrameProcessor(
         if (!enabled) resetNight = true
     }
 
-    fun stop() {
+    fun stopKeepingNight() {
         running = false
-        nightWanted = false
-        resetNight = false
         main.removeCallbacks(watch)
         detach()
         pipeline.reset()
@@ -97,6 +95,12 @@ class FrameProcessor(
         skipTemporalVisible = false
         lastFrameAt = 0L
         stoppedSent = false
+    }
+
+    fun stop() {
+        stopKeepingNight()
+        nightWanted = false
+        resetNight = false
     }
 
     override fun onFrame(frame: VideoFrame): VideoFrame {
