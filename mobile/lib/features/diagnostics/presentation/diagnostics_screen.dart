@@ -6,6 +6,7 @@ import '../../../core/di/injection.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/widgets/page_overlay.dart';
 import '../../spike/spike_session.dart';
 
 class DiagnosticsScreen extends StatelessWidget {
@@ -18,7 +19,9 @@ class DiagnosticsScreen extends StatelessWidget {
       return const SizedBox.shrink();
     }
     final session = getIt<SpikeSession>();
-    return Scaffold(
+    return PageOverlay(
+      darkGround: true,
+      child: Scaffold(
       backgroundColor: AppColors.groundDark,
       body: SafeArea(
         child: Padding(
@@ -66,6 +69,7 @@ class DiagnosticsScreen extends StatelessWidget {
             },
           ),
         ),
+      ),
       ),
     );
   }

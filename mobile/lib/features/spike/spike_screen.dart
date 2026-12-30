@@ -8,6 +8,7 @@ import '../../core/l10n/generated/app_localizations.dart';
 import '../../core/router/route_names.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
+import '../../core/widgets/page_overlay.dart';
 import '../session/data/lan_discovery.dart';
 import '../session/domain/nearby_phone.dart';
 import 'spike_session.dart';
@@ -73,13 +74,18 @@ class _SpikeScreenState extends State<SpikeScreen> {
     session.babyTitle = l10n.serviceTitleBaby;
     session.parentTitle = l10n.serviceTitleParent;
     if (session.inWindow) {
-      return Scaffold(
-        backgroundColor: AppColors.black,
-        body: _video(session),
+      return PageOverlay(
+        darkGround: true,
+        child: Scaffold(
+          backgroundColor: AppColors.black,
+          body: _video(session),
+        ),
       );
     }
-    return Scaffold(
-      backgroundColor: AppColors.groundDark,
+    return PageOverlay(
+      darkGround: true,
+      child: Scaffold(
+        backgroundColor: AppColors.groundDark,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsetsDirectional.all(AppSpacing.lg),
@@ -154,6 +160,7 @@ class _SpikeScreenState extends State<SpikeScreen> {
             ],
           ),
         ),
+      ),
       ),
     );
   }

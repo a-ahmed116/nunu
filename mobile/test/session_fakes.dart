@@ -99,6 +99,9 @@ class FakeNative implements NunuNative {
   @override
   Future<void> openAppSettings() async {}
 
+  @override
+  Future<bool> isLocalNetworkDenied() async => false;
+
   Future<void> close() => _events.close();
 }
 

@@ -1,33 +1,45 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../features/baby/presentation/screens/baby_placeholder_screen.dart';
+import '../../features/baby/presentation/screens/baby_gate.dart';
 import '../../features/diagnostics/presentation/diagnostics_screen.dart';
-import '../../features/parent/presentation/bloc/find_phone_state.dart';
-import '../../features/parent/presentation/screens/find_phone_view.dart';
+import '../../features/parent/presentation/screens/find_phone_page.dart';
 import '../../features/parent/presentation/screens/parent_placeholder_screen.dart';
-import '../../features/parent/presentation/screens/scan_view.dart';
+import '../../features/parent/presentation/screens/scan_page.dart';
 import '../../features/privacy/presentation/screens/privacy_view.dart';
 import '../../features/role/presentation/screens/role_view.dart';
 import '../../features/settings/domain/app_settings.dart';
 import '../../features/settings/presentation/bloc/settings_cubit.dart';
 import '../../features/settings/presentation/screens/settings_view.dart';
 import '../../features/spike/spike_screen.dart';
-
-import 'package:flutter_bloc/flutter_bloc.dart';
-
+import '../widgets/page_overlay.dart';
 import 'route_names.dart';
 
-Widget _roleView(BuildContext context) {
-  return RoleView(
-    onParent: () => context.push(RouteNames.parent),
-    onBaby: () => context.push(RouteNames.baby),
-    onLanguage: () {},
-    onSettings: () => context.push(RouteNames.settings),
+Widget _themed(BuildContext context, Widget child) {
+  return PageOverlay(
+    darkGround: Theme.of(context).brightness == Brightness.dark,
+    child: child,
   );
 }
 
-GoRouter createRouter({String initialLocation = RouteNames.spike}) {
+Widget _roleView(BuildContext context) {
+  final cubit = context.read<SettingsCubit>();
+  final language = Localizations.localeOf(context).languageCode;
+  return _themed(
+    context,
+    RoleView(
+      onParent: () => context.push(RouteNames.parent),
+      onBaby: () => context.push(RouteNames.baby),
+      onLanguage: () => cubit.setLanguage(
+        language == 'ar' ? LanguageChoice.en : LanguageChoice.ar,
+      ),
+      onSettings: () => context.push(RouteNames.settings),
+    ),
+  );
+}
+
+GoRouter createRouter({String initialLocation = RouteNames.role}) {
   return GoRouter(
     initialLocation: initialLocation,
     routes: [
@@ -40,16 +52,20 @@ GoRouter createRouter({String initialLocation = RouteNames.spike}) {
         builder: (context, state) {
           return BlocBuilder<SettingsCubit, AppSettings>(
             builder: (context, settings) {
-              return SettingsView(
-                settings: settings,
-                onLanguage: (_) {},
-                onTheme: (_) {},
-                onCry: (_) {},
-                onMove: (_) {},
-                onAutoNight: (_) {},
-                onFloatingWindow: (_) {},
-                onBack: () => context.pop(),
-                onPrivacy: () => context.push(RouteNames.privacy),
+              final cubit = context.read<SettingsCubit>();
+              return _themed(
+                context,
+                SettingsView(
+                  settings: settings,
+                  onLanguage: cubit.setLanguage,
+                  onTheme: cubit.setTheme,
+                  onCry: cubit.setCry,
+                  onMove: cubit.setMove,
+                  onAutoNight: cubit.setAutoNight,
+                  onFloatingWindow: cubit.setFloatingWindow,
+                  onBack: () => context.pop(),
+                  onPrivacy: () => context.push(RouteNames.privacy),
+                ),
               );
             },
           );
@@ -57,22 +73,25 @@ GoRouter createRouter({String initialLocation = RouteNames.spike}) {
       ),
       GoRoute(
         path: RouteNames.privacy,
-        builder: (context, state) => PrivacyView(onBack: () => context.pop()),
-      ),
-      GoRoute(
-        path: RouteNames.parent,
-        builder: (context, state) => FindPhoneView(
-          state: const FindPhoneState.searching(),
-          onBack: () => context.pop(),
-          onConnect: (_) {},
-          onQr: () => context.push(RouteNames.parentScan),
-          onRetry: () {},
-          onOpenSettings: () {},
+        builder: (context, state) => _themed(
+          context,
+          PrivacyView(onBack: () => context.pop()),
         ),
       ),
-      GoRoute(
-        path: RouteNames.parentScan,
-        builder: (context, state) => ScanView(onBack: () => context.pop()),
+      ShellRoute(
+        builder: (context, state, child) => FindPhoneScope(child: child),
+        routes: [
+          GoRoute(
+            path: RouteNames.parent,
+            builder: (context, state) => const FindPhonePage(),
+            routes: [
+              GoRoute(
+                path: 'scan',
+                builder: (context, state) => const ScanPage(),
+              ),
+            ],
+          ),
+        ],
       ),
       GoRoute(
         path: RouteNames.parentLive,
@@ -80,7 +99,7 @@ GoRouter createRouter({String initialLocation = RouteNames.spike}) {
       ),
       GoRoute(
         path: RouteNames.baby,
-        builder: (context, state) => const BabyPlaceholderScreen(),
+        builder: (context, state) => const BabyGate(),
       ),
       GoRoute(
         path: RouteNames.spike,
@@ -107,15 +126,18 @@ class PlaceholderScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsetsDirectional.all(24),
-          child: GestureDetector(
-            onLongPress: onTitleLongPress,
-            child: Text(
-              title,
-              style: Theme.of(context).textTheme.headlineMedium,
+    return PageOverlay(
+      darkGround: Theme.of(context).brightness == Brightness.dark,
+      child: Scaffold(
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsetsDirectional.all(24),
+            child: GestureDetector(
+              onLongPress: onTitleLongPress,
+              child: Text(
+                title,
+                style: Theme.of(context).textTheme.headlineMedium,
+              ),
             ),
           ),
         ),

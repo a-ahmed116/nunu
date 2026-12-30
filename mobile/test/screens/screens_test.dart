@@ -4,8 +4,10 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nunu/core/di/injection.dart';
 import 'package:nunu/core/l10n/generated/app_localizations.dart';
 import 'package:nunu/core/router/app_router.dart';
 import 'package:nunu/core/router/route_names.dart';
@@ -21,8 +23,16 @@ import 'package:nunu/features/privacy/presentation/screens/privacy_view.dart';
 import 'package:nunu/features/role/presentation/screens/role_view.dart';
 import 'package:nunu/features/session/domain/nearby_phone.dart';
 import 'package:nunu/features/session/domain/sensitivity_level.dart';
+import 'package:nunu/features/parent/domain/parent_session_repository.dart';
+import 'package:nunu/features/session/domain/discovery_repository.dart';
 import 'package:nunu/features/settings/domain/app_settings.dart';
+import 'package:nunu/features/settings/domain/settings_repository.dart';
+import 'package:nunu/features/settings/presentation/bloc/settings_cubit.dart';
 import 'package:nunu/features/settings/presentation/screens/settings_view.dart';
+import 'package:nunu_native/nunu_native.dart';
+
+import '../parent_session_fake.dart';
+import '../session_fakes.dart';
 
 class _Page {
   const _Page(
@@ -333,6 +343,12 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPadding);
 
+    await getIt.reset();
+    getIt.registerSingleton<ParentSessionRepository>(FakeParentSession());
+    getIt.registerSingleton<DiscoveryRepository>(FakeDiscovery());
+    getIt.registerSingleton<NunuNative>(FakeNative());
+    addTearDown(getIt.reset);
+
     final router = createRouter(initialLocation: RouteNames.role);
     await tester.pumpWidget(
       MediaQuery(
@@ -341,18 +357,21 @@ void main() {
           devicePixelRatio: 2,
           padding: EdgeInsets.only(top: 47, bottom: 34),
         ),
-        child: MaterialApp.router(
-          debugShowCheckedModeBanner: false,
-          locale: const Locale('ar'),
-          theme: AppTheme.dark(),
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          supportedLocales: AppLocalizations.supportedLocales,
-          routerConfig: router,
+        child: BlocProvider(
+          create: (_) => SettingsCubit(_MemorySettings()),
+          child: MaterialApp.router(
+            debugShowCheckedModeBanner: false,
+            locale: const Locale('ar'),
+            theme: AppTheme.dark(),
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            routerConfig: router,
+          ),
         ),
       ),
     );
@@ -377,4 +396,16 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('كيف ستستخدم هذا الهاتف؟'), findsOneWidget);
   });
+}
+
+class _MemorySettings implements SettingsRepository {
+  AppSettings current = AppSettings.defaults();
+
+  @override
+  Future<AppSettings> load() async => current;
+
+  @override
+  Future<void> save(AppSettings settings) async {
+    current = settings;
+  }
 }
