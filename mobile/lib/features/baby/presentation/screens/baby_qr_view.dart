@@ -38,24 +38,22 @@ class BabyQrView extends StatelessWidget {
     return AlwaysDark(
       child: Material(
         color: AppColors.groundDark,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Semantics(
-              container: true,
-              explicitChildNodes: true,
-              sortKey: const OrdinalSortKey(1),
-              child: Column(
-                children: [
-                  Expanded(
-                    child: Column(
-                      children: [
-                        Expanded(
-                          child: Padding(
-                            padding: EdgeInsets.only(
-                              top: MediaQuery.paddingOf(context).top + 48,
-                            ),
-                            child: Center(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                Semantics(
+                  container: true,
+                  explicitChildNodes: true,
+                  sortKey: const OrdinalSortKey(1),
+                  child: Column(
+                    children: [
+                      SizedBox(height: constraints.maxHeight * 188 / 844),
+                      Expanded(
+                        child: Column(
+                          children: [
+                            Flexible(
                               child: ConstrainedBox(
                                 constraints: const BoxConstraints(
                                   maxWidth: 280,
@@ -64,11 +62,9 @@ class BabyQrView extends StatelessWidget {
                                 child: AspectRatio(
                                   aspectRatio: 1,
                                   child: LayoutBuilder(
-                                    builder: (context, constraints) {
+                                    builder: (context, box) {
                                       final quiet =
-                                          constraints.maxWidth *
-                                          4 /
-                                          (modules + 8);
+                                          box.maxWidth * 4 / (modules + 8);
                                       return Container(
                                         key: const Key('baby-qr'),
                                         padding: EdgeInsets.all(quiet),
@@ -104,46 +100,49 @@ class BabyQrView extends StatelessWidget {
                                 ),
                               ),
                             ),
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 48),
-                          child: withDisplayTextScale(
-                            context,
-                            BalancedText(
-                              l10n.babyQrTitle,
-                              textAlign: TextAlign.center,
-                              style: AppTextStyles.display(AppColors.inkDark)
-                                  .copyWith(height: 48 / 30),
+                            const SizedBox(height: 40),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 48,
+                              ),
+                              child: withDisplayTextScale(
+                                context,
+                                BalancedText(
+                                  l10n.babyQrTitle,
+                                  textAlign: TextAlign.center,
+                                  style: AppTextStyles.display(
+                                    AppColors.inkDark,
+                                  ).copyWith(height: 48 / 30),
+                                ),
+                              ),
                             ),
-                          ),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(24, 0, 24, bottom),
+                        child: SecondaryButton(
+                          label: l10n.hideQr,
+                          onPressed: onHide,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 40),
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(24, 0, 24, bottom),
-                    child: SecondaryButton(
-                      label: l10n.hideQr,
-                      onPressed: onHide,
-                    ),
+                ),
+                const EdgeRim(state: EdgeRimState.waiting),
+                PositionedDirectional(
+                  top: math.max(0, MediaQuery.paddingOf(context).top - 3),
+                  start: 26,
+                  child: RoundIconButton(
+                    glyph: rtl ? NunuGlyph.arrowRight : NunuGlyph.arrowLeft,
+                    semanticLabel: l10n.back,
+                    onPressed: onBack,
+                    sortKey: const OrdinalSortKey(0),
                   ),
-                ],
-              ),
-            ),
-            const EdgeRim(state: EdgeRimState.waiting),
-            PositionedDirectional(
-              top: math.max(0, MediaQuery.paddingOf(context).top - 3),
-              start: 26,
-              child: RoundIconButton(
-                glyph: rtl ? NunuGlyph.arrowRight : NunuGlyph.arrowLeft,
-                semanticLabel: l10n.back,
-                onPressed: onBack,
-                sortKey: const OrdinalSortKey(0),
-              ),
-            ),
-          ],
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
