@@ -5,6 +5,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/nunu_icons.dart';
 import '../../../../core/widgets/primary_button.dart';
+import '../../../../core/time/time_labels.dart';
 import '../../../../core/widgets/round_icon_button.dart';
 import '../../../session/domain/torch_state.dart';
 import '../bloc/live_state.dart';
@@ -17,19 +18,6 @@ bool liveFault(LiveStatus status) {
   return status == LiveStatus.lost ||
       status == LiveStatus.cameraStopped ||
       status == LiveStatus.microphoneStopped;
-}
-
-String liveTimer(Duration timer) {
-  final hours = timer.inHours;
-  final minutes = timer.inMinutes.remainder(60).toString().padLeft(2, '0');
-  final seconds = timer.inSeconds.remainder(60).toString().padLeft(2, '0');
-  return '$hours:$minutes:$seconds';
-}
-
-String liveClock(DateTime time) {
-  final hour = time.hour.toString().padLeft(2, '0');
-  final minute = time.minute.toString().padLeft(2, '0');
-  return '$hour:$minute';
 }
 
 double liveBottomPad(BuildContext context) {
@@ -150,7 +138,7 @@ class LiveStatusRow extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             Text(
-              liveTimer(state.timer),
+              timerLabel(state.timer),
               textDirection: TextDirection.ltr,
               style: AppTextStyles.timer(AppColors.white82).copyWith(
                 shadows: _rowShadow,
@@ -366,7 +354,7 @@ class LiveFaultBar extends StatelessWidget {
     final lost = state.status == LiveStatus.lost;
     final time = state.lastPictureTime;
     final message = lost && time != null
-        ? l10n.lastPicture(liveClock(time))
+        ? l10n.lastPicture(clockLabel(time))
         : l10n.checkBabyPhone;
     final pad = liveBottomPad(context);
     return Stack(

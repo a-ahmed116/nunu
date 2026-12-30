@@ -6,6 +6,7 @@ import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/always_dark.dart';
 import '../../../../core/widgets/edge_rim.dart';
 import '../../../../core/widgets/secondary_button.dart';
+import '../../../../core/time/time_labels.dart';
 import '../../../../core/widgets/video_surface.dart';
 import '../bloc/baby_state.dart';
 
@@ -93,7 +94,7 @@ class BabyLiveView extends StatelessWidget {
                     ),
                     const SizedBox(width: 12),
                     Text(
-                      _timer(state.timer),
+                      timerLabel(state.timer),
                       textDirection: TextDirection.ltr,
                       style: AppTextStyles.timer(AppColors.white),
                     ),
@@ -136,11 +137,4 @@ class BabyLiveView extends StatelessWidget {
       ),
     );
   }
-}
-
-String _timer(Duration timer) {
-  final hours = timer.inHours;
-  final minutes = timer.inMinutes.remainder(60).toString().padLeft(2, '0');
-  final seconds = timer.inSeconds.remainder(60).toString().padLeft(2, '0');
-  return '$hours:$minutes:$seconds';
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/time/time_labels.dart';
 import '../../domain/night_ribbon.dart';
 
 const double _designWidth = 308;
@@ -12,12 +13,6 @@ const double _axisLabelWidth = 56;
 double _slotX(int age, double width, TextDirection direction) {
   final fromStart = (_firstSlot + _pitch * age) * width / _designWidth;
   return direction == TextDirection.rtl ? fromStart : width - fromStart;
-}
-
-String clockLabel(DateTime time) {
-  final local = time.toLocal();
-  String two(int value) => value.toString().padLeft(2, '0');
-  return '${two(local.hour)}:${two(local.minute)}';
 }
 
 class LiveLogRibbon extends StatelessWidget {
