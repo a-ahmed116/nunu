@@ -139,6 +139,8 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
     final stream = snap.remoteStream;
     final pictureShown = identical(stream, _stream) && state.pictureShown;
     _stream = stream;
+    final pausedNow = status == LiveStatus.videoPaused;
+    final pausedWas = state.status == LiveStatus.videoPaused;
     emit(
       LiveState(
         status: status,
@@ -149,7 +151,9 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
         soundOn: snap.soundOn,
         torch: snap.torch,
         nightOn: snap.nightOn,
-        controlsVisible: faultNow && !faultWas ? true : state.controlsVisible,
+        controlsVisible: (faultNow && !faultWas) || (pausedNow && !pausedWas)
+            ? true
+            : state.controlsVisible,
         unseenEvents: unseen,
         log: LiveLog(
           minutes: [
@@ -164,7 +168,8 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
         alarmOn: snap.sirenNeeded,
         lastPictureTime:
             snap.link == LinkState.live &&
-                !snap.faults.contains(FaultKind.camera)
+                !snap.faults.contains(FaultKind.camera) &&
+                !snap.videoPaused
             ? clock.now()
             : state.lastPictureTime,
         inWindow: false,
@@ -189,6 +194,7 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
     }
     if (snap.link == LinkState.reconnecting) return LiveStatus.reconnecting;
     if (snap.crying) return LiveStatus.crying;
+    if (snap.videoPaused) return LiveStatus.videoPaused;
     return LiveStatus.quiet;
   }
 

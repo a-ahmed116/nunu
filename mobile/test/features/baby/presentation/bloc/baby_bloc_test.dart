@@ -124,6 +124,9 @@ class _FakeBaby implements BabySessionRepository {
   @override
   void setDimmed(bool value) => dimmed.add(value);
 
+  @override
+  void setInFront(bool inFront) {}
+
   void push({required int watching}) {
     _snapshot = BabySessionSnapshot(
       running: true,

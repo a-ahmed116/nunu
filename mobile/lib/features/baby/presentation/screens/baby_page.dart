@@ -37,7 +37,14 @@ class _BabyPageState extends State<BabyPage> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    final session = getIt<BabySessionRepository>();
+    if (state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused) {
+      session.setInFront(false);
+      return;
+    }
     if (state != AppLifecycleState.resumed) return;
+    session.setInFront(true);
     if (_bloc.state.phase == BabyPhase.blocked) {
       _bloc.add(const BabyEvent.started());
     }
@@ -64,8 +71,8 @@ class _BabyPageState extends State<BabyPage> with WidgetsBindingObserver {
         child: BlocBuilder<BabyBloc, BabyState>(
           builder: (context, state) {
             return PopScope(
-              canPop: state.phase != BabyPhase.live &&
-                  state.phase != BabyPhase.dim,
+              canPop:
+                  state.phase != BabyPhase.live && state.phase != BabyPhase.dim,
               child: BabyView(
                 state: state,
                 preview: state.phase == BabyPhase.live

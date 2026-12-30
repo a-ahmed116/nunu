@@ -36,6 +36,7 @@ class FakeParentSession implements ParentSessionRepository {
     ParentEndReason? reason,
     List<NightEvent> events = const [],
     bool crying = false,
+    bool videoPaused = false,
     Object? remoteStream = 'stream',
   }) {
     _snapshot = ParentSessionSnapshot(
@@ -56,6 +57,7 @@ class FakeParentSession implements ParentSessionRepository {
       minutes: const [],
       sessionId: 's',
       remoteStream: remoteStream,
+      videoPaused: videoPaused,
     );
     _snapshots.add(_snapshot);
   }
@@ -113,6 +115,7 @@ class FakeParentSession implements ParentSessionRepository {
       reason: _snapshot.endReason,
       events: _snapshot.events,
       crying: _snapshot.crying,
+      videoPaused: _snapshot.videoPaused,
       remoteStream: _snapshot.remoteStream,
     );
   }

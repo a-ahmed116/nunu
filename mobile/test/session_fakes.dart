@@ -165,6 +165,11 @@ class FakeCapture implements BabyCapture {
   }
 
   @override
+  Future<void> setVideoEnabled(bool enabled) async {
+    videoTrack?.enabled = enabled;
+  }
+
+  @override
   Future<void> close() async {
     closes += 1;
     final hold = holdClose;

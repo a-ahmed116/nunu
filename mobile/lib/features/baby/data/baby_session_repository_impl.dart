@@ -103,6 +103,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
   var _charging = false;
   var _level = 0.0;
   var _autoNight = true;
+  var _inFront = true;
   String _babyId = '';
   String _name = 'Nunu';
   String _qr = '';
@@ -196,6 +197,17 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
   void setDimmed(bool dimmed) => night.setDimmed(dimmed);
 
   @override
+  void setInFront(bool inFront) {
+    if (_inFront == inFront) return;
+    _inFront = inFront;
+    unawaited(() async {
+      await camera.setPaused(!inFront);
+      _broadcastStatus();
+    }());
+    _broadcastStatus();
+  }
+
+  @override
   Future<void> end() async {
     if (!_running && _server == null && parents.isEmpty) return;
     _generation += 1;
@@ -274,6 +286,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
   }
 
   bool _cameraOk(BabyParent parent) {
+    if (camera.paused) return true;
     if (camera.cameraOk) return true;
     if (capture.current == null) return false;
     return !_settled(parent);
@@ -297,6 +310,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
         night: night.state.nightOn,
         nightAuto: _autoNight,
         crying: crying,
+        paused: camera.paused,
       );
 
   void _onCommand(BabyParent parent, PeerMessage message) {
@@ -329,6 +343,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
         babyEvents.addCry(parents.all, score);
         unawaited(babyEvents.emitCry(parents.all));
       case MotionMeasured(:final share):
+        if (camera.paused) break;
         babyEvents.addMotion(parents.all, share);
         unawaited(babyEvents.emitMotion(parents.connected));
       case LumaMeasured(:final mean):

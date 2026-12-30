@@ -76,7 +76,8 @@ class _LiveScreen extends StatelessWidget {
     final pictureDim = switch (state.status) {
       LiveStatus.lost ||
       LiveStatus.cameraStopped ||
-      LiveStatus.microphoneStopped => 0.75,
+      LiveStatus.microphoneStopped ||
+      LiveStatus.videoPaused => 0.75,
       LiveStatus.reconnecting => 0.45,
       _ => 0.0,
     };
@@ -104,7 +105,9 @@ class _LiveScreen extends StatelessWidget {
         ),
         if (pictureDim > 0)
           IgnorePointer(
-            child: ColoredBox(color: Colors.black.withValues(alpha: pictureDim)),
+            child: ColoredBox(
+              color: Colors.black.withValues(alpha: pictureDim),
+            ),
           ),
         if (!clean) const IgnorePointer(child: LiveScrims()),
         IgnorePointer(

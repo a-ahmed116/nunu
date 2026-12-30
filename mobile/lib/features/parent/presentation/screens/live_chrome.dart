@@ -95,16 +95,16 @@ class LiveStatusRow extends StatelessWidget {
         ? const TextScaler.linear(1.15)
         : MediaQuery.textScalerOf(context);
     final word = switch (state.status) {
-      LiveStatus.quiet =>
-        state.pictureShown ? l10n.quiet : l10n.connecting,
+      LiveStatus.quiet => state.pictureShown ? l10n.quiet : l10n.connecting,
       LiveStatus.crying => l10n.crying,
       LiveStatus.reconnecting => l10n.reconnecting,
       LiveStatus.lost => l10n.lost,
       LiveStatus.cameraStopped => l10n.cameraStopped,
       LiveStatus.microphoneStopped => l10n.microphoneStopped,
+      LiveStatus.videoPaused => l10n.videoPaused,
     };
     final wordColor = switch (state.status) {
-      LiveStatus.crying => AppColors.amberDark,
+      LiveStatus.crying || LiveStatus.videoPaused => AppColors.amberDark,
       LiveStatus.lost ||
       LiveStatus.cameraStopped ||
       LiveStatus.microphoneStopped => AppColors.redDark,
@@ -132,18 +132,16 @@ class LiveStatusRow extends StatelessWidget {
                 word,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppTextStyles.status(wordColor).copyWith(
-                  shadows: _rowShadow,
-                ),
+                style: AppTextStyles.status(wordColor)
+                    .copyWith(shadows: _rowShadow),
               ),
             ),
             const SizedBox(width: 12),
             Text(
               timerLabel(state.timer),
               textDirection: TextDirection.ltr,
-              style: AppTextStyles.timer(AppColors.white82).copyWith(
-                shadows: _rowShadow,
-              ),
+              style: AppTextStyles.timer(AppColors.white82)
+                  .copyWith(shadows: _rowShadow),
             ),
             if (showBattery) ...[
               const SizedBox(width: 12),
@@ -156,9 +154,8 @@ class LiveStatusRow extends StatelessWidget {
               Text(
                 '${state.battery!.round()}%',
                 textDirection: TextDirection.ltr,
-                style: AppTextStyles.timer(batteryColor).copyWith(
-                  shadows: _rowShadow,
-                ),
+                style: AppTextStyles.timer(batteryColor)
+                    .copyWith(shadows: _rowShadow),
               ),
             ],
           ],
@@ -193,11 +190,7 @@ class LiveCloseButton extends StatelessWidget {
 }
 
 class LiveHandle extends StatelessWidget {
-  const LiveHandle({
-    super.key,
-    required this.unseen,
-    required this.onOpen,
-  });
+  const LiveHandle({super.key, required this.unseen, required this.onOpen});
 
   final bool unseen;
   final VoidCallback onOpen;
@@ -280,7 +273,9 @@ class LiveControls extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final centreFromBottom = liveBottomPad(context) + 48;
     final reconnecting = state.status == LiveStatus.reconnecting;
-    final flashReady = state.torch != TorchState.none;
+    final flashReady =
+        state.torch != TorchState.none &&
+        state.status != LiveStatus.videoPaused;
     return Positioned(
       left: 0,
       right: 0,
@@ -292,9 +287,7 @@ class LiveControls extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             RoundIconButton(
-              glyph: state.soundOn
-                  ? NunuGlyph.speaker
-                  : NunuGlyph.speakerMuted,
+              glyph: state.soundOn ? NunuGlyph.speaker : NunuGlyph.speakerMuted,
               semanticLabel: l10n.sound,
               onPressed: reconnecting ? null : onSound,
               size: 60,
@@ -361,10 +354,8 @@ class LiveFaultBar extends StatelessWidget {
             textAlign: TextAlign.center,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: AppTextStyles.body(AppColors.cream).copyWith(
-              height: 28 / 17,
-              shadows: _rowShadow,
-            ),
+            style: AppTextStyles.body(AppColors.cream)
+                .copyWith(height: 28 / 17, shadows: _rowShadow),
           ),
         ),
         if (state.alarmOn)

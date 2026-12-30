@@ -3,6 +3,7 @@ class CaptureTrack {
 
   final String id;
   var stopped = false;
+  var enabled = true;
 }
 
 class CapturedMedia {
@@ -27,5 +28,6 @@ abstract interface class BabyCapture {
   Future<CapturedMedia> open();
   Future<bool> hasTorch();
   Future<bool> setTorch(bool on);
+  Future<void> setVideoEnabled(bool enabled);
   Future<void> close();
 }

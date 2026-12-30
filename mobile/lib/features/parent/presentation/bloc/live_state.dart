@@ -13,6 +13,7 @@ enum LiveStatus {
   lost,
   cameraStopped,
   microphoneStopped,
+  videoPaused,
 }
 
 enum LiveOverlay { none, sheet, confirm }

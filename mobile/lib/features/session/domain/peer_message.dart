@@ -23,6 +23,7 @@ sealed class PeerMessage with _$PeerMessage {
     required bool night,
     required bool nightAuto,
     required bool crying,
+    @Default(false) bool paused,
   }) = StatusMessage;
 
   const factory PeerMessage.level({required double v}) = LevelMessage;

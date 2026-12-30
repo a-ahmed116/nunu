@@ -84,6 +84,12 @@ class WebrtcBabyCapture implements BabyCapture {
   }
 
   @override
+  Future<void> setVideoEnabled(bool enabled) async {
+    final track = _current?.videoTrack;
+    if (track is MediaStreamTrack) track.enabled = enabled;
+  }
+
+  @override
   Future<void> close() async {
     final video = _videoStream;
     final audio = _audioStream;

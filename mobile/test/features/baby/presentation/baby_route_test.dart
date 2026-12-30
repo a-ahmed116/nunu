@@ -131,6 +131,9 @@ class _FakeBaby implements BabySessionRepository {
 
   @override
   void setDimmed(bool dimmed) {}
+
+  @override
+  void setInFront(bool inFront) {}
 }
 
 class _MemorySettings implements SettingsRepository {

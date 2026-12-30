@@ -74,6 +74,7 @@
   "lost": "Connection lost",
   "cameraStopped": "Camera stopped",
   "microphoneStopped": "Microphone stopped",
+  "videoPaused": "Video paused",
   "lastPicture": "Last picture {time} · Check the Wi-Fi",
   "@lastPicture": {
     "placeholders": {

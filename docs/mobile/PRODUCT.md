@@ -127,7 +127,7 @@ Language, theme (auto, dark, light), crying sensitivity (default medium), moveme
 
 ## Known limits, stated plainly
 
-- iPhone baby phone: iOS stops the camera when the app leaves the screen or the phone is locked. The parent hears the alarm. The app keeps the screen on by itself.
+- iPhone baby phone: when the app leaves the screen or the phone is locked, the video pauses. Sound, crying alerts, battery and the connection keep working. This is not a fault: no siren and no red. The parent sees "الصورة متوقفة مؤقتًا" / "Video paused". The app keeps the screen on by itself while it is in front.
 - Both phones must be on the same network, and the router must let devices see each other. Guest networks often do not.
 - The mobile app and the web app do not connect to each other.
 - There is no push service. If the system kills the parent app, there is no alert. The app stays alive with a foreground service (Android) and background audio (iPhone) during a session.

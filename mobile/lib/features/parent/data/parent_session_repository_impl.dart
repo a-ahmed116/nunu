@@ -32,25 +32,25 @@ class ParentSessionRepositoryImpl implements ParentSessionRepository {
     required this.alerts,
     SessionClientFactory? clientFactory,
     AppSettings? settings,
-  })  : settings = settings ?? AppSettings.defaults(),
-        connection = ParentConnection(
-          clock: clock,
-          discovery: discovery,
-          mediaFactory: mediaFactory,
-          clientFactory: clientFactory ?? SessionClient.new,
-        ),
-        alarms = ParentAlarms(
-          clock: clock,
-          native: native,
-          alerts: alerts,
-          settings: settings,
-        ),
-        timer = ConnectionTimer(clock),
-        log = NightLog(),
-        protocol = ControlProtocol(
-          CommandLimiter(clock),
-          side: ControlSide.parent,
-        ) {
+  }) : settings = settings ?? AppSettings.defaults(),
+       connection = ParentConnection(
+         clock: clock,
+         discovery: discovery,
+         mediaFactory: mediaFactory,
+         clientFactory: clientFactory ?? SessionClient.new,
+       ),
+       alarms = ParentAlarms(
+         clock: clock,
+         native: native,
+         alerts: alerts,
+         settings: settings,
+       ),
+       timer = ConnectionTimer(clock),
+       log = NightLog(),
+       protocol = ControlProtocol(
+         CommandLimiter(clock),
+         side: ControlSide.parent,
+       ) {
     connection.onSignal = (message) {
       unawaited(_onSignal(message));
     };
@@ -95,6 +95,7 @@ class ParentSessionRepositoryImpl implements ParentSessionRepository {
   var _nightOn = false;
   var _nightAuto = true;
   var _soundOn = true;
+  var _videoPaused = false;
 
   @override
   Stream<ParentSessionSnapshot> get snapshots => _snapshots.stream;
@@ -147,6 +148,7 @@ class ParentSessionRepositoryImpl implements ParentSessionRepository {
     _torch = TorchState.none;
     _nightOn = false;
     _nightAuto = true;
+    _videoPaused = false;
     _level.value = 0;
     alarms.start();
     await guardNativeVoid(
@@ -305,6 +307,7 @@ class ParentSessionRepositoryImpl implements ParentSessionRepository {
       _torch = message.torch;
       _nightOn = message.night;
       _nightAuto = message.nightAuto;
+      _videoPaused = message.paused;
       if (message.crying) {
         if (!_crying) {
           _cryingUntil = clock.uptime() + const Duration(seconds: 10);
@@ -313,7 +316,10 @@ class ParentSessionRepositoryImpl implements ParentSessionRepository {
       } else if (_cryingUntil == null || clock.uptime() >= _cryingUntil!) {
         _crying = false;
       }
-      alarms.receiveStatus(camera: message.camera, mic: message.mic);
+      alarms.receiveStatus(
+        camera: message.paused || message.camera,
+        mic: message.mic,
+      );
       unawaited(alarms.onBattery(message.battery, message.charging));
       emit();
       return;
@@ -376,6 +382,7 @@ class ParentSessionRepositoryImpl implements ParentSessionRepository {
       minutes: log.minutes,
       sessionId: connection.sessionId,
       remoteStream: connection.media?.remoteStream,
+      videoPaused: _videoPaused,
     );
     if (!_snapshots.isClosed) _snapshots.add(_snapshot);
   }

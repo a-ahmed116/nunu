@@ -20,6 +20,14 @@ void main() {
     expect(parsed, message);
   });
 
+  test('status without paused reads as false', () {
+    final parsed = parsePeerMessage(
+      '{"t":"status","battery":0.5,"charging":false,"camera":true,"mic":true,"torch":"off","night":false,"nightAuto":true,"crying":false}',
+    );
+    expect(parsed, isA<StatusMessage>());
+    expect((parsed! as StatusMessage).paused, isFalse);
+  });
+
   test('level round-trips', () {
     const message = PeerMessage.level(v: 0.4);
     expect(parsePeerMessage(message.encode()), message);

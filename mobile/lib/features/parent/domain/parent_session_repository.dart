@@ -30,6 +30,7 @@ class ParentSessionSnapshot {
     required this.minutes,
     required this.sessionId,
     required this.remoteStream,
+    this.videoPaused = false,
   });
 
   final ParentPhase phase;
@@ -49,6 +50,7 @@ class ParentSessionSnapshot {
   final List<NightLogMinute> minutes;
   final String? sessionId;
   final Object? remoteStream;
+  final bool videoPaused;
 
   static const idle = ParentSessionSnapshot(
     phase: ParentPhase.idle,
@@ -68,6 +70,7 @@ class ParentSessionSnapshot {
     minutes: [],
     sessionId: null,
     remoteStream: null,
+    videoPaused: false,
   );
 
   bool get connecting => phase == ParentPhase.connecting;
