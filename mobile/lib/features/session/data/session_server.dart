@@ -59,6 +59,7 @@ class SessionServer {
   final Map<String, _HeldSession> _sessions = {};
   final _messages = StreamController<SessionInbound>.broadcast();
   final _left = StreamController<SessionLeft>.broadcast();
+  final _forgotten = StreamController<String>.broadcast();
   Timer? _helloTimer;
   int _pending = 0;
   int _generation = 0;
@@ -66,6 +67,7 @@ class SessionServer {
 
   Stream<SessionInbound> get messages => _messages.stream;
   Stream<SessionLeft> get left => _left.stream;
+  Stream<String> get forgotten => _forgotten.stream;
   int get port => _server?.port ?? 0;
   int get clientCount => _clients.length;
   int get sessionCount => _sessions.length;
@@ -291,7 +293,8 @@ class SessionServer {
   }
 
   void _forget(String sessionId) {
-    _sessions.remove(sessionId);
+    if (_sessions.remove(sessionId) == null) return;
+    if (!_forgotten.isClosed) _forgotten.add(sessionId);
   }
 
   bool _isConnectedSession(String sessionId) {

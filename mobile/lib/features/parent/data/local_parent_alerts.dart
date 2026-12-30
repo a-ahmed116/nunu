@@ -44,7 +44,7 @@ class LocalParentAlerts implements ParentAlerts {
   }
 
   @override
-  Future<void> notify(ParentAlertKind kind) async {
+  Future<void> notify(ParentAlertKind kind, String body) async {
     if (!_ready) await prepare();
     final fault = kind == ParentAlertKind.fault;
     final id = _id;
@@ -52,13 +52,7 @@ class LocalParentAlerts implements ParentAlerts {
     await _plugin.show(
       id: id,
       title: 'Nunu',
-      body: switch (kind) {
-        ParentAlertKind.cry => 'Crying',
-        ParentAlertKind.move => 'Movement',
-        ParentAlertKind.wake => 'May be awake',
-        ParentAlertKind.battery => 'Battery',
-        ParentAlertKind.fault => 'Connection lost',
-      },
+      body: body,
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           fault ? 'faults' : 'alerts',

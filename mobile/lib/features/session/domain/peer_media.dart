@@ -5,7 +5,9 @@ abstract interface class PeerMedia {
   Stream<void> get gathering;
   bool get gatheringDone;
   bool get channelOpen;
+  Stream<bool> get channelOpenChanges;
   Stream<String> get channelMessages;
+  Object? get remoteStream;
 
   Future<void> openBaby();
   Future<void> openParent();
@@ -17,5 +19,6 @@ abstract interface class PeerMedia {
   Future<void> applySenderLimits();
   Future<void> sendChannel(String text);
   Future<void> replaceVideoTrack(Object track, Object stream);
+  Future<void> setRemoteAudioEnabled(bool enabled);
   Future<void> close();
 }

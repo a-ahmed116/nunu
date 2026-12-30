@@ -1,16 +1,21 @@
+import 'package:flutter/foundation.dart';
+
 import '../../session/domain/fault_kind.dart';
 import '../../session/domain/link_state.dart';
 import '../../session/domain/nearby_phone.dart';
 import '../../session/domain/night_event.dart';
 import '../../session/domain/torch_state.dart';
-import '../domain/night_log.dart';
+import 'night_log.dart';
+
+enum ParentPhase { idle, connecting, live, unreachable, ended }
+
+enum ParentEndReason { user, bye, babyEnd, lost, full, version }
 
 class ParentSessionSnapshot {
   const ParentSessionSnapshot({
+    required this.phase,
     required this.link,
-    required this.connecting,
-    required this.unreachable,
-    required this.endedClean,
+    required this.endReason,
     required this.faults,
     required this.sirenNeeded,
     required this.crying,
@@ -19,17 +24,17 @@ class ParentSessionSnapshot {
     required this.torch,
     required this.nightOn,
     required this.nightAuto,
-    required this.level,
+    required this.soundOn,
     required this.timer,
     required this.events,
     required this.minutes,
     required this.sessionId,
+    required this.remoteStream,
   });
 
+  final ParentPhase phase;
   final LinkState link;
-  final bool connecting;
-  final bool unreachable;
-  final bool endedClean;
+  final ParentEndReason? endReason;
   final List<FaultKind> faults;
   final bool sirenNeeded;
   final bool crying;
@@ -38,17 +43,17 @@ class ParentSessionSnapshot {
   final TorchState torch;
   final bool nightOn;
   final bool nightAuto;
-  final double level;
+  final bool soundOn;
   final Duration timer;
   final List<NightEvent> events;
   final List<NightLogMinute> minutes;
   final String? sessionId;
+  final Object? remoteStream;
 
   static const idle = ParentSessionSnapshot(
+    phase: ParentPhase.idle,
     link: LinkState.connecting,
-    connecting: false,
-    unreachable: false,
-    endedClean: false,
+    endReason: null,
     faults: [],
     sirenNeeded: false,
     crying: false,
@@ -57,24 +62,43 @@ class ParentSessionSnapshot {
     torch: TorchState.none,
     nightOn: false,
     nightAuto: true,
-    level: 0,
+    soundOn: true,
     timer: Duration.zero,
     events: [],
     minutes: [],
     sessionId: null,
+    remoteStream: null,
   );
+
+  bool get connecting => phase == ParentPhase.connecting;
+  bool get unreachable => phase == ParentPhase.unreachable;
+  bool get endedClean =>
+      phase == ParentPhase.ended &&
+      (endReason == ParentEndReason.user ||
+          endReason == ParentEndReason.bye ||
+          endReason == ParentEndReason.babyEnd);
 }
 
 abstract interface class ParentSessionRepository {
   Stream<ParentSessionSnapshot> get snapshots;
   ParentSessionSnapshot get snapshot;
+  ValueListenable<double> get level;
   Stream<List<NearbyPhone>> get phones;
 
   Future<void> startFind();
   Future<void> connect(NearbyPhone phone);
   Future<void> setTorch(bool on);
   Future<void> setNight(bool on);
+  Future<void> setSound(bool on);
+  Future<void> applySettings();
   Future<void> stopAlarm();
+  Future<void> attachWindow({
+    required String remoteTrackId,
+    required bool autoEnter,
+    required int width,
+    required int height,
+  });
+  Future<void> setWindowRimLost(bool lost);
   void setAppInFront(bool inFront);
   Future<void> end();
 }

@@ -14,9 +14,14 @@ class WebrtcPeerMedia implements PeerMedia {
   final _ice = StreamController<PeerIce>.broadcast();
   final _gathering = StreamController<void>.broadcast();
   final _channelMessages = StreamController<String>.broadcast();
+  final _channelOpenChanges = StreamController<bool>.broadcast();
   bool _gatheringDone = false;
+  MediaStream? _remoteStream;
 
   RTCPeerConnection? get connection => _pc;
+
+  @override
+  Object? get remoteStream => _remoteStream;
 
   @override
   Stream<PeerIce> get ice => _ice.stream;
@@ -33,6 +38,9 @@ class WebrtcPeerMedia implements PeerMedia {
 
   @override
   Stream<String> get channelMessages => _channelMessages.stream;
+
+  @override
+  Stream<bool> get channelOpenChanges => _channelOpenChanges.stream;
 
   @override
   Future<void> openBaby() async {
@@ -124,6 +132,16 @@ class WebrtcPeerMedia implements PeerMedia {
   }
 
   @override
+  Future<void> setRemoteAudioEnabled(bool enabled) async {
+    final stream = _remoteStream;
+    if (stream == null) return;
+    for (final track in stream.getAudioTracks()) {
+      track.enabled = true;
+      await Helper.setVolume(enabled ? 1 : 0, track);
+    }
+  }
+
+  @override
   Future<void> replaceVideoTrack(Object track, Object stream) async {
     final pc = _pc;
     if (pc == null || track is! MediaStreamTrack || stream is! MediaStream) {
@@ -146,6 +164,8 @@ class WebrtcPeerMedia implements PeerMedia {
     await _ice.close();
     await _gathering.close();
     await _channelMessages.close();
+    await _channelOpenChanges.close();
+    _remoteStream = null;
   }
 
   void _bindChannel(RTCDataChannel open) {
@@ -153,6 +173,17 @@ class WebrtcPeerMedia implements PeerMedia {
       if (message.isBinary) return;
       if (!_channelMessages.isClosed) _channelMessages.add(message.text);
     };
+    open.onDataChannelState = (state) {
+      if (!_channelOpenChanges.isClosed) {
+        _channelOpenChanges.add(
+          state == RTCDataChannelState.RTCDataChannelOpen,
+        );
+      }
+    };
+    if (open.state == RTCDataChannelState.RTCDataChannelOpen &&
+        !_channelOpenChanges.isClosed) {
+      _channelOpenChanges.add(true);
+    }
   }
 
   Future<void> _open() async {
@@ -182,6 +213,10 @@ class WebrtcPeerMedia implements PeerMedia {
     _pc!.onDataChannel = (incoming) {
       channel = incoming;
       _bindChannel(incoming);
+    };
+    _pc!.onTrack = (event) {
+      if (event.streams.isEmpty) return;
+      _remoteStream = event.streams.first;
     };
   }
 }

@@ -13,7 +13,6 @@ class FakeNative implements NunuNative {
   final _events = StreamController<NativeEvent>.broadcast();
   final plays = <NunuSound>[];
   var sirenStops = 0;
-  var throwOnPlay = false;
 
   @override
   Stream<NativeEvent> get events => _events.stream;
@@ -76,7 +75,6 @@ class FakeNative implements NunuNative {
 
   @override
   Future<void> play(NunuSound sound) async {
-    if (throwOnPlay) throw StateError('native');
     plays.add(sound);
   }
 
@@ -101,21 +99,58 @@ class FakeNative implements NunuNative {
 }
 
 class FakeCapture implements BabyCapture {
+  FakeCapture({this.openDelay = Duration.zero});
+
+  final Duration openDelay;
   CapturedMedia? _current;
   var torch = false;
   var opens = 0;
+  var videoSwaps = 0;
+  CaptureTrack? audioTrack;
+  CaptureTrack? videoTrack;
+  final stoppedTracks = <String>[];
 
   @override
   CapturedMedia? get current => _current;
 
+  Future<void> _delay() async {
+    if (openDelay > Duration.zero) {
+      await Future<void>.delayed(openDelay);
+    }
+  }
+
   @override
   Future<CapturedMedia> open({int fps = 24}) async {
     opens += 1;
-    _current = const CapturedMedia(
-      stream: 'stream',
-      videoTrackId: 'video',
-      audioTrackId: 'audio',
-      videoTrack: 'track',
+    await _delay();
+    audioTrack = CaptureTrack('audio-$opens');
+    videoTrack = CaptureTrack('video-$opens');
+    _current = CapturedMedia(
+      stream: 'stream-$opens',
+      videoTrackId: videoTrack!.id,
+      audioTrackId: audioTrack!.id,
+      videoTrack: videoTrack,
+      audioTrack: audioTrack,
+    );
+    return _current!;
+  }
+
+  @override
+  Future<CapturedMedia> swapVideo({required int fps}) async {
+    videoSwaps += 1;
+    await _delay();
+    final old = videoTrack;
+    videoTrack = CaptureTrack('video-swap-$videoSwaps');
+    if (old != null) {
+      old.stopped = true;
+      stoppedTracks.add(old.id);
+    }
+    _current = CapturedMedia(
+      stream: 'stream-video-$videoSwaps',
+      videoTrackId: videoTrack!.id,
+      audioTrackId: audioTrack?.id,
+      videoTrack: videoTrack,
+      audioTrack: audioTrack,
     );
     return _current!;
   }
@@ -131,6 +166,8 @@ class FakeCapture implements BabyCapture {
 
   @override
   Future<void> close() async {
+    audioTrack?.stopped = true;
+    videoTrack?.stopped = true;
     _current = null;
     torch = false;
   }
@@ -139,10 +176,10 @@ class FakeCapture implements BabyCapture {
 class FakeDiscovery implements DiscoveryRepository {
   FakeDiscovery({this.addresses = const ['127.0.0.1']});
 
+  static var _nextId = 0;
   final List<String> addresses;
   final _phones = StreamController<List<NearbyPhone>>.broadcast();
   final _faults = StreamController<DiscoveryFault?>.broadcast();
-  var _id = 0;
 
   @override
   Stream<List<NearbyPhone>> get phones => _phones.stream;
@@ -161,8 +198,8 @@ class FakeDiscovery implements DiscoveryRepository {
 
   @override
   String newId() {
-    _id += 1;
-    return 'id${_id.toString().padLeft(14, '0')}xxxx';
+    _nextId += 1;
+    return 'id${_nextId.toString().padLeft(14, '0')}xxxx';
   }
 
   @override
@@ -205,14 +242,14 @@ class FakeDiscovery implements DiscoveryRepository {
 }
 
 class FakeAlerts implements ParentAlerts {
-  final notices = <ParentAlertKind>[];
+  final notices = <String>[];
 
   @override
   Future<void> prepare() async {}
 
   @override
-  Future<void> notify(ParentAlertKind kind) async {
-    notices.add(kind);
+  Future<void> notify(ParentAlertKind kind, String body) async {
+    notices.add(body);
   }
 }
 
@@ -223,11 +260,12 @@ class LinkedMedia implements PeerMedia {
   final _ice = StreamController<PeerIce>.broadcast();
   final _gathering = StreamController<void>.broadcast();
   final _channel = StreamController<String>.broadcast();
+  final _open = StreamController<bool>.broadcast();
   var _gatheringDone = false;
   var _channelOpen = false;
   var _closed = false;
   String _sdp = 'v=0';
-  final sent = <String>[];
+  var muteRemote = false;
 
   @override
   Stream<PeerIce> get ice => _ice.stream;
@@ -242,11 +280,18 @@ class LinkedMedia implements PeerMedia {
   bool get channelOpen => _channelOpen;
 
   @override
+  Stream<bool> get channelOpenChanges => _open.stream;
+
+  @override
   Stream<String> get channelMessages => _channel.stream;
+
+  @override
+  Object? get remoteStream => 'remote';
 
   void goLive() {
     if (_closed) return;
     _channelOpen = true;
+    if (!_open.isClosed) _open.add(true);
     _ice.add(PeerIce.connected);
   }
 
@@ -293,14 +338,22 @@ class LinkedMedia implements PeerMedia {
 
   @override
   Future<void> sendChannel(String text) async {
-    sent.add(text);
     final other = peer;
     if (other == null || other._closed || !_channelOpen) return;
     other._channel.add(text);
   }
 
   @override
-  Future<void> replaceVideoTrack(Object track, Object stream) async {}
+  Future<void> replaceVideoTrack(Object track, Object stream) async {
+    lastVideo = track;
+  }
+
+  Object? lastVideo;
+
+  @override
+  Future<void> setRemoteAudioEnabled(bool enabled) async {
+    muteRemote = !enabled;
+  }
 
   void completeGathering() {
     _gatheringDone = true;
@@ -314,6 +367,7 @@ class LinkedMedia implements PeerMedia {
     if (!_ice.isClosed) await _ice.close();
     if (!_gathering.isClosed) await _gathering.close();
     if (!_channel.isClosed) await _channel.close();
+    if (!_open.isClosed) await _open.close();
   }
 }
 
@@ -324,17 +378,23 @@ class MediaPairing {
   LinkedMedia baby() {
     final media = LinkedMedia();
     babies.add(media);
+    _pair();
     return media;
   }
 
   LinkedMedia parent() {
     final media = LinkedMedia();
     parents.add(media);
-    if (babies.length >= parents.length) {
-      final baby = babies[parents.length - 1];
-      baby.peer = media;
-      media.peer = baby;
-    }
+    _pair();
     return media;
+  }
+
+  void _pair() {
+    final count =
+        babies.length < parents.length ? babies.length : parents.length;
+    for (var i = 0; i < count; i++) {
+      babies[i].peer = parents[i];
+      parents[i].peer = babies[i];
+    }
   }
 }

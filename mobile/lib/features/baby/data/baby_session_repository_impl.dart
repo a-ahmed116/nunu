@@ -1,36 +1,30 @@
 import 'dart:async';
 
-import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:nunu_native/nunu_native.dart';
 
 import '../../../core/time/clock.dart';
 import '../../session/data/native_guard.dart';
 import '../../session/data/session_server.dart';
-import '../../session/domain/command_limiter.dart';
-import '../../session/domain/control_protocol.dart';
 import '../../session/domain/discovery_repository.dart';
 import '../../session/domain/event_kind.dart';
-import '../../session/domain/peer_link.dart';
-import '../../session/domain/peer_media.dart';
 import '../../session/domain/peer_media_factory.dart';
 import '../../session/domain/peer_message.dart';
-import '../../session/domain/sensitivity_level.dart';
 import '../../session/domain/session_message.dart';
 import '../../session/domain/torch_state.dart';
 import '../domain/baby_session_repository.dart';
 import '../domain/cry_judge.dart';
-import '../domain/motion_judge.dart';
-import '../domain/night_decider.dart';
 import '../domain/scene_quiet.dart';
 import '../domain/wake_judge.dart';
+import 'baby_camera.dart';
 import 'baby_capture.dart';
+import 'baby_parent.dart';
+import 'night_control.dart';
 
-const Duration torchLimit = Duration(seconds: 60);
-const Duration dropHold = Duration(minutes: 10);
 const Duration statusEvery = Duration(seconds: 2);
 const Duration cryTickEvery = Duration(milliseconds: 500);
 
 typedef SessionServerFactory = SessionServer Function(String deviceName);
+typedef MediaAllowed = Future<bool> Function();
 
 class BabySessionRepositoryImpl implements BabySessionRepository {
   BabySessionRepositoryImpl({
@@ -41,9 +35,17 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     required this.mediaFactory,
     required this.cryPlatform,
     SessionServerFactory? serverFactory,
-  })  : serverFactory = serverFactory ??
-            ((name) => SessionServer(deviceName: name)),
-        _scene = SceneQuiet(clock);
+    MediaAllowed? mediaAllowed,
+  })  : serverFactory =
+            serverFactory ?? ((name) => SessionServer(deviceName: name)),
+        mediaAllowed = mediaAllowed ?? _alwaysAllowed,
+        _scene = SceneQuiet(clock),
+        camera = BabyCamera(clock: clock, capture: capture, native: native) {
+    night = NightControl(clock: clock, native: native, camera: camera);
+    camera.onVideoSwapped = _replaceVideo;
+    camera.onChange = _broadcastStatus;
+    night.onChange = emit;
+  }
 
   final Clock clock;
   final NunuNative native;
@@ -52,41 +54,36 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
   final PeerMediaFactory mediaFactory;
   final CryPlatform cryPlatform;
   final SessionServerFactory serverFactory;
+  final MediaAllowed mediaAllowed;
+  final SceneQuiet _scene;
+  final BabyCamera camera;
+  late final NightControl night;
+  late WakeJudge _wake;
 
   final _snapshots = StreamController<BabySessionSnapshot>.broadcast();
   BabySessionSnapshot _snapshot = BabySessionSnapshot.idle;
-  final Map<String, _BabyParent> _parents = {};
-  final SceneQuiet _scene;
-  late NightDecider _night;
-  late WakeJudge _wake;
+  final Map<String, BabyParent> _parents = {};
   SessionServer? _server;
   StreamSubscription<SessionInbound>? _messages;
   StreamSubscription<SessionLeft>? _left;
+  StreamSubscription<String>? _forgotten;
   StreamSubscription<NativeEvent>? _nativeEvents;
   Timer? _statusTimer;
   Timer? _levelTimer;
   Timer? _cryTimer;
-  Timer? _torchTimer;
   int _generation = 0;
   var _running = false;
-  var _torchOn = false;
-  var _torchAvailable = false;
-  var _cameraOk = true;
-  var _micOk = true;
   double? _battery;
   var _charging = false;
   var _level = 0.0;
   var _autoNight = true;
-  var _eventId = 0;
-  DateTime? _sessionStart;
-  final _cryWas = <String, bool>{};
-  final _moveWas = <String, bool>{};
   var _wakeWas = false;
   String _babyId = '';
   String _name = 'Nunu';
   String _qr = '';
   int _port = 0;
-  var _nightTrack = false;
+
+  static Future<bool> _alwaysAllowed() async => true;
 
   @override
   Stream<BabySessionSnapshot> get snapshots => _snapshots.stream;
@@ -98,29 +95,21 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
   Future<void> start() async {
     if (_running) return;
     final generation = ++_generation;
-    _night = NightDecider(clock);
+    if (!await mediaAllowed()) return;
+    if (generation != _generation) return;
     _wake = WakeJudge(clock, scene: _scene);
     _running = true;
-    _cameraOk = true;
-    _micOk = true;
-    _torchOn = false;
-    _sessionStart = clock.now();
-    _eventId = 0;
     await guardNativeVoid(() => native.setKeepScreenOn(true));
-    await guardNativeVoid(
-      () => native.startService(role: MonitorRole.baby, title: 'Nunu'),
-    );
+    if (!await _stillStarting(generation)) return;
     await guardNativeVoid(() => native.watchBattery(true));
+    if (!await _stillStarting(generation)) return;
     _nativeEvents = native.events.listen(_onNative);
     _name = await discovery.deviceName();
-    if (!_alive(generation)) return;
+    if (!await _stillStarting(generation)) return;
     final server = serverFactory(_name);
     _server = server;
     await server.start();
-    if (!_alive(generation)) {
-      await server.stop();
-      return;
-    }
+    if (!await _stillStarting(generation)) return;
     _port = server.port;
     _babyId = discovery.newId();
     _messages = server.messages.listen((inbound) {
@@ -129,17 +118,27 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     _left = server.left.listen((left) {
       unawaited(_onLeft(left));
     });
+    _forgotten = server.forgotten.listen((sessionId) {
+      unawaited(_dropParent(sessionId));
+    });
     await _refreshQr();
+    if (!await _stillStarting(generation)) return;
     await discovery.startBroadcast(
       id: _babyId,
       name: _name,
       port: _port,
       busy: false,
     );
+    if (!await _stillStarting(generation)) return;
+    await guardNativeVoid(
+      () => native.startService(role: MonitorRole.baby, title: 'Nunu'),
+    );
+    if (!await _stillStarting(generation)) return;
     _statusTimer = clock.periodic(statusEvery, _broadcastStatus);
-    _levelTimer = clock.periodic(const Duration(milliseconds: 200), _broadcastLevel);
+    _levelTimer =
+        clock.periodic(const Duration(milliseconds: 200), _broadcastLevel);
     _cryTimer = clock.periodic(cryTickEvery, _tickCries);
-    _emit();
+    emit();
   }
 
   @override
@@ -147,8 +146,8 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     if (!_running && _server == null && _parents.isEmpty) return;
     _generation += 1;
     _running = false;
-    for (final parent in List<_BabyParent>.from(_parents.values)) {
-      await _sendControl(parent, const PeerMessage.end());
+    for (final parent in List<BabyParent>.from(_parents.values)) {
+      await parent.send(const PeerMessage.end());
       final handle = parent.handle;
       final server = _server;
       if (handle != null && server != null) {
@@ -159,6 +158,12 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
   }
 
   bool _alive(int generation) => _running && generation == _generation;
+
+  Future<bool> _stillStarting(int generation) async {
+    if (_alive(generation)) return true;
+    if (!_running) await _releaseAll();
+    return false;
+  }
 
   Future<void> _onSignal(SessionInbound inbound) async {
     if (!_running) return;
@@ -176,96 +181,50 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
       return;
     }
     if (message is ByeMessage) {
-      await _dropParent(sessionId, goneForGood: true);
+      await _dropParent(sessionId);
     }
   }
 
   Future<void> _onHello(SessionClientHandle handle) async {
     final sessionId = handle.sessionId;
     if (sessionId == null) return;
-    final existing = _parents[sessionId];
-    if (existing != null) {
-      existing.dropTimer?.cancel();
-      existing.dropTimer = null;
-      existing.handle = handle;
-      existing.link?.setSocketOpen(true);
-      existing.resumeStatus = true;
-      await _ensureCamera();
-      await _openLink(existing, handle);
-      _emit();
-      return;
-    }
-    await _ensureCamera();
-    final parent = _BabyParent(
+    var parent = _parents[sessionId];
+    final resume = parent != null;
+    parent ??= BabyParent(
       sessionId: sessionId,
       parentId: handle.parentId ?? '',
-      handle: handle,
-      cry: CryJudge(
-        clock: clock,
-        platform: cryPlatform,
-        sensitivity: SensitivityLevel.medium,
-      ),
-      motion: MotionJudge(
-        clock: clock,
-        sensitivity: SensitivityLevel.low,
-        scene: _scene,
-      ),
-      protocol: ControlProtocol(
-        CommandLimiter(clock),
-        side: ControlSide.baby,
-      ),
-    );
-    _parents[sessionId] = parent;
-    await _openLink(parent, handle);
-    await _setBusy();
-    _emit();
-  }
-
-  Future<void> _openLink(_BabyParent parent, SessionClientHandle handle) async {
-    await parent.link?.close();
-    await parent.channelSub?.cancel();
-    final stream = capture.current?.stream;
-    final media = mediaFactory(
-      localStream: stream is MediaStream ? stream : null,
-    );
-    parent.media = media;
-    late final PeerLink link;
-    link = PeerLink(
-      media: media,
       clock: clock,
-      baby: true,
-      onOffer: (sdp, restart) {
-        final server = _server;
-        if (server == null) return;
-        unawaited(
-          server.send(
-            handle,
-            SessionMessage.offer(sdp: sdp, restart: restart),
-          ),
-        );
+      mediaFactory: mediaFactory,
+      scene: _scene,
+      cryPlatform: cryPlatform,
+      sendSignal: (client, message) async {
+        await _server?.send(client, message);
       },
     );
-    parent.link = link;
-    parent.channelSub = media.channelMessages.listen(
-      (text) => _onControl(parent, text),
+    parent.onCommand = (command) => _onCommand(parent!, command);
+    _parents[sessionId] = parent;
+    await camera.ensureOpen();
+    if (!_running || !_parents.containsKey(sessionId)) return;
+    camera.setWatching(_connected.isNotEmpty);
+    await parent.attach(
+      handle,
+      localStream: capture.current?.stream,
+      keepLink: resume && parent.linkLive,
     );
-    parent.settingsSent = false;
-    await link.start();
+    await _setBusy();
+    emit();
   }
 
-  void _onControl(_BabyParent parent, String text) {
-    final message = parent.protocol.read(text);
-    if (message == null) return;
+  void _onCommand(BabyParent parent, PeerMessage message) {
     if (message is SettingsMessage) {
       parent.cry.sensitivity = message.cry;
       parent.motion.sensitivity = message.move;
       _autoNight = message.autoNight;
-      _night.setAutoNight(message.autoNight);
+      night.setAutoNight(message.autoNight);
     } else if (message is TorchMessage) {
       unawaited(_setTorch(message.on));
     } else if (message is NightMessage) {
-      _night.setManualNight(message.on);
-      unawaited(_applyNight());
+      night.setManualNight(message.on);
     }
   }
 
@@ -273,71 +232,37 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     final sessionId = left.sessionId;
     if (sessionId == null) return;
     if (left.bye) {
-      await _dropParent(sessionId, goneForGood: true);
+      await _dropParent(sessionId);
       return;
     }
     final parent = _parents[sessionId];
     if (parent == null) return;
-    parent.link?.setSocketOpen(false);
-    parent.handle = null;
-    parent.dropTimer?.cancel();
-    parent.dropTimer = clock.once(dropHold, () {
-      unawaited(_dropParent(sessionId, goneForGood: true));
+    parent.holdDrop(() {
+      unawaited(_dropParent(sessionId));
     });
-    _emit();
+    camera.setWatching(_heldOrWatching);
+    emit();
   }
 
-  Future<void> _dropParent(String sessionId, {required bool goneForGood}) async {
+  bool get _heldOrWatching => _parents.isNotEmpty;
+
+  Future<void> _dropParent(String sessionId) async {
     final parent = _parents.remove(sessionId);
     if (parent == null) return;
-    parent.dropTimer?.cancel();
-    await parent.channelSub?.cancel();
-    await parent.link?.close();
-    _cryWas.remove(sessionId);
-    _moveWas.remove(sessionId);
-    if (_connectedParents.isEmpty && _heldParents.isEmpty) {
-      await _stopWatching();
+    await parent.close();
+    if (_parents.isEmpty) {
+      camera.setWatching(false);
+      await camera.close();
+      await night.close();
     } else {
-      await _setBusy();
+      camera.setWatching(_connected.isNotEmpty || _parents.isNotEmpty);
     }
-    _emit();
-  }
-
-  List<_BabyParent> get _connectedParents =>
-      _parents.values.where((parent) => parent.handle != null).toList();
-
-  List<_BabyParent> get _heldParents =>
-      _parents.values.where((parent) => parent.handle == null).toList();
-
-  Future<void> _ensureCamera() async {
-    if (capture.current != null) return;
-    try {
-      final opened = await capture.open();
-      _torchAvailable = await capture.hasTorch();
-      final video = opened.videoTrackId;
-      final audio = opened.audioTrackId;
-      if (video != null && audio != null) {
-        await guardNativeVoid(
-          () => native.startAnalysis(
-            videoTrackId: video,
-            audioTrackId: audio,
-          ),
-        );
-      }
-      _markScene();
-    } catch (_) {
-      _cameraOk = false;
-      _micOk = false;
-    }
-  }
-
-  Future<void> _stopWatching() async {
-    await _setTorch(false);
-    await guardNativeVoid(native.stopAnalysis);
-    await capture.close();
-    _nightTrack = false;
     await _setBusy();
+    emit();
   }
+
+  List<BabyParent> get _connected =>
+      _parents.values.where((parent) => parent.connected).toList();
 
   Future<void> _setBusy() async {
     if (!_running || _babyId.isEmpty) return;
@@ -367,30 +292,26 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
         for (final parent in _parents.values) {
           parent.cry.addScore(score);
         }
-        _emitCryEdges();
+        unawaited(_emitCryEdges());
       case MotionMeasured(:final share):
         for (final parent in _parents.values) {
           parent.motion.addShare(share);
         }
         _wake.addShare(share);
-        _emitMotionEdges();
+        unawaited(_emitMotionEdges());
       case LumaMeasured(:final mean):
-        _night.onLuma(mean.round());
-        unawaited(_applyNight());
+        night.onLuma(mean.round());
+      case LoudnessMeasured(:final level):
+        camera.onLoudness();
+        _level = level.clamp(0, 1);
       case BatteryChanged(:final level, :final charging):
         _battery = level;
         _charging = charging;
         _broadcastStatus();
       case CameraFramesStopped():
-        _cameraOk = false;
-        _broadcastStatus();
+        camera.onCameraStopped();
       case MicSamplesStopped():
-        _micOk = false;
-        _broadcastStatus();
-      case LoudnessMeasured(:final level):
-        _level = level.clamp(0, 1);
-      case CryDetectorUnavailable():
-        break;
+        camera.onMicStopped();
       default:
         break;
     }
@@ -400,74 +321,30 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     for (final parent in _parents.values) {
       parent.cry.tick();
     }
-    _emitCryEdges();
+    unawaited(_emitCryEdges());
   }
 
-  void _emitCryEdges() {
-    for (final parent in _connectedParents) {
-      final was = _cryWas[parent.sessionId] ?? false;
-      final now = parent.cry.crying;
-      if (!was && now) {
-        unawaited(
-          _sendControl(
-            parent,
-            PeerMessage.event(
-              id: _eventId++,
-              kind: EventKind.cry,
-              at: _atMs(),
-              ms: null,
-            ),
-          ),
-        );
-      } else if (was && !now) {
-        unawaited(
-          _sendControl(
-            parent,
-            PeerMessage.event(
-              id: _eventId++,
-              kind: EventKind.cry,
-              at: _atMs(),
-              ms: 0,
-            ),
-          ),
-        );
-      }
-      _cryWas[parent.sessionId] = now;
+  Future<void> _emitCryEdges() async {
+    for (final parent in _parents.values) {
+      _fillStatus(parent);
+      await parent.emitCryEdges();
     }
     _broadcastStatus();
   }
 
-  void _emitMotionEdges() {
-    for (final parent in _connectedParents) {
-      final was = _moveWas[parent.sessionId] ?? false;
-      final now = parent.motion.moving;
-      if (!was && now) {
-        unawaited(
-          _sendControl(
-            parent,
-            PeerMessage.event(
-              id: _eventId++,
-              kind: EventKind.move,
-              at: _atMs(),
-              ms: null,
-            ),
-          ),
-        );
-      }
-      _moveWas[parent.sessionId] = now;
+  Future<void> _emitMotionEdges() async {
+    for (final parent in _connected) {
+      await parent.emitMoveEdge();
     }
     final waking = _wake.waking;
     if (!_wakeWas && waking) {
-      for (final parent in _connectedParents) {
-        unawaited(
-          _sendControl(
-            parent,
-            PeerMessage.event(
-              id: _eventId++,
-              kind: EventKind.wake,
-              at: _atMs(),
-              ms: null,
-            ),
+      for (final parent in _connected) {
+        await parent.send(
+          PeerMessage.event(
+            id: parent.eventId++,
+            kind: EventKind.wake,
+            at: parent.atMs(),
+            ms: null,
           ),
         );
       }
@@ -475,126 +352,63 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     _wakeWas = waking;
   }
 
-  int _atMs() {
-    final start = _sessionStart ?? clock.now();
-    final ms = clock.now().difference(start).inMilliseconds;
-    if (ms < 0) return 0;
-    if (ms > peerEventMaxMs) return peerEventMaxMs;
-    return ms;
+  void _fillStatus(BabyParent parent) {
+    parent.statusBattery = _battery;
+    parent.statusCharging = _charging;
+    parent.statusCamera = camera.cameraOk;
+    parent.statusMic = camera.micOk;
+    parent.statusTorch = !camera.torchAvailable
+        ? TorchState.none
+        : (camera.torchOn ? TorchState.on : TorchState.off);
+    parent.statusNight = night.state.nightOn;
+    parent.statusNightAuto = _autoNight;
   }
 
   void _broadcastStatus() {
-    for (final parent in _connectedParents) {
-      if (parent.media?.channelOpen != true) continue;
-      unawaited(_sendControl(parent, _statusFor(parent)));
-      parent.resumeStatus = false;
+    for (final parent in _parents.values) {
+      if (!parent.channelOpen) continue;
+      _fillStatus(parent);
+      unawaited(parent.sendStatus());
     }
   }
 
   void _broadcastLevel() {
-    for (final parent in _connectedParents) {
-      if (parent.media?.channelOpen != true) continue;
-      unawaited(_sendControl(parent, PeerMessage.level(v: _level)));
+    for (final parent in _parents.values) {
+      if (!parent.channelOpen) continue;
+      unawaited(parent.send(PeerMessage.level(v: _level)));
     }
-  }
-
-  PeerMessage _statusFor(_BabyParent parent) {
-    return PeerMessage.status(
-      battery: _battery,
-      charging: _charging,
-      camera: _cameraOk,
-      mic: _micOk,
-      torch: !_torchAvailable
-          ? TorchState.none
-          : (_torchOn ? TorchState.on : TorchState.off),
-      night: _night.state.nightOn,
-      nightAuto: _autoNight,
-      crying: parent.cry.crying,
-    );
-  }
-
-  Future<void> _sendControl(_BabyParent parent, PeerMessage message) async {
-    final encoded = parent.protocol.write(message);
-    if (encoded == null) return;
-    try {
-      await parent.media?.sendChannel(encoded);
-    } catch (_) {}
   }
 
   Future<void> _setTorch(bool on) async {
-    if (_connectedParents.isEmpty) on = false;
-    _torchTimer?.cancel();
-    _torchTimer = null;
-    if (on) {
-      final ok = await capture.setTorch(true);
-      _torchOn = ok;
-      if (ok) {
-        _torchTimer = clock.once(torchLimit, () {
-          unawaited(_setTorch(false));
-        });
-      }
-    } else {
-      await capture.setTorch(false);
-      _torchOn = false;
-    }
-    _night.setTorch(_torchOn);
-    _markScene();
-    _broadcastStatus();
-    _emit();
-  }
-
-  Future<void> _applyNight() async {
-    final on = _night.state.nightOn;
-    await guardNativeVoid(() => native.setNightProcessing(on));
-    final exposure = await guardNative(() => native.setNightExposure(on));
-    if (on && exposure == false && !_nightTrack) {
-      await _switchNightTrack(true);
-    } else if (!on && _nightTrack) {
-      await _switchNightTrack(false);
-    }
-    if (_night.state.glowOn) {
-      await guardNativeVoid(() => native.setScreenBrightness(0.35));
-    } else {
-      await guardNativeVoid(() => native.setScreenBrightness(null));
-    }
-    _emit();
-  }
-
-  Future<void> _switchNightTrack(bool night) async {
-    try {
-      final opened = await capture.open(fps: night ? 10 : 24);
-      final track = opened.videoTrack;
-      final stream = opened.stream;
-      if (track != null && stream != null) {
-        for (final parent in _parents.values) {
-          await parent.media?.replaceVideoTrack(track, stream);
-        }
-      }
-      final video = opened.videoTrackId;
-      if (video != null) {
-        await guardNativeVoid(() => native.moveAnalysisToVideoTrack(video));
-      }
-      _nightTrack = night;
-      _markScene();
-    } catch (_) {}
-  }
-
-  void _markScene() {
+    await camera.setTorch(on, hold: _parents.isNotEmpty);
+    night.setTorch(camera.torchOn);
     _scene.markChange();
     for (final parent in _parents.values) {
       parent.motion.onSceneChange();
     }
     _wake.onSceneChange();
+    _broadcastStatus();
+    emit();
   }
 
-  void _emit() {
+  Future<void> _replaceVideo(CapturedMedia media) async {
+    final track = media.videoTrack;
+    final stream = media.stream;
+    if (track == null || stream == null) return;
+    for (final parent in _parents.values) {
+      await parent.media?.replaceVideoTrack(track, stream);
+    }
+    _scene.markChange();
+  }
+
+  void emit() {
     _snapshot = BabySessionSnapshot(
       running: _running,
-      watching: _connectedParents.length,
-      held: _heldParents.length,
-      glow: _night.state.glowOn,
-      nightOn: _night.state.nightOn,
-      torchOn: _torchOn,
+      watching: _connected.length,
+      held: _parents.length - _connected.length,
+      glow: night.state.glowOn,
+      nightOn: night.state.nightOn,
+      torchOn: camera.torchOn,
       port: _port,
       babyId: _babyId,
       qr: _qr,
@@ -606,26 +420,23 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     _statusTimer?.cancel();
     _levelTimer?.cancel();
     _cryTimer?.cancel();
-    _torchTimer?.cancel();
     _statusTimer = null;
     _levelTimer = null;
     _cryTimer = null;
-    _torchTimer = null;
     await _messages?.cancel();
     await _left?.cancel();
+    await _forgotten?.cancel();
     await _nativeEvents?.cancel();
     _messages = null;
     _left = null;
+    _forgotten = null;
     _nativeEvents = null;
-    for (final parent in List<_BabyParent>.from(_parents.values)) {
-      parent.dropTimer?.cancel();
-      await parent.channelSub?.cancel();
-      await parent.link?.close();
+    for (final parent in List<BabyParent>.from(_parents.values)) {
+      await parent.close();
     }
     _parents.clear();
-    await _setTorch(false);
-    await guardNativeVoid(native.stopAnalysis);
-    await capture.close();
+    await camera.close();
+    await night.close();
     await discovery.stopBroadcast();
     await _server?.stop();
     _server = null;
@@ -636,28 +447,4 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     _snapshot = BabySessionSnapshot.idle;
     if (!_snapshots.isClosed) _snapshots.add(_snapshot);
   }
-}
-
-class _BabyParent {
-  _BabyParent({
-    required this.sessionId,
-    required this.parentId,
-    required this.handle,
-    required this.cry,
-    required this.motion,
-    required this.protocol,
-  });
-
-  final String sessionId;
-  final String parentId;
-  SessionClientHandle? handle;
-  final CryJudge cry;
-  final MotionJudge motion;
-  final ControlProtocol protocol;
-  PeerMedia? media;
-  PeerLink? link;
-  StreamSubscription<String>? channelSub;
-  Timer? dropTimer;
-  var resumeStatus = false;
-  var settingsSent = false;
 }

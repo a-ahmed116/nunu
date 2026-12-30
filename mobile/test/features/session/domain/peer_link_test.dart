@@ -269,7 +269,13 @@ class FakePeerMedia implements PeerMedia {
   bool get channelOpen => false;
 
   @override
+  Stream<bool> get channelOpenChanges => const Stream.empty();
+
+  @override
   Stream<String> get channelMessages => const Stream.empty();
+
+  @override
+  Object? get remoteStream => null;
 
   void setIce(PeerIce value) => _ice.add(value);
 
@@ -317,6 +323,9 @@ class FakePeerMedia implements PeerMedia {
 
   @override
   Future<void> replaceVideoTrack(Object track, Object stream) async {}
+
+  @override
+  Future<void> setRemoteAudioEnabled(bool enabled) async {}
 
   @override
   Future<void> close() async {
