@@ -17,12 +17,12 @@ import '../../../../core/widgets/secondary_button.dart';
 class BabyQrView extends StatelessWidget {
   const BabyQrView({
     super.key,
-    required this.payload,
+    required this.qr,
     required this.onBack,
     required this.onHide,
   });
 
-  final String payload;
+  final String qr;
   final VoidCallback onBack;
   final VoidCallback onHide;
 
@@ -30,106 +30,114 @@ class BabyQrView extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    final modules = _moduleCount(payload);
+    final modules = _moduleCount(qr);
+    final bottom = MediaQuery.paddingOf(context).bottom + 14 > 48
+        ? MediaQuery.paddingOf(context).bottom + 14
+        : 48.0;
     return AlwaysDark(
       child: Material(
         color: AppColors.groundDark,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final top = constraints.maxHeight * 188 / 844;
-            final bottom = MediaQuery.paddingOf(context).bottom + 14 > 48
-                ? MediaQuery.paddingOf(context).bottom + 14
-                : 48.0;
-            final side = math
-                .min(
-                  280.0,
-                  math.min(
-                    constraints.maxWidth - 48,
-                    constraints.maxHeight - top - 40 - 160 - 56 - bottom,
-                  ),
-                )
-                .clamp(200.0, 280.0)
-                .toDouble();
-            final module = side / (modules + 8);
-            final quiet = module * 4;
-            return Stack(
-              fit: StackFit.expand,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Column(
               children: [
-                Column(
-                  children: [
-                    SizedBox(height: top),
-                    Center(
-                      child: Container(
-                        key: const Key('baby-qr'),
-                        width: side,
-                        height: side,
-                        padding: EdgeInsets.all(quiet),
-                        decoration: BoxDecoration(
-                          color: AppColors.cream,
-                          borderRadius: BorderRadius.circular(32),
-                        ),
-                        child: QrImageView(
-                          data: payload,
-                          version: QrVersions.auto,
-                          errorCorrectionLevel: QrErrorCorrectLevel.M,
-                          padding: EdgeInsets.zero,
-                          backgroundColor: AppColors.cream,
-                          eyeStyle: const QrEyeStyle(
-                            eyeShape: QrEyeShape.square,
-                            color: AppColors.inkOnCream,
+                Expanded(
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.only(
+                            top: MediaQuery.paddingOf(context).top + 48,
                           ),
-                          dataModuleStyle: const QrDataModuleStyle(
-                            dataModuleShape: QrDataModuleShape.square,
-                            color: AppColors.inkOnCream,
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                maxWidth: 280,
+                                maxHeight: 280,
+                              ),
+                              child: AspectRatio(
+                                aspectRatio: 1,
+                                child: LayoutBuilder(
+                                  builder: (context, constraints) {
+                                    final quiet =
+                                        constraints.maxWidth * 4 / (modules + 8);
+                                    return Container(
+                                      key: const Key('baby-qr'),
+                                      padding: EdgeInsets.all(quiet),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.cream,
+                                        borderRadius: BorderRadius.circular(32),
+                                      ),
+                                      child: QrImageView(
+                                        data: qr,
+                                        version: QrVersions.auto,
+                                        errorCorrectionLevel:
+                                            QrErrorCorrectLevel.M,
+                                        padding: EdgeInsets.zero,
+                                        backgroundColor: AppColors.cream,
+                                        eyeStyle: const QrEyeStyle(
+                                          eyeShape: QrEyeShape.square,
+                                          color: AppColors.inkOnCream,
+                                        ),
+                                        dataModuleStyle:
+                                            const QrDataModuleStyle(
+                                              dataModuleShape:
+                                                  QrDataModuleShape.square,
+                                              color: AppColors.inkOnCream,
+                                            ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 40),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 48),
-                      child: withDisplayTextScale(
-                        context,
-                        BalancedText(
-                          l10n.babyQrTitle,
-                          textAlign: TextAlign.center,
-                          style: AppTextStyles.display(AppColors.inkDark)
-                              .copyWith(height: 48 / 30),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 48),
+                        child: withDisplayTextScale(
+                          context,
+                          BalancedText(
+                            l10n.babyQrTitle,
+                            textAlign: TextAlign.center,
+                            style: AppTextStyles.display(
+                              AppColors.inkDark,
+                            ).copyWith(height: 48 / 30),
+                          ),
                         ),
                       ),
-                    ),
-                    const Spacer(),
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(24, 0, 24, bottom),
-                      child: SecondaryButton(
-                        label: l10n.hideQr,
-                        onPressed: onHide,
-                      ),
-                    ),
-                  ],
-                ),
-                const EdgeRim(state: EdgeRimState.waiting),
-                PositionedDirectional(
-                  top: math.max(0, MediaQuery.paddingOf(context).top - 3),
-                  start: 26,
-                  child: RoundIconButton(
-                    glyph: rtl ? NunuGlyph.arrowRight : NunuGlyph.arrowLeft,
-                    semanticLabel: l10n.back,
-                    onPressed: onBack,
+                    ],
                   ),
+                ),
+                const SizedBox(height: 40),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(24, 0, 24, bottom),
+                  child: SecondaryButton(label: l10n.hideQr, onPressed: onHide),
                 ),
               ],
-            );
-          },
+            ),
+            const EdgeRim(state: EdgeRimState.waiting),
+            PositionedDirectional(
+              top: math.max(0, MediaQuery.paddingOf(context).top - 3),
+              start: 26,
+              child: RoundIconButton(
+                glyph: rtl ? NunuGlyph.arrowRight : NunuGlyph.arrowLeft,
+                semanticLabel: l10n.back,
+                onPressed: onBack,
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-int _moduleCount(String payload) {
+int _moduleCount(String qr) {
   final result = QrValidator.validate(
-    data: payload,
+    data: qr,
     errorCorrectionLevel: QrErrorCorrectLevel.M,
   );
   return result.qrCode?.moduleCount ?? 29;
