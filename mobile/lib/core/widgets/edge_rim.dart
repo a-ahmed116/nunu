@@ -494,9 +494,8 @@ class _EdgeRimPainter extends CustomPainter {
     final color = AppColors.mintDark.withValues(alpha: 0.85);
     for (var i = 0; i < rest.length; i++) {
       var len = rest[i];
-      if (t != 0) {
-        len *= 1 + 0.18 * math.sin(t * math.pi * 2 + i * 0.7);
-      }
+      final phase = i * 0.7;
+      len *= 1 + 0.18 * (math.sin(t * math.pi * 2 + phase) - math.sin(phase));
       if (sound > 0) {
         len *= 1 + 0.45 * sound;
       }
@@ -538,9 +537,8 @@ class _EdgeRimPainter extends CustomPainter {
     final metric = cache.metric(6, radius);
     for (var i = 0; i < lengths.length; i++) {
       var len = lengths[i];
-      if (t != 0) {
-        len *= 1 + 0.12 * math.sin(t * math.pi * 2 + i * 0.55);
-      }
+      final phase = i * 0.55;
+      len *= 1 + 0.12 * (math.sin(t * math.pi * 2 + phase) - math.sin(phase));
       if (sound > 0) {
         len *= 1 + 0.25 * sound;
       }
@@ -571,8 +569,10 @@ class _EdgeRimPainter extends CustomPainter {
           math.pow(1 - u / 778, 0.75) *
           (0.74 + 0.17 * math.cos(1.25 * k) + 0.09 * math.cos(2.9 * k)) *
           (1 - 0.45 * math.exp(-math.pow((u - 179.6) / 34, 2)));
-      final p = pulse[(frame + k ~/ 4) % 6] *
-          (1 - 0.14 * ((5 * k + 3 * frame) % 4) / 3);
+      final p = t == 0
+          ? 1.0
+          : pulse[(frame + k ~/ 4) % 6] *
+              (1 - 0.14 * ((5 * k + 3 * frame) % 4) / 3);
       final len = (shape * p).clamp(1.0, 28.0);
       _bar(canvas, metric, u, len, 3, AppColors.amberDark, base: 6);
       if (k != 0) {
