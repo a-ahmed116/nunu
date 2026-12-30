@@ -22,6 +22,7 @@ abstract final class AppTextStyles {
       fontVariations: [FontVariation('wght', weight)],
       color: color,
       height: height,
+      letterSpacing: 0,
       fontFeatures: tabular ? const [FontFeature.tabularFigures()] : null,
     );
   }
@@ -36,14 +37,32 @@ abstract final class AppTextStyles {
       _base(size: 20, weight: 600, color: color);
   static TextStyle button(Color color) =>
       _base(size: 20, weight: 700, color: color);
+  static TextStyle sheetButton(Color color) =>
+      _base(size: 18, weight: 600, color: color);
   static TextStyle bodyLarge(Color color) =>
       _base(size: 18, weight: 400, color: color, height: 28 / 18);
+  static TextStyle bodyStrong(Color color) =>
+      _base(size: 18, weight: 600, color: color, height: 28 / 18);
   static TextStyle body(Color color) =>
       _base(size: 17, weight: 400, color: color, height: 26 / 17);
+  static TextStyle secondaryButton(Color color) =>
+      _base(size: 17, weight: 500, color: color);
   static TextStyle secondary(Color color) =>
       _base(size: 16, weight: 400, color: color, height: 26 / 16);
   static TextStyle label(Color color) =>
       _base(size: 15, weight: 500, color: color, height: 22 / 15);
+  static TextStyle labelRegular(Color color) =>
+      _base(size: 15, weight: 400, color: color, height: 22 / 15);
+  static TextStyle labelStrong(Color color) =>
+      _base(size: 15, weight: 600, color: color);
+  static TextStyle pill(Color color) =>
+      _base(size: 15, weight: 700, color: color);
+  static TextStyle rowLine(Color color) =>
+      _base(size: 15, weight: 400, color: color, height: 23 / 15);
+  static TextStyle dimTitle(Color color) =>
+      _base(size: 26, weight: 600, color: color, height: 38 / 26);
+  static TextStyle statement(Color color) =>
+      _base(size: 28, weight: 700, color: color, height: 42 / 28);
   static TextStyle caption(Color color) =>
       _base(size: 14, weight: 400, color: color);
   static TextStyle timer(Color color) =>
