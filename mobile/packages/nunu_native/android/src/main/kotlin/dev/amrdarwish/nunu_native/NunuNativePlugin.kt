@@ -38,6 +38,7 @@ class NunuNativePlugin :
     private var siren: MediaPlayer? = null
     private var oneshot: MediaPlayer? = null
     private var batteryReceiver: BroadcastReceiver? = null
+    private var frames: FrameProcessor? = null
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         appContext = binding.applicationContext
@@ -55,6 +56,8 @@ class NunuNativePlugin :
         events.setStreamHandler(null)
         stopSounds()
         stopBattery()
+        frames?.stop()
+        frames = null
         PipController.listener = null
         appContext = null
     }
@@ -141,8 +144,25 @@ class NunuNativePlugin :
                 appContext?.let { MonitorService.stop(it) }
                 result.success(null)
             }
-            "startAnalysis", "moveAnalysisToVideoTrack", "stopAnalysis", "setNightProcessing" ->
-                result.notImplemented()
+            "startAnalysis" -> {
+                val videoTrackId = call.argument<String>("videoTrackId").orEmpty()
+                processor().start(videoTrackId)
+                result.success(null)
+            }
+            "moveAnalysisToVideoTrack" -> {
+                val videoTrackId = call.argument<String>("videoTrackId").orEmpty()
+                processor().moveTo(videoTrackId)
+                result.success(null)
+            }
+            "stopAnalysis" -> {
+                frames?.stop()
+                result.success(null)
+            }
+            "setNightProcessing" -> {
+                val enabled = call.argument<Boolean>("enabled") ?: false
+                processor().setNight(enabled)
+                result.success(null)
+            }
             "setNightExposure" -> result.success(false)
             "play" -> {
                 playSound(call.argument<String>("sound").orEmpty())
@@ -193,6 +213,16 @@ class NunuNativePlugin :
             "isLocalNetworkDenied" -> result.success(false)
             else -> result.notImplemented()
         }
+    }
+
+    private fun processor(): FrameProcessor {
+        val existing = frames
+        if (existing != null) return existing
+        val created = FrameProcessor { payload ->
+            sink?.success(payload)
+        }
+        frames = created
+        return created
     }
 
     private fun playSound(sound: String) {

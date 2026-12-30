@@ -41,6 +41,7 @@ kotlin {
 
 dependencies {
     compileOnly("io.github.webrtc-sdk:android:150.7871.10")
+    compileOnly(project(":flutter_webrtc"))
     implementation("androidx.core:core-ktx:1.16.0")
     implementation("com.google.ai.edge.litert:litert:1.4.0")
     testImplementation("junit:junit:4.13.2")
