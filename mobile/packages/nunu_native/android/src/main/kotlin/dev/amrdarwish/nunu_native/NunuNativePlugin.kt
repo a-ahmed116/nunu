@@ -73,6 +73,7 @@ class NunuNativePlugin :
 
     override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) {
         onAttachedToActivity(binding)
+        PipController.refresh(binding.activity)
     }
 
     override fun onDetachedFromActivity() {

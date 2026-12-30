@@ -167,6 +167,7 @@ class _SpikeScreenState extends State<SpikeScreen> {
       PipRim.none => AppColors.black,
     };
     return DecoratedBox(
+      position: DecorationPosition.foreground,
       decoration: BoxDecoration(
         border: Border.all(
           color: border,

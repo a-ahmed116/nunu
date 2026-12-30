@@ -46,7 +46,6 @@ class SpikeSession extends ChangeNotifier {
 
   String _parentId = '';
   String? _session;
-  bool _pipAttached = false;
   Completer<void>? _videoSizeWait;
 
   int get serverPort => _server?.port ?? 0;
@@ -93,7 +92,6 @@ class SpikeSession extends ChangeNotifier {
     peer = SpikePeer();
     role = SpikeRole.parent;
     errorKey = null;
-    _pipAttached = false;
     _parentId = discovery.newId();
     notifyListeners();
     await peer.initRenderer();
@@ -188,7 +186,6 @@ class SpikeSession extends ChangeNotifier {
     linkLabel = 'idle';
     candidateLabel = '';
     _session = null;
-    _pipAttached = false;
     notifyListeners();
   }
 
@@ -268,10 +265,11 @@ class SpikeSession extends ChangeNotifier {
       await peer.createParent();
       peer.onLive = () async {
         _connectTimer?.cancel();
+        await _attachPip();
         linkLabel = 'live';
         connecting = false;
         notifyListeners();
-        await _attachPip();
+        await _resizePip();
         await _native.startService(role: MonitorRole.parent, title: parentTitle);
         await _native.setKeepScreenOn(true);
         await _configureParentAudio();
@@ -303,15 +301,27 @@ class SpikeSession extends ChangeNotifier {
   }
 
   Future<void> _attachPip() async {
-    if (_pipAttached) return;
+    if (role != SpikeRole.parent) return;
+    final trackId = peer.remoteVideoTrackId;
+    if (trackId == null) return;
+    await _native.attachPip(
+      remoteTrackId: trackId,
+      autoEnter: true,
+      width: 16,
+      height: 9,
+    );
+    await _native.setPipRim(rim);
+  }
+
+  Future<void> _resizePip() async {
+    if (role != SpikeRole.parent) return;
     final trackId = peer.remoteVideoTrackId;
     if (trackId == null) return;
     await _waitForVideoSize();
-    if (_pipAttached || role != SpikeRole.parent) return;
+    if (role != SpikeRole.parent) return;
     final width = peer.renderer.videoWidth;
     final height = peer.renderer.videoHeight;
     if (width <= 0 || height <= 0) return;
-    _pipAttached = true;
     await _native.attachPip(
       remoteTrackId: trackId,
       autoEnter: true,
