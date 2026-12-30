@@ -373,6 +373,7 @@ void main() {
         const Duration(seconds: 5),
         label: () => 'end sheet missing on second close',
       );
+      alarms.allowExpected = true;
       await _tapLabel(tester, 'End', 'إنهاء');
       await waitUntil(
         tester,
