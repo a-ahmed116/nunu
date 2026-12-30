@@ -164,11 +164,16 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
   private func emitBattery() {
     let level = UIDevice.current.batteryLevel
     let charging = UIDevice.current.batteryState == .charging || UIDevice.current.batteryState == .full
-    sink?([
+    var payload: [String: Any] = [
       "type": "battery",
-      "level": level < 0 ? NSNull() : Double(level),
       "charging": charging,
-    ])
+    ]
+    if level < 0 {
+      payload["level"] = NSNull()
+    } else {
+      payload["level"] = Double(level)
+    }
+    sink?(payload)
   }
 
   private static func sourceView() -> UIView? {
