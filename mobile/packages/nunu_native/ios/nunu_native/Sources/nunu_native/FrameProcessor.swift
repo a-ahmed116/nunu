@@ -120,7 +120,7 @@ final class FrameProcessor: NSObject, ExternalVideoProcessingDelegate {
     if !night && !lumaDue && !motionDue { return frame }
     guard let luma = Self.lumaPlane(frame) else { return frame }
     defer { luma.unlock() }
-    measure(luma, now: now, lumaDue: lumaDue, motionDue: motionDue)
+    measure(luma, now: now, lumaDue: lumaDue, motionDue: motionDue, night: night)
     if !night { return frame }
     let started = Self.nowMs()
     let out = try nightFrame(luma, frame: frame)
@@ -130,7 +130,7 @@ final class FrameProcessor: NSObject, ExternalVideoProcessingDelegate {
     return out
   }
 
-  private func measure(_ luma: LumaPlane, now: Int64, lumaDue: Bool, motionDue: Bool) {
+  private func measure(_ luma: LumaPlane, now: Int64, lumaDue: Bool, motionDue: Bool, night: Bool) {
     if lumaDue {
       lastLumaAt = now
       let mean = FrameMath.meanLuma(luma.ptr, width: luma.width, height: luma.height, stride: luma.stride)
@@ -139,7 +139,7 @@ final class FrameProcessor: NSObject, ExternalVideoProcessingDelegate {
         "mean": mean,
         "skipTemporal": skipTemporalVisible,
         "frameErrors": frameErrors,
-        "frameMs": lastNightMs,
+        "frameMs": night ? lastNightMs : NSNull(),
       ])
     }
     if motionDue {

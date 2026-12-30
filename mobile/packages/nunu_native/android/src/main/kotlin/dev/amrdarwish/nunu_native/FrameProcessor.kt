@@ -136,7 +136,7 @@ class FrameProcessor(
             val chromaHeight = (height + 1) / 2
             ensure(width, height, chromaWidth)
             copyY(src.dataY, src.strideY, width, height, yCopy)
-            measure(width, height, now, lumaDue, motionDue)
+            measure(width, height, now, lumaDue, motionDue, night)
             if (!night) return frame
             val started = SystemClock.elapsedRealtime()
             pipeline.process(yCopy, width, height, width, yOut, width)
@@ -159,6 +159,7 @@ class FrameProcessor(
         now: Long,
         lumaDue: Boolean,
         motionDue: Boolean,
+        night: Boolean,
     ) {
         if (lumaDue) {
             lastLumaAt = now
@@ -169,7 +170,7 @@ class FrameProcessor(
                     "mean" to mean,
                     "skipTemporal" to skipTemporalVisible,
                     "frameErrors" to frameErrors,
-                    "frameMs" to lastNightMs,
+                    "frameMs" to if (night) lastNightMs else null,
                 ),
             )
         }

@@ -13,27 +13,22 @@ import java.nio.ByteOrder
 class CryDetectorTest {
     @Test
     fun recordingsThroughMicSessionAt16kAnd48k() {
-        val cry16 = feed("baby_cry.wav", rate = 16000, stereo = false)
-        val speech16 = feed("speech.wav", rate = 16000, stereo = false)
-        val cry48 = feed("baby_cry.wav", rate = 48000, stereo = true)
-        val speech48 = feed("speech.wav", rate = 48000, stereo = true)
+        val cry16 = feed("baby_cry.wav", rate = 16000)
+        val speech16 = feed("speech.wav", rate = 16000)
+        val cry48 = feed("baby_cry.wav", rate = 48000)
+        val speech48 = feed("speech.wav", rate = 48000)
         assertTrue("cry 16 kHz max ${cry16.max}", cry16.max > 0.40f)
         assertTrue("speech 16 kHz max ${speech16.max}", speech16.max < 0.40f)
         assertTrue("cry 48 kHz max ${cry48.max}", cry48.max > 0.40f)
         assertTrue("speech 48 kHz max ${speech48.max}", speech48.max < 0.40f)
     }
 
-    private fun feed(name: String, rate: Int, stereo: Boolean): Result {
+    private fun feed(name: String, rate: Int): Result {
         val mono = loadMono16(name)
-        val pcm = if (rate == 16000) {
-            if (stereo) toStereo(mono) else mono
-        } else {
-            upsampleStereo(mono, rate / 16000)
-        }
-        val channels = if (stereo || rate != 16000) 2 else 1
+        val pcm = if (rate == 16000) mono else upsampleStereo(mono)
+        val channels = if (rate == 16000) 1 else 2
         val scores = ArrayList<Float>()
         val times = ArrayList<Long>()
-        val wavs = InstrumentationRegistry.getInstrumentation().context
         val modelContext = InstrumentationRegistry.getInstrumentation().targetContext
         val session = MicSession(
             openModel = {
@@ -83,39 +78,18 @@ class CryDetectorTest {
 
     private fun loadMono16(name: String): ShortArray {
         val bytes = InstrumentationRegistry.getInstrumentation().context.assets.open(name).use { it.readBytes() }
-        val buf = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-        val dataOffset = findData(bytes)
-        buf.position(dataOffset)
-        val samples = ShortArray((bytes.size - dataOffset) / 2)
+        check(bytes.size >= 44 && String(bytes, 36, 4) == "data") { "$name header is not 44 bytes" }
+        val buf = ByteBuffer.wrap(bytes, 44, bytes.size - 44).order(ByteOrder.LITTLE_ENDIAN)
+        val samples = ShortArray((bytes.size - 44) / 2)
         for (i in samples.indices) samples[i] = buf.short
         return samples
     }
 
-    private fun findData(bytes: ByteArray): Int {
-        var i = 12
-        while (i + 8 <= bytes.size) {
-            val id = String(bytes, i, 4, Charsets.US_ASCII)
-            val size = ByteBuffer.wrap(bytes, i + 4, 4).order(ByteOrder.LITTLE_ENDIAN).int
-            if (id == "data") return i + 8
-            i += 8 + size
-        }
-        return 44
-    }
-
-    private fun toStereo(mono: ShortArray): ShortArray {
-        val out = ShortArray(mono.size * 2)
-        for (i in mono.indices) {
-            out[i * 2] = mono[i]
-            out[i * 2 + 1] = mono[i]
-        }
-        return out
-    }
-
-    private fun upsampleStereo(mono: ShortArray, factor: Int): ShortArray {
-        val out = ShortArray(mono.size * factor * 2)
+    private fun upsampleStereo(mono: ShortArray): ShortArray {
+        val out = ShortArray(mono.size * 6)
         var o = 0
         for (sample in mono) {
-            repeat(factor) {
+            repeat(3) {
                 out[o++] = sample
                 out[o++] = sample
             }
