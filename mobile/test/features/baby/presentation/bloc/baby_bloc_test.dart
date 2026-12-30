@@ -46,6 +46,16 @@ void main() {
     ],
   );
 
+  test('closing the bloc ends the session and ending twice is safe', () async {
+    final bloc = BabyBloc(session: session, clock: clock);
+    bloc.add(const BabyEvent.started());
+    await Future<void>.delayed(Duration.zero);
+    await bloc.close();
+    await session.end();
+    expect(session.ended, 2);
+    expect(session.snapshot.running, isFalse);
+  });
+
   blocTest<BabyBloc, BabyState>(
     'after 30 s the baby dims and a tap brings live back',
     build: () => BabyBloc(session: session, clock: clock),
@@ -72,6 +82,7 @@ class _FakeBaby implements BabySessionRepository {
   final _snapshots = StreamController<BabySessionSnapshot>.broadcast();
   BabySessionSnapshot _snapshot = BabySessionSnapshot.idle;
   String? fault;
+  var ended = 0;
 
   void push({required int watching}) {
     _snapshot = BabySessionSnapshot(
@@ -128,6 +139,7 @@ class _FakeBaby implements BabySessionRepository {
 
   @override
   Future<void> end() async {
+    ended += 1;
     _snapshot = BabySessionSnapshot.idle;
   }
 }

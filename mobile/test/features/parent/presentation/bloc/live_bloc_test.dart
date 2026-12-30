@@ -57,6 +57,15 @@ void main() {
     ],
   );
 
+  test('closing the live bloc ends the session', () async {
+    final bloc = LiveBloc(session: session, clock: clock);
+    bloc.add(const LiveEvent.started());
+    await Future<void>.delayed(Duration.zero);
+    await bloc.close();
+    await session.end();
+    expect(session.ended, 2);
+  });
+
   blocTest<LiveBloc, LiveState>(
     'stop alarm asks the session to silence it',
     build: () => LiveBloc(session: session, clock: clock),
@@ -74,6 +83,7 @@ class _FakeSession implements ParentSessionRepository {
   ParentSessionSnapshot _snapshot = ParentSessionSnapshot.idle;
   final _level = ValueNotifier<double>(0);
   var alarmStops = 0;
+  var ended = 0;
 
   void push({
     required ParentPhase phase,
@@ -154,6 +164,7 @@ class _FakeSession implements ParentSessionRepository {
 
   @override
   Future<void> end() async {
-    await _snapshots.close();
+    ended += 1;
+    if (!_snapshots.isClosed) await _snapshots.close();
   }
 }
