@@ -1,5 +1,6 @@
 package dev.amrdarwish.nunu
 
+import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
 import dev.amrdarwish.nunu_native.CameraFormat
 import dev.amrdarwish.nunu_native.PipController
@@ -10,6 +11,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) return
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "nunu/capture-debug")
             .setMethodCallHandler { call, result ->
                 if (call.method == "fps") {
@@ -22,5 +24,6 @@ class MainActivity : FlutterActivity() {
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        PipController.onModeChanged(isInPictureInPictureMode)
     }
 }

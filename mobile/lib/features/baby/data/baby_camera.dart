@@ -25,7 +25,7 @@ class BabyCamera {
 
   Future<void>? _opening;
   Timer? _torchTimer;
-  Timer? _retry;
+  Timer? _later;
   var _wanted = false;
   var cameraOk = true;
   var micOk = true;
@@ -37,13 +37,17 @@ class BabyCamera {
   bool Function()? canReopen;
   var _needsRelink = false;
   var _recovering = false;
-  Timer? _deadTimer;
+  var _awaitingOpen = false;
   Duration? _deadRetrySince;
 
   CapturedMedia? get current => capture.current;
 
   Future<void> ensureOpen() {
     _wanted = true;
+    if (_recovering && _opening == null) {
+      _later?.cancel();
+      _later = null;
+    }
     return _opening ??= _open();
   }
 
@@ -55,6 +59,10 @@ class BabyCamera {
         return;
       }
       torchAvailable = await capture.hasTorch();
+      if (!_wanted) {
+        await capture.close();
+        return;
+      }
       if (!_recovering) {
         cameraOk = true;
         micOk = true;
@@ -65,19 +73,22 @@ class BabyCamera {
         await guardNativeVoid(
           () => native.startAnalysis(videoTrackId: video, audioTrackId: audio),
         );
+        if (!_wanted) return;
       }
       onChange?.call();
       if (_needsRelink) {
         _needsRelink = false;
         await onReopened?.call();
       }
+      _awaitingOpen = false;
     } catch (_) {
       cameraOk = false;
       micOk = false;
       _opening = null;
       _needsRelink = true;
       onChange?.call();
-      _scheduleRetry();
+      _awaitingOpen = true;
+      _tryAgain(_retryWait());
     }
   }
 
@@ -89,14 +100,23 @@ class BabyCamera {
         : cameraDeadSlowEvery;
   }
 
-  void _scheduleRetry() {
-    _retry?.cancel();
+  void _tryAgain(Duration wait) {
+    _later?.cancel();
     if (!_wanted) return;
-    _retry = clock.once(_retryWait(), () {
-      if (!_wanted) return;
-      _opening = null;
-      unawaited(ensureOpen());
+    _later = clock.once(wait, () {
+      _later = null;
+      unawaited(_onLater());
     });
+  }
+
+  Future<void> _onLater() async {
+    if (!_wanted) return;
+    if (_awaitingOpen) {
+      if (_opening != null) return;
+      await ensureOpen();
+      return;
+    }
+    await _onDeadDue();
   }
 
   var _parentsWatching = false;
@@ -161,25 +181,26 @@ class BabyCamera {
   }
 
   void _noteDead() {
-    _deadTimer ??= clock.once(cameraDeadAfter, _onDeadDue);
+    if (_later != null || _recovering) return;
+    _tryAgain(cameraDeadAfter);
   }
 
   void _clearDeadIfWell() {
     if (!cameraOk || !micOk) return;
     _recovering = false;
+    _awaitingOpen = false;
     _deadRetrySince = null;
-    _deadTimer?.cancel();
-    _deadTimer = null;
+    _later?.cancel();
+    _later = null;
   }
 
-  void _onDeadDue() {
-    _deadTimer = null;
+  Future<void> _onDeadDue() async {
     if (!_wanted || (cameraOk && micOk)) return;
     if (canReopen?.call() != true) {
-      _deadTimer = clock.once(cameraRetryEvery, _onDeadDue);
+      _tryAgain(cameraRetryEvery);
       return;
     }
-    unawaited(_reopenDead());
+    await _reopenDead();
   }
 
   Future<void> _reopenDead() async {
@@ -189,29 +210,21 @@ class BabyCamera {
     cameraOk = false;
     micOk = false;
     _opening = null;
+    _setTorchOn(false);
     await capture.close();
+    if (!_wanted) return;
     await guardNativeVoid(native.stopAnalysis);
+    if (!_wanted) return;
     _deadRetrySince ??= clock.uptime();
-    final wait = _retryWait();
-    _retry?.cancel();
-    _retry = clock.once(wait, () {
-      if (!_wanted) return;
-      _opening = null;
-      unawaited(() async {
-        await ensureOpen();
-        if (_wanted && (!cameraOk || !micOk)) {
-          _deadTimer ??= clock.once(wait, _onDeadDue);
-        }
-      }());
-    });
+    _awaitingOpen = true;
+    _tryAgain(_retryWait());
   }
 
   Future<void> close() async {
     _wanted = false;
-    _retry?.cancel();
-    _retry = null;
-    _deadTimer?.cancel();
-    _deadTimer = null;
+    _later?.cancel();
+    _later = null;
+    _awaitingOpen = false;
     _recovering = false;
     _deadRetrySince = null;
     _torchTimer?.cancel();

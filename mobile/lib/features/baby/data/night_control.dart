@@ -95,6 +95,7 @@ class NightControl {
 
   Future<void> restoreExposure() async {
     if (!decider.state.nightOn) return;
+    await guardNativeVoid(() => native.setNightProcessing(true));
     await _setExposure(true);
   }
 
