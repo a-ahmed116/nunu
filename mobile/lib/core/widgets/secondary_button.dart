@@ -12,12 +12,14 @@ class SecondaryButton extends StatelessWidget {
     required this.onPressed,
     this.enabled = true,
     this.overCamera = false,
+    this.inSheet = false,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final bool enabled;
   final bool overCamera;
+  final bool inSheet;
 
   @override
   Widget build(BuildContext context) {
@@ -34,17 +36,22 @@ class SecondaryButton extends StatelessWidget {
             alignment: Alignment.center,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
-              color: overCamera ? AppColors.cameraFill : null,
+              color: overCamera && !inSheet ? AppColors.cameraFill : null,
               borderRadius: BorderRadius.circular(AppSpacing.pillRadius),
               border: Border.all(
-                color: overCamera
+                width: inSheet ? 1.5 : 1,
+                color: inSheet
+                    ? AppColors.endOutline
+                    : overCamera
                     ? AppColors.cameraBorder
                     : AppColors.outline(brightness),
               ),
             ),
             child: Text(
               label,
-              style: AppTextStyles.secondaryButton(ink),
+              style: inSheet
+                  ? AppTextStyles.sheetButton(ink)
+                  : AppTextStyles.secondaryButton(ink),
               textAlign: TextAlign.center,
             ),
           ),
