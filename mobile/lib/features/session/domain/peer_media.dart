@@ -18,7 +18,6 @@ abstract interface class PeerMedia {
   Future<void> acceptAnswer(String sdp);
   Future<void> applySenderLimits();
   Future<void> sendChannel(String text);
-  Future<void> replaceVideoTrack(Object track, Object stream);
   Future<void> setRemoteAudioEnabled(bool enabled);
   Future<void> close();
 }

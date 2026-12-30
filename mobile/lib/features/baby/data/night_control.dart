@@ -3,6 +3,7 @@ import 'package:nunu_native/nunu_native.dart';
 import '../../../core/time/clock.dart';
 import '../../session/data/native_guard.dart';
 import '../domain/night_decider.dart';
+import '../domain/scene_quiet.dart';
 import 'baby_camera.dart';
 
 class NightControl {
@@ -10,18 +11,19 @@ class NightControl {
     required this.clock,
     required this.native,
     required this.camera,
+    required this.scene,
   }) : decider = NightDecider(clock);
 
   final Clock clock;
   final NunuNative native;
   final BabyCamera camera;
+  final SceneQuiet scene;
   NightDecider decider;
 
   void reset() {
     decider = NightDecider(clock);
     _appliedNight = false;
     _appliedGlow = false;
-    _nightTrack = false;
     _wishNight = false;
     _wishGlow = false;
   }
@@ -29,7 +31,6 @@ class NightControl {
   var _applying = false;
   var _appliedNight = false;
   var _appliedGlow = false;
-  var _nightTrack = false;
   var _wishNight = false;
   var _wishGlow = false;
   void Function()? onChange;
@@ -44,10 +45,6 @@ class NightControl {
   }
 
   void setTorch(bool on) => decider.setTorch(on);
-
-  void forgetNightTrack() {
-    _nightTrack = false;
-  }
 
   void onLuma(int mean) {
     decider.onLuma(mean);
@@ -73,9 +70,8 @@ class NightControl {
         final night = _wishNight;
         final glow = _wishGlow;
         await guardNativeVoid(() => native.setNightProcessing(night));
-        final exposure = await guardNative(() => native.setNightExposure(night));
         if (night != _appliedNight) {
-          await _swapForNight(night, exposure == false);
+          await _setExposure(night);
         }
         await guardNativeVoid(
           () => native.setScreenBrightness(glow ? 0.35 : null),
@@ -91,14 +87,16 @@ class NightControl {
     }
   }
 
-  Future<void> _swapForNight(bool night, bool software) async {
-    if (night && software && !_nightTrack && camera.cameraOk) {
-      if (await camera.swapVideo(fps: 10)) _nightTrack = true;
-      return;
-    }
-    if (!night && _nightTrack && camera.cameraOk) {
-      if (await camera.swapVideo(fps: 24)) _nightTrack = false;
-    }
+  Future<void> restoreExposure() async {
+    if (!decider.state.nightOn) return;
+    await _setExposure(true);
+  }
+
+  Future<void> _setExposure(bool night) async {
+    final torchWas = camera.torchOn;
+    final exposure = await guardNative(() => native.setNightExposure(night));
+    if (exposure == true) scene.markChange();
+    if (torchWas) await camera.setTorch(true);
   }
 
   Future<void> close() async {
@@ -109,6 +107,5 @@ class NightControl {
     await guardNativeVoid(() => native.setScreenBrightness(null));
     _appliedNight = false;
     _appliedGlow = false;
-    _nightTrack = false;
   }
 }

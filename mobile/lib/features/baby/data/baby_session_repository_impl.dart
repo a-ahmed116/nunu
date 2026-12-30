@@ -42,7 +42,12 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
        _scene = SceneQuiet(clock),
        camera = BabyCamera(clock: clock, capture: capture, native: native) {
     babyEvents = BabyEvents(clock: clock, scene: _scene);
-    night = NightControl(clock: clock, native: native, camera: camera);
+    night = NightControl(
+      clock: clock,
+      native: native,
+      camera: camera,
+      scene: _scene,
+    );
     parents = BabyParents(
       clock: clock,
       mediaFactory: mediaFactory,
@@ -58,7 +63,6 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
       onCommand: _onCommand,
       buildStatus: _buildStatus,
     );
-    camera.onVideoSwapped = _replaceVideo;
     camera.onReopened = _relinkParents;
     camera.onChange = _broadcastStatus;
     camera.onTorch = night.setTorch;
@@ -364,17 +368,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
       }
       await parent.openLink(stream);
     }
-    night.forgetNightTrack();
-  }
-
-  Future<void> _replaceVideo(CapturedMedia media) async {
-    final track = media.videoTrack;
-    final stream = media.stream;
-    if (track == null || stream == null) return;
-    for (final parent in List<BabyParent>.from(parents.all)) {
-      await parent.media?.replaceVideoTrack(track, stream);
-    }
-    _scene.markChange();
+    await night.restoreExposure();
   }
 
   void emit() {

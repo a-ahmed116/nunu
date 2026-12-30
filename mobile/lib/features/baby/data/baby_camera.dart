@@ -30,7 +30,6 @@ class BabyCamera {
   var torchAvailable = false;
   void Function()? onChange;
   void Function(bool on)? onTorch;
-  Future<void> Function(CapturedMedia media)? onVideoSwapped;
   Future<void> Function()? onReopened;
   var _needsRelink = false;
 
@@ -81,33 +80,6 @@ class BabyCamera {
       _opening = null;
       unawaited(ensureOpen());
     });
-  }
-
-  Future<bool> swapVideo({required int fps}) async {
-    final wasTorch = torchOn;
-    try {
-      final opened = await capture.swapVideo(fps: fps);
-      if (!_wanted) {
-        await capture.stopReplacedVideo();
-        return false;
-      }
-      final video = opened.videoTrackId;
-      if (video != null) {
-        await guardNativeVoid(() => native.moveAnalysisToVideoTrack(video));
-      }
-      await onVideoSwapped?.call(opened);
-      await capture.stopReplacedVideo();
-      if (wasTorch) await setTorch(true);
-      cameraOk = true;
-      onChange?.call();
-      return true;
-    } catch (_) {
-      cameraOk = false;
-      _needsRelink = true;
-      onChange?.call();
-      _scheduleRetry();
-      return false;
-    }
   }
 
   var _parentsWatching = false;
