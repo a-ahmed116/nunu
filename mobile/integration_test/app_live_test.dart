@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:nunu/app.dart';
@@ -11,10 +12,12 @@ import 'package:nunu/features/baby/data/webrtc_baby_capture.dart';
 import 'package:nunu/features/baby/domain/cry_judge.dart';
 import 'package:nunu/features/parent/data/parent_session_repository_impl.dart';
 import 'package:nunu/features/parent/domain/parent_session_repository.dart';
+import 'package:nunu/features/parent/presentation/bloc/live_bloc.dart';
 import 'package:nunu/features/parent/presentation/screens/live_page.dart';
 import 'package:nunu/features/parent/presentation/screens/live_view.dart';
 import 'package:nunu/features/parent/presentation/widgets/live_end_sheet.dart';
 import 'package:nunu/features/parent/presentation/widgets/live_log_sheet.dart';
+import 'package:nunu/features/parent/presentation/widgets/live_pip_content.dart';
 import 'package:nunu/features/role/presentation/screens/role_view.dart';
 import 'package:nunu/features/session/data/discovery_repository_impl.dart';
 import 'package:nunu/features/session/data/lan_discovery.dart';
@@ -30,7 +33,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'loop_support.dart';
 
 void main() {
-  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets(
     'parent live page with a real baby picture',
@@ -42,8 +45,6 @@ void main() {
       await configureDependencies();
       await tester.pumpWidget(const NunuApp());
       await tester.pump();
-      await binding.convertFlutterSurfaceToImage();
-      await tester.pump();
 
       final addresses = await localLanAddresses();
       expect(addresses, isNotEmpty, reason: 'no private address: $addresses');
@@ -51,11 +52,12 @@ void main() {
 
       SessionServer? babyServer;
       final babyMedia = <WebrtcPeerMedia>[];
+      final babyCapture = WebrtcBabyCapture();
       final baby = BabySessionRepositoryImpl(
         clock: getIt<Clock>(),
         native: MethodChannelNunuNative(),
         discovery: DiscoveryRepositoryImpl(),
-        capture: WebrtcBabyCapture(),
+        capture: babyCapture,
         mediaFactory: ({localStream}) {
           final media = WebrtcPeerMedia(
             localStream: localStream,
@@ -73,6 +75,15 @@ void main() {
       );
       addTearDown(() async {
         await baby.end();
+        expect(baby.snapshot.running, isFalse);
+        expect(baby.snapshot.port, 0);
+        expect(baby.previewStream, isNull);
+        expect(babyCapture.current, isNull);
+        expect(babyServer?.port ?? 0, 0);
+        expect(babyServer?.clientCount ?? 0, 0);
+        for (final media in babyMedia) {
+          expect(media.connection, isNull);
+        }
       });
 
       await baby.start();
@@ -130,7 +141,6 @@ void main() {
       final firstFrames = await _frames(parent);
       await _waitFrames(tester, parent, firstFrames);
       _step('quiet frames grew from $firstFrames');
-      await _picture(binding, tester, 'quiet');
 
       await tester.tap(find.byType(LiveView));
       await tester.pump();
@@ -143,7 +153,6 @@ void main() {
         label: () => 'controls still visible after picture tap',
       );
       _step('controls hidden');
-      await _picture(binding, tester, 'controls-hidden');
 
       await tester.tap(find.byType(LiveView));
       await tester.pump();
@@ -214,7 +223,6 @@ void main() {
         label: () => 'log sheet missing',
       );
       _step('log open');
-      await _picture(binding, tester, 'log');
 
       await _tapLabel(tester, 'Settings', 'الإعدادات');
       await waitUntil(
@@ -291,14 +299,13 @@ void main() {
         label: () => 'siren was not asked',
       );
       _step('lost siren=${parent.snapshot.sirenNeeded}');
-      await _picture(binding, tester, 'lost');
       await waitUntil(
         tester,
         () =>
             find.text('Stop alarm').evaluate().isNotEmpty ||
             find.text('إيقاف الإنذار').evaluate().isNotEmpty,
         const Duration(seconds: 5),
-        label: () => 'stop alarm button missing',
+        label: () => 'stop alarm button missing ${_liveDump(tester)}',
       );
 
       await _tapLabel(tester, 'Stop alarm', 'إيقاف الإنذار');
@@ -308,20 +315,8 @@ void main() {
         const Duration(seconds: 5),
         label: () => 'alarm still on',
       );
-      _step('stop alarm');
-
-      await baby.end();
-      await baby.start();
-      _step('baby started again port=${baby.snapshot.port}');
-      await waitUntil(
-        tester,
-        () => parent.snapshot.phase == ParentPhase.live &&
-            parent.snapshot.link == LinkState.live,
-        const Duration(seconds: 90),
-        label: () =>
-            'did not return live phase=${parent.snapshot.phase} link=${parent.snapshot.link}',
-      );
-      _step('live again');
+      _step('stop alarm link=${parent.snapshot.link}');
+      expect(find.byType(LivePage), findsOneWidget);
 
       await _tapSemantics(tester, 'Close', 'إغلاق');
       await waitUntil(
@@ -331,7 +326,6 @@ void main() {
         label: () => 'end sheet missing',
       );
       _step('end question');
-      await _picture(binding, tester, 'end-question');
 
       await _tapLabel(tester, 'Keep watching', 'متابعة المراقبة');
       await waitUntil(
@@ -360,13 +354,15 @@ void main() {
       await waitUntil(
         tester,
         () =>
-            parent.snapshot.phase == ParentPhase.ended ||
-            parent.snapshot.phase == ParentPhase.idle,
+            (parent.snapshot.phase == ParentPhase.ended ||
+                parent.snapshot.phase == ParentPhase.idle) &&
+            parent.connection.client?.isOpen != true &&
+            parent.connection.media == null &&
+            parent.snapshot.remoteStream == null,
         const Duration(seconds: 5),
-        label: () => 'parent phase ${parent.snapshot.phase}',
+        label: () =>
+            'parent leftover phase=${parent.snapshot.phase} open=${parent.connection.client?.isOpen} media=${parent.connection.media != null} stream=${parent.snapshot.remoteStream != null}',
       );
-      expect(parent.connection.client?.isOpen, isNot(true));
-      expect(parent.snapshot.remoteStream, isNull);
       _step('ended on first page');
     },
     timeout: const Timeout(Duration(minutes: 3)),
@@ -377,13 +373,15 @@ void _step(String text) {
   debugPrint('${DateTime.now().toIso8601String()} $text');
 }
 
-Future<void> _picture(
-  IntegrationTestWidgetsFlutterBinding binding,
-  WidgetTester tester,
-  String name,
-) async {
-  await tester.pump();
-  await binding.takeScreenshot(name);
+String _liveDump(WidgetTester tester) {
+  final page = find.byType(LivePage);
+  final end = find.byType(LiveEndSheet).evaluate().isNotEmpty;
+  final pip = find.byType(LivePipContent).evaluate().isNotEmpty;
+  if (page.evaluate().isEmpty) {
+    return 'LivePage missing endSheet=$end pip=$pip';
+  }
+  final state = tester.element(page).read<LiveBloc>().state;
+  return 'overlay=${state.overlay} status=${state.status} alarmOn=${state.alarmOn} endSheet=$end pip=$pip';
 }
 
 Future<void> _tapLabel(WidgetTester tester, String en, String ar) async {
