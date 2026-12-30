@@ -123,7 +123,7 @@ class BabyQrView extends StatelessWidget {
                         ),
                       ),
                       Padding(
-                        padding: EdgeInsets.fromLTRB(24, 0, 24, bottom),
+                        padding: EdgeInsets.fromLTRB(24, 16, 24, bottom),
                         child: SecondaryButton(
                           label: l10n.hideQr,
                           onPressed: onHide,
