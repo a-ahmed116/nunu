@@ -42,6 +42,8 @@ void main() {
       await configureDependencies();
       await tester.pumpWidget(const NunuApp());
       await tester.pump();
+      await binding.convertFlutterSurfaceToImage();
+      await tester.pump();
 
       final addresses = await localLanAddresses();
       expect(addresses, isNotEmpty, reason: 'no private address: $addresses');
@@ -351,7 +353,6 @@ Future<void> _picture(
   WidgetTester tester,
   String name,
 ) async {
-  await binding.convertFlutterSurfaceToImage();
   await tester.pump();
   await binding.takeScreenshot(name);
 }
