@@ -1,0 +1,133 @@
+import 'dart:async';
+
+import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nunu/features/baby/domain/baby_session_repository.dart';
+import 'package:nunu/features/baby/presentation/bloc/baby_bloc.dart';
+import 'package:nunu/features/baby/presentation/bloc/baby_event.dart';
+import 'package:nunu/features/baby/presentation/bloc/baby_state.dart';
+
+import '../../../../fake_clock.dart';
+
+void main() {
+  late _FakeBaby session;
+  late FakeClock clock;
+
+  setUp(() {
+    session = _FakeBaby();
+    clock = FakeClock();
+  });
+
+  blocTest<BabyBloc, BabyState>(
+    'a parent joining opens live',
+    build: () => BabyBloc(session: session, clock: clock),
+    act: (bloc) async {
+      bloc.add(const BabyEvent.started());
+      await Future<void>.delayed(Duration.zero);
+      session.push(watching: 1);
+    },
+    expect: () => [
+      isA<BabyState>().having((s) => s.phase, 'phase', BabyPhase.waiting),
+      isA<BabyState>()
+          .having((s) => s.phase, 'phase', BabyPhase.live)
+          .having((s) => s.watcherCount, 'watchers', 1),
+    ],
+  );
+
+  blocTest<BabyBloc, BabyState>(
+    'media refusal shows blocked',
+    build: () => BabyBloc(session: session, clock: clock),
+    act: (bloc) async {
+      session.fault = 'media';
+      bloc.add(const BabyEvent.started());
+    },
+    expect: () => [
+      isA<BabyState>().having((s) => s.phase, 'phase', BabyPhase.blocked),
+    ],
+  );
+
+  blocTest<BabyBloc, BabyState>(
+    'after 30 s the baby dims and a tap brings live back',
+    build: () => BabyBloc(session: session, clock: clock),
+    act: (bloc) async {
+      bloc.add(const BabyEvent.started());
+      await Future<void>.delayed(Duration.zero);
+      session.push(watching: 1);
+      await Future<void>.delayed(Duration.zero);
+      clock.elapse(const Duration(seconds: 30));
+      await Future<void>.delayed(Duration.zero);
+      bloc.add(const BabyEvent.tapped());
+    },
+    expect: () => [
+      isA<BabyState>().having((s) => s.phase, 'phase', BabyPhase.waiting),
+      isA<BabyState>().having((s) => s.phase, 'phase', BabyPhase.live),
+      isA<BabyState>().having((s) => s.phase, 'phase', BabyPhase.live),
+      isA<BabyState>().having((s) => s.phase, 'phase', BabyPhase.dim),
+      isA<BabyState>().having((s) => s.phase, 'phase', BabyPhase.live),
+    ],
+  );
+}
+
+class _FakeBaby implements BabySessionRepository {
+  final _snapshots = StreamController<BabySessionSnapshot>.broadcast();
+  BabySessionSnapshot _snapshot = BabySessionSnapshot.idle;
+  String? fault;
+
+  void push({required int watching}) {
+    _snapshot = BabySessionSnapshot(
+      running: true,
+      watching: watching,
+      held: 0,
+      glow: false,
+      nightOn: false,
+      torchOn: false,
+      port: 9,
+      babyId: 'baby',
+      qr: 'qr',
+    );
+    _snapshots.add(_snapshot);
+  }
+
+  @override
+  Stream<BabySessionSnapshot> get snapshots => _snapshots.stream;
+
+  @override
+  BabySessionSnapshot get snapshot => _snapshot;
+
+  @override
+  Future<void> start() async {
+    if (fault != null) {
+      _snapshot = BabySessionSnapshot(
+        running: false,
+        watching: 0,
+        held: 0,
+        glow: false,
+        nightOn: false,
+        torchOn: false,
+        port: 0,
+        babyId: '',
+        qr: '',
+        startFault: fault,
+      );
+      _snapshots.add(_snapshot);
+      return;
+    }
+    _snapshot = const BabySessionSnapshot(
+      running: true,
+      watching: 0,
+      held: 0,
+      glow: false,
+      nightOn: false,
+      torchOn: false,
+      port: 9,
+      babyId: 'baby',
+      qr: 'qr',
+    );
+    _snapshots.add(_snapshot);
+  }
+
+  @override
+  Future<void> end() async {
+    _snapshot = BabySessionSnapshot.idle;
+  }
+}
