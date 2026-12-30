@@ -22,6 +22,7 @@ class LiveView extends StatelessWidget {
     required this.onSheet,
     required this.onClose,
     required this.onStopAlarm,
+    required this.onSheetClose,
     this.sheet,
   });
 
@@ -35,6 +36,7 @@ class LiveView extends StatelessWidget {
   final VoidCallback onSheet;
   final VoidCallback onClose;
   final VoidCallback onStopAlarm;
+  final VoidCallback onSheetClose;
   final Widget? sheet;
 
   @override
@@ -87,7 +89,13 @@ class _LiveScreen extends StatelessWidget {
       children: [
         GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: state.alarmOn || sheet != null ? null : view.onPictureTap,
+          onTap: state.alarmOn
+              ? null
+              : state.overlay == LiveOverlay.sheet
+              ? view.onSheetClose
+              : sheet != null
+              ? null
+              : view.onPictureTap,
           child: Semantics(
             button: true,
             label: chrome ? null : l10n.showControls,
@@ -95,7 +103,9 @@ class _LiveScreen extends StatelessWidget {
           ),
         ),
         if (pictureDim > 0)
-          ColoredBox(color: Colors.black.withValues(alpha: pictureDim)),
+          IgnorePointer(
+            child: ColoredBox(color: Colors.black.withValues(alpha: pictureDim)),
+          ),
         if (!clean) const IgnorePointer(child: LiveScrims()),
         IgnorePointer(
           ignoring: !chrome && sheet == null,
@@ -106,10 +116,7 @@ class _LiveScreen extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 LiveStatusRow(state: state),
-                LiveCloseButton(
-                  onPressed: view.onClose,
-                  enabled: !confirm,
-                ),
+                LiveCloseButton(onPressed: confirm ? null : view.onClose),
                 if (showFault)
                   LiveFaultBar(state: state, onStopAlarm: view.onStopAlarm)
                 else if (sheet == null) ...[

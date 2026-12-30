@@ -610,6 +610,7 @@ Widget _live(LiveState state, {bool roomDim = false}) {
     onSheet: () {},
     onClose: () {},
     onStopAlarm: () {},
+    onSheetClose: () {},
   );
 }
 

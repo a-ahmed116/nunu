@@ -168,14 +168,9 @@ class LiveStatusRow extends StatelessWidget {
 }
 
 class LiveCloseButton extends StatelessWidget {
-  const LiveCloseButton({
-    super.key,
-    required this.onPressed,
-    this.enabled = true,
-  });
+  const LiveCloseButton({super.key, required this.onPressed});
 
-  final VoidCallback onPressed;
-  final bool enabled;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -184,16 +179,13 @@ class LiveCloseButton extends StatelessWidget {
     return PositionedDirectional(
       end: 26,
       top: centre - 24,
-      child: IgnorePointer(
-        ignoring: !enabled,
-        child: RoundIconButton(
-          glyph: NunuGlyph.close,
-          semanticLabel: AppLocalizations.of(context).close,
-          onPressed: enabled ? onPressed : null,
-          size: 44,
-          iconSize: 20,
-          style: RoundIconStyle.close,
-        ),
+      child: RoundIconButton(
+        glyph: NunuGlyph.close,
+        semanticLabel: AppLocalizations.of(context).close,
+        onPressed: onPressed,
+        size: 44,
+        iconSize: 20,
+        style: RoundIconStyle.close,
       ),
     );
   }

@@ -54,6 +54,7 @@ void main() {
             onSheet: () {},
             onClose: () {},
             onStopAlarm: () => stopped++,
+            onSheetClose: () {},
           ),
         ),
       );
@@ -84,6 +85,7 @@ void main() {
           onSheet: () {},
           onClose: () {},
           onStopAlarm: () => stopped++,
+          onSheetClose: () {},
           sheet: const SizedBox(height: 300),
         ),
       ),
