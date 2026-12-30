@@ -1,0 +1,235 @@
+import 'dart:async';
+
+import 'package:flutter_webrtc/flutter_webrtc.dart';
+
+import '../session/domain/link_state.dart';
+import '../session/domain/sdp_hosts.dart';
+
+typedef SdpReady = void Function(String sdp, bool restart);
+
+class SpikePeer {
+  RTCPeerConnection? _pc;
+  MediaStream? localStream;
+  MediaStream? remoteStream;
+  RTCDataChannel? channel;
+  RTCVideoRenderer renderer = RTCVideoRenderer();
+  LinkState linkState = LinkState.connecting;
+  final Set<String> candidateTypes = {};
+  Timer? _gatherTimer;
+  Completer<void>? _gather;
+  bool _closed = false;
+  bool _rendererReady = false;
+
+  Future<void> Function()? onLive;
+  void Function(LinkState state)? onLink;
+  void Function(RTCDataChannel channel)? onChannel;
+
+  Future<void> initRenderer() async {
+    await renderer.initialize();
+    _rendererReady = true;
+  }
+
+  Future<void> openCamera() async {
+    localStream = await navigator.mediaDevices.getUserMedia({
+      'audio': {
+        'echoCancellation': false,
+        'noiseSuppression': false,
+        'autoGainControl': true,
+      },
+      'video': {
+        'facingMode': 'environment',
+        'width': 1280,
+        'height': 720,
+        'frameRate': 24,
+      },
+    });
+    renderer.srcObject = localStream;
+  }
+
+  Future<void> createBaby({required SdpReady sendOffer}) async {
+    await _createPc();
+    final stream = localStream;
+    if (stream == null) return;
+    for (final track in stream.getTracks()) {
+      await _pc!.addTrack(track, stream);
+    }
+    channel = await _pc!.createDataChannel(
+      'ctl',
+      RTCDataChannelInit()..ordered = true,
+    );
+    onChannel?.call(channel!);
+    await _offer(sendOffer, restart: false);
+  }
+
+  Future<void> createParent() async {
+    await _createPc();
+  }
+
+  Future<void> acceptOffer(String sdp, {required SdpReady sendAnswer}) async {
+    final pc = _pc;
+    if (pc == null) return;
+    candidateTypes.addAll(candidateTypesIn(sdp));
+    await pc.setRemoteDescription(
+      RTCSessionDescription(keepHostCandidates(sdp), 'offer'),
+    );
+    final answer = await pc.createAnswer();
+    await pc.setLocalDescription(answer);
+    final local = await _waitGathered();
+    if (local != null) {
+      candidateTypes.addAll(candidateTypesIn(local));
+      sendAnswer(local, false);
+    }
+  }
+
+  Future<void> acceptAnswer(String sdp) async {
+    final pc = _pc;
+    if (pc == null) return;
+    candidateTypes.addAll(candidateTypesIn(sdp));
+    await pc.setRemoteDescription(
+      RTCSessionDescription(keepHostCandidates(sdp), 'answer'),
+    );
+    await _applySenderLimits();
+  }
+
+  Future<void> restartBaby({required SdpReady sendOffer}) async {
+    await _offer(sendOffer, restart: true);
+  }
+
+  Future<void> setMuted(bool muted) async {
+    final tracks = remoteStream?.getAudioTracks() ?? const [];
+    for (final track in tracks) {
+      await Helper.setVolume(muted ? 0 : 1, track);
+    }
+  }
+
+  String? get remoteVideoTrackId {
+    final tracks = remoteStream?.getVideoTracks();
+    if (tracks == null || tracks.isEmpty) return null;
+    return tracks.first.id;
+  }
+
+  Future<void> close() async {
+    _closed = true;
+    _gatherTimer?.cancel();
+    _gatherTimer = null;
+    await channel?.close();
+    channel = null;
+    await _pc?.close();
+    _pc = null;
+    final local = localStream;
+    localStream = null;
+    if (local != null) {
+      for (final track in local.getTracks()) {
+        await track.stop();
+      }
+      await local.dispose();
+    }
+    remoteStream = null;
+    if (_rendererReady) {
+      renderer.srcObject = null;
+      await renderer.dispose();
+      _rendererReady = false;
+    }
+  }
+
+  Future<void> _createPc() async {
+    _pc = await createPeerConnection({
+      'iceServers': <Map<String, Object>>[],
+      'sdpSemantics': 'unified-plan',
+    });
+    _pc!.onIceGatheringState = (state) {
+      if (state == RTCIceGatheringState.RTCIceGatheringStateComplete) {
+        _gather?.complete();
+      }
+    };
+    _pc!.onIceConnectionState = (state) {
+      if (_closed) return;
+      if (state == RTCIceConnectionState.RTCIceConnectionStateConnected ||
+          state == RTCIceConnectionState.RTCIceConnectionStateCompleted) {
+        _setLink(LinkState.live);
+      } else if (state == RTCIceConnectionState.RTCIceConnectionStateFailed) {
+        _setLink(LinkState.reconnecting);
+      } else if (state ==
+          RTCIceConnectionState.RTCIceConnectionStateDisconnected) {
+        Future<void>.delayed(const Duration(seconds: 2), () {
+          if (_closed) return;
+          if (linkState == LinkState.live) {
+            _setLink(LinkState.reconnecting);
+          }
+        });
+      }
+    };
+    _pc!.onTrack = (event) {
+      if (event.streams.isEmpty) return;
+      remoteStream = event.streams.first;
+      renderer.srcObject = remoteStream;
+      onLive?.call();
+    };
+    _pc!.onAddStream = (stream) {
+      remoteStream = stream;
+      renderer.srcObject = stream;
+      onLive?.call();
+    };
+    _pc!.onDataChannel = (incoming) {
+      channel = incoming;
+      onChannel?.call(incoming);
+    };
+  }
+
+  Future<void> _offer(SdpReady sendOffer, {required bool restart}) async {
+    final pc = _pc;
+    if (pc == null) return;
+    final offer = await pc.createOffer({
+      'iceRestart': restart,
+      'offerToReceiveAudio': true,
+      'offerToReceiveVideo': true,
+    });
+    await pc.setLocalDescription(offer);
+    final local = await _waitGathered();
+    if (local != null) {
+      candidateTypes.addAll(candidateTypesIn(local));
+      sendOffer(local, restart);
+    }
+  }
+
+  Future<String?> _waitGathered() async {
+    final pc = _pc;
+    if (pc == null) return null;
+    if (pc.iceGatheringState ==
+        RTCIceGatheringState.RTCIceGatheringStateComplete) {
+      return (await pc.getLocalDescription())?.sdp;
+    }
+    _gather = Completer<void>();
+    _gatherTimer?.cancel();
+    _gatherTimer = Timer(const Duration(seconds: 3), () {
+      if (!(_gather?.isCompleted ?? true)) _gather?.complete();
+    });
+    await _gather!.future;
+    _gatherTimer?.cancel();
+    return (await pc.getLocalDescription())?.sdp;
+  }
+
+  Future<void> _applySenderLimits() async {
+    final pc = _pc;
+    if (pc == null) return;
+    final senders = await pc.getSenders();
+    for (final sender in senders) {
+      if (sender.track?.kind != 'video') continue;
+      final params = sender.parameters;
+      final encodings = params.encodings;
+      if (encodings != null) {
+        for (final encoding in encodings) {
+          encoding.maxBitrate = 4000000;
+        }
+      }
+      params.degradationPreference =
+          RTCDegradationPreference.MAINTAIN_RESOLUTION;
+      await sender.setParameters(params);
+    }
+  }
+
+  void _setLink(LinkState state) {
+    linkState = state;
+    onLink?.call(state);
+  }
+}

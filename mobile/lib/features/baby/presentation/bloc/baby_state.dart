@@ -1,0 +1,15 @@
+import 'package:freezed_annotation/freezed_annotation.dart';
+
+part 'baby_state.freezed.dart';
+
+enum BabyPhase { waiting, qr, live, dim, blocked }
+
+@freezed
+abstract class BabyState with _$BabyState {
+  const factory BabyState({
+    required BabyPhase phase,
+    required int watcherCount,
+    required Duration timer,
+    required bool glow,
+  }) = _BabyState;
+}
