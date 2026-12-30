@@ -193,11 +193,7 @@ enum FrameMath {
 
 final class NightPipeline {
   private var state: UnsafeMutablePointer<Int32>?
-  private var diff: UnsafeMutablePointer<Int32>?
-  private var work: UnsafeMutablePointer<Int32>?
   private var shown: UnsafeMutablePointer<Int32>?
-  private var scratch: UnsafeMutablePointer<Int32>?
-  private var alpha: UnsafeMutablePointer<UInt16>?
   private var halfSrc: UnsafeMutablePointer<Int32>?
   private var halfState: UnsafeMutablePointer<Int32>?
   private var halfDiff: UnsafeMutablePointer<Int32>?
@@ -217,7 +213,7 @@ final class NightPipeline {
   private var order = [Double](repeating: 0, count: 16 * 16)
   private var shownMap = [Int](repeating: FrameMath.toneScale, count: 16 * 16)
   private var colGain = [Int](repeating: FrameMath.toneScale, count: 16)
-  private var alphaTable = [UInt16](repeating: 0, count: 512)
+  private var alphaTable = [UInt16](repeating: 0, count: 4096)
   var gain: Double = 1
   var blackPoint: Int = 0
   var overBudget: Int = 0
@@ -233,7 +229,6 @@ final class NightPipeline {
   private var tilesY = 16
   private var halfW = 0
   private var halfH = 0
-  private var useHalf = false
   private var toneReady = false
   private var shownBlack = 0
 
@@ -298,7 +293,7 @@ final class NightPipeline {
     dstStride: Int
   ) {
     ensure(width: width, height: height)
-    guard let state, let diff, let work, let shown, let scratch, let alpha else { return }
+    guard let state, let shown else { return }
     if !hasPrev {
       FrameMath.fillState(state, src: src, width: width, height: height, stride: stride)
       copyState(state, shown, count: width * height)
@@ -306,23 +301,57 @@ final class NightPipeline {
     } else {
       let refresh = !slowMotion || frameIndex % 2 == 0
       if refresh {
-        if useHalf {
-          updateMotionHalf(src, state: state, width: width, height: height, stride: stride)
-        } else {
-          updateMotion(src, state: state, diff: diff, work: work, scratch: scratch, alpha: alpha, width: width, height: height, stride: stride)
-        }
+        updateMotion(src, state: state, width: width, height: height, stride: stride)
       }
-      blend(src, state: state, alpha: alpha, width: width, height: height, stride: stride)
+      blend(src, state: state, width: width, height: height, stride: stride)
       if dropBlur {
         copyState(state, shown, count: width * height)
-      } else if useHalf {
-        blurMovingHalf(state, shown: shown, width: width, height: height)
       } else {
-        blurMoving(state, alpha: alpha, shown: shown, work: work, scratch: scratch, width: width, height: height)
+        blurMoving(state, shown: shown, width: width, height: height)
       }
     }
     frameIndex += 1
     toneMap(shown, width: width, height: height, dst: dst, dstStride: dstStride)
+  }
+
+  func seamPicture(
+    width: Int,
+    height: Int,
+    dst: UnsafeMutablePointer<UInt8>,
+    dstStride: Int
+  ) {
+    ensure(width: width, height: height)
+    guard let shown, let mapX0, let mapFx, let mapY0, let mapFy else { return }
+    for i in 0..<(width * height) { shown[i] = Int32(12 << FrameMath.stateShift) }
+    let mid = tilesX / 2
+    for ty in 0..<tilesY {
+      for tx in 0..<tilesX {
+        let g = tx < mid ? 4 : 20
+        shownMap[ty * tilesX + tx] = g * FrameMath.toneScale
+      }
+    }
+    shownBlack = 0
+    toneReady = true
+    for y in 0..<height {
+      let y0 = mapY0[y]
+      let fy = mapFy[y]
+      for tx in 0..<tilesX {
+        let top = shownMap[y0 * tilesX + tx]
+        let bot = shownMap[(y0 + 1) * tilesX + tx]
+        colGain[tx] = top + (((bot - top) * fy + 512) >> 10)
+      }
+      let row = dst + y * dstStride
+      let src = shown + y * width
+      for x in 0..<width {
+        let x0 = mapX0[x]
+        let g0 = colGain[min(x0, tilesX - 1)]
+        let g1 = colGain[min(x0 + 1, tilesX - 1)]
+        let local = g0 + (((g1 - g0) * mapFx[x] + 512) >> 10)
+        let lifted = max(0, FrameMath.roundedState(Int(src[x])) - shownBlack)
+        let gained = (lifted * local + FrameMath.toneScale / 2) / FrameMath.toneScale
+        row[x] = shoulder[min(8191, max(0, gained))]
+      }
+    }
   }
 
   func shownGainAt(x: Int, y: Int) -> Double {
@@ -349,36 +378,27 @@ final class NightPipeline {
     if self.width == width && self.height == height && state != nil { return }
     releaseFrames()
     state = alloc32(count)
-    diff = alloc32(count)
-    work = alloc32(count)
     shown = alloc32(count)
-    scratch = alloc32(count)
-    let nextAlpha = UnsafeMutablePointer<UInt16>.allocate(capacity: count)
-    nextAlpha.initialize(repeating: UInt16(FrameMath.alphaOne), count: count)
-    alpha = nextAlpha
     self.width = width
     self.height = height
     tilesX = width > height ? 16 : 9
     tilesY = width > height ? 9 : 16
-    useHalf = width >= 640 && height >= 360
-    halfW = width / 2
-    halfH = height / 2
+    halfW = max(1, width / 2)
+    halfH = max(1, height / 2)
     mapX0 = allocInt(width)
     mapFx = allocInt(width)
     mapY0 = allocInt(height)
     mapFy = allocInt(height)
     fillBlendMaps(width: width, height: height)
-    if useHalf {
-      let halfCount = halfW * halfH
-      halfSrc = alloc32(halfCount)
-      halfState = alloc32(halfCount)
-      halfDiff = alloc32(halfCount)
-      halfWork = alloc32(halfCount)
-      halfScratch = alloc32(halfCount)
-      let nextHalf = UnsafeMutablePointer<UInt16>.allocate(capacity: halfCount)
-      nextHalf.initialize(repeating: UInt16(FrameMath.alphaOne), count: halfCount)
-      halfAlpha = nextHalf
-    }
+    let halfCount = halfW * halfH
+    halfSrc = alloc32(halfCount)
+    halfState = alloc32(halfCount)
+    halfDiff = alloc32(halfCount)
+    halfWork = alloc32(halfCount)
+    halfScratch = alloc32(halfCount)
+    let nextHalf = UnsafeMutablePointer<UInt16>.allocate(capacity: halfCount)
+    nextHalf.initialize(repeating: UInt16(FrameMath.alphaOne), count: halfCount)
+    halfAlpha = nextHalf
     gain = 1
     hasPrev = false
     noise = 2
@@ -388,37 +408,6 @@ final class NightPipeline {
   }
 
   private func updateMotion(
-    _ src: UnsafePointer<UInt8>,
-    state: UnsafeMutablePointer<Int32>,
-    diff: UnsafeMutablePointer<Int32>,
-    work: UnsafeMutablePointer<Int32>,
-    scratch: UnsafeMutablePointer<Int32>,
-    alpha: UnsafeMutablePointer<UInt16>,
-    width: Int,
-    height: Int,
-    stride: Int
-  ) {
-    for i in 0..<256 { absHist[i] = 0 }
-    var i = 0
-    for y in 0..<height {
-      let row = src + y * stride
-      for x in 0..<width {
-        let delta = Int(row[x]) - FrameMath.roundedState(Int(state[i]))
-        diff[i] = Int32(delta)
-        absHist[min(255, abs(delta))] += 1
-        i += 1
-      }
-    }
-    let median = FrameMath.medianAbs(absHist, total: width * height)
-    noise = 0.9 * noise + 0.1 * max(0.5, 1.4826 * median)
-    FrameMath.boxSigned(diff, work, width: width, height: height, radius: 4, tmp: scratch)
-    fillAlphaTable()
-    for p in 0..<(width * height) {
-      alpha[p] = alphaTable[min(511, abs(Int(work[p])))]
-    }
-  }
-
-  private func updateMotionHalf(
     _ src: UnsafePointer<UInt8>,
     state: UnsafeMutablePointer<Int32>,
     width: Int,
@@ -432,7 +421,7 @@ final class NightPipeline {
     let halfCount = halfW * halfH
     for i in 0..<halfCount {
       let d = Int(halfSrc[i]) - FrameMath.roundedState(Int(halfState[i]))
-      halfDiff[i] = Int32(d)
+      halfDiff[i] = Int32(d * 16)
       absHist[min(255, abs(d))] += 1
     }
     let median = FrameMath.medianAbs(absHist, total: halfCount)
@@ -440,17 +429,17 @@ final class NightPipeline {
     FrameMath.boxSigned(halfDiff, halfWork, width: halfW, height: halfH, radius: 2, tmp: halfScratch)
     fillAlphaTable()
     for i in 0..<halfCount {
-      halfAlpha[i] = alphaTable[min(511, abs(Int(halfWork[i])))]
+      halfAlpha[i] = alphaTable[min(4095, abs(Int(halfWork[i])))]
     }
   }
 
   private func fillAlphaTable() {
-    let threshold = noise / 9
+    let threshold = noise / 5
     let amin = AnalysisNumbers.nightAMin
-    for level in 0..<512 {
+    for level in 0..<4096 {
       var a = amin
       if threshold > 0 {
-        a = amin + (1 - amin) * (Double(level) - 3 * threshold) / (4 * threshold)
+        a = amin + (1 - amin) * (Double(level) / 16 - 3 * threshold) / (4 * threshold)
       }
       a = min(1, max(amin, a))
       alphaTable[level] = UInt16((a * Double(FrameMath.alphaOne)).rounded())
@@ -460,24 +449,19 @@ final class NightPipeline {
   private func blend(
     _ src: UnsafePointer<UInt8>,
     state: UnsafeMutablePointer<Int32>,
-    alpha: UnsafeMutablePointer<UInt16>,
     width: Int,
     height: Int,
     stride: Int
   ) {
+    guard let halfAlpha else { return }
     var i = 0
     for y in 0..<height {
       let row = src + y * stride
-      let hy = min(max(halfH - 1, 0), y / 2)
+      let hy = min(halfH - 1, y / 2)
       for x in 0..<width {
         let prev = Int(state[i])
         let target = Int(row[x]) << FrameMath.stateShift
-        let a: Int
-        if useHalf, let halfAlpha {
-          a = Int(halfAlpha[hy * halfW + min(halfW - 1, x / 2)])
-        } else {
-          a = Int(alpha[i])
-        }
+        let a = Int(halfAlpha[hy * halfW + min(halfW - 1, x / 2)])
         state[i] = Int32(prev + ((a * (target - prev)) >> 10))
         i += 1
       }
@@ -485,22 +469,6 @@ final class NightPipeline {
   }
 
   private func blurMoving(
-    _ state: UnsafeMutablePointer<Int32>,
-    alpha: UnsafeMutablePointer<UInt16>,
-    shown: UnsafeMutablePointer<Int32>,
-    work: UnsafeMutablePointer<Int32>,
-    scratch: UnsafeMutablePointer<Int32>,
-    width: Int,
-    height: Int
-  ) {
-    FrameMath.boxSigned(state, work, width: width, height: height, radius: 1, tmp: scratch)
-    let cut = UInt16((AnalysisNumbers.nightBlurAlpha * Double(FrameMath.alphaOne)).rounded())
-    for i in 0..<(width * height) {
-      shown[i] = alpha[i] > cut ? work[i] : state[i]
-    }
-  }
-
-  private func blurMovingHalf(
     _ state: UnsafeMutablePointer<Int32>,
     shown: UnsafeMutablePointer<Int32>,
     width: Int,
@@ -553,28 +521,14 @@ final class NightPipeline {
       }
       let row = dst + y * dstStride
       let src = shown + y * width
-      var x = 0
-      var x0 = mapX0[0]
-      var local = colGain[x0]
-      var step = 0
-      while x < width {
-        let next = mapX0[x]
-        if x == 0 || next != x0 {
-          x0 = next
-          let g0 = colGain[min(x0, tilesX - 1)]
-          let g1 = colGain[min(x0 + 1, tilesX - 1)]
-          local = g0 + (((g1 - g0) * mapFx[x] + 512) >> 10)
-          step = ((g1 - g0) * (mapFx[min(width - 1, x + 1)] - mapFx[x]) + 512) >> 10
-          if next == x0 && mapFx[x] == 0 && (x + 1 >= width || mapX0[x + 1] != x0) {
-            step = 0
-          }
-        } else {
-          local += step
-        }
+      for x in 0..<width {
+        let x0 = mapX0[x]
+        let g0 = colGain[min(x0, tilesX - 1)]
+        let g1 = colGain[min(x0 + 1, tilesX - 1)]
+        let local = g0 + (((g1 - g0) * mapFx[x] + 512) >> 10)
         let lifted = max(0, FrameMath.roundedState(Int(src[x])) - black)
         let gained = (lifted * local + FrameMath.toneScale / 2) / FrameMath.toneScale
         row[x] = shoulder[min(8191, max(0, gained))]
-        x += 1
       }
     }
   }
@@ -720,11 +674,7 @@ final class NightPipeline {
 
   private func releaseFrames() {
     state?.deallocate()
-    diff?.deallocate()
-    work?.deallocate()
     shown?.deallocate()
-    scratch?.deallocate()
-    alpha?.deallocate()
     halfSrc?.deallocate()
     halfState?.deallocate()
     halfDiff?.deallocate()
@@ -736,11 +686,7 @@ final class NightPipeline {
     mapY0?.deallocate()
     mapFy?.deallocate()
     state = nil
-    diff = nil
-    work = nil
     shown = nil
-    scratch = nil
-    alpha = nil
     halfSrc = nil
     halfState = nil
     halfDiff = nil
