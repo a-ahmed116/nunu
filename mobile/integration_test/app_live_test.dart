@@ -235,7 +235,20 @@ void main() {
       _step('settings and back, still live');
 
       if (find.byType(LiveLogSheet).evaluate().isNotEmpty) {
-        await _tapSemantics(tester, 'Close', 'إغلاق');
+        final closeEn = find.descendant(
+          of: find.byType(LiveLogSheet),
+          matching: find.bySemanticsLabel('Close'),
+        );
+        final closeAr = find.descendant(
+          of: find.byType(LiveLogSheet),
+          matching: find.bySemanticsLabel('إغلاق'),
+        );
+        if (closeEn.evaluate().isNotEmpty) {
+          await tester.tap(closeEn.first);
+        } else {
+          await tester.tap(closeAr.first);
+        }
+        await tester.pump();
         await waitUntil(
           tester,
           () => find.byType(LiveLogSheet).evaluate().isEmpty,
@@ -243,6 +256,7 @@ void main() {
           label: () => 'log still open',
         );
       }
+      expect(find.byType(LiveEndSheet), findsNothing);
       _step('log closed');
 
       expect(babyServer, isNotNull);
