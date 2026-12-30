@@ -34,14 +34,9 @@ class SceneHeadline extends StatelessWidget {
             children: [
               Flexible(
                 fit: FlexFit.loose,
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  widthFactor: 1,
-                  heightFactor: 1,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    clipBehavior: Clip.none,
-                    child: SizedBox(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: SizedBox(
                     width: 300,
                     height: 263,
                     child: Stack(
@@ -75,7 +70,6 @@ class SceneHeadline extends StatelessWidget {
                       ],
                     ),
                   ),
-                ),
                 ),
               ),
               const SizedBox(height: 27),

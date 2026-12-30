@@ -43,6 +43,7 @@ class ConnectPage extends StatelessWidget {
                       child: Padding(
                         padding: EdgeInsets.only(
                           top: constraints.maxHeight * 158 / 844,
+                          bottom: 16,
                         ),
                         child: headline,
                       ),

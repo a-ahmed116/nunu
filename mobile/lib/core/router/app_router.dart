@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../features/baby/presentation/screens/baby_placeholder_screen.dart';
+import '../../features/baby/presentation/screens/baby_screen.dart';
 import '../../features/diagnostics/presentation/diagnostics_screen.dart';
 import '../../features/parent/presentation/bloc/find_phone_state.dart';
 import '../../features/parent/presentation/screens/find_phone_view.dart';
@@ -80,7 +80,7 @@ GoRouter createRouter({String initialLocation = RouteNames.spike}) {
       ),
       GoRoute(
         path: RouteNames.baby,
-        builder: (context, state) => const BabyPlaceholderScreen(),
+        builder: (context, state) => BabyScreen(onBack: () => context.pop()),
       ),
       GoRoute(
         path: RouteNames.spike,
