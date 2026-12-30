@@ -1,0 +1,13 @@
+baby_cry.wav
+  Source: BigSoundBank sound 0233, "Crying Baby", author DenisChardonnet
+  Page: https://bigsoundbank.com/crying-baby-s0233.html
+  Download: https://bigsoundbank.com/UPLOAD/bwf-en/0233.wav
+  License: CC0 1.0 (public domain equivalent)
+  Change: first 10 s, mono, 16 kHz, 16-bit PCM. Not shipped in the app bundle.
+
+speech.wav
+  Source: BigSoundBank sound 0681, "Evening with Friends: Sofia Coppola", author Joseph SARDIN
+  Page: https://bigsoundbank.com/evening-with-friends-sofia-coppola-s0681.html
+  Download: https://bigsoundbank.com/UPLOAD/bwf-en/0681.wav
+  License: CC0 1.0 (public domain equivalent)
+  Change: first 10 s, mono, 16 kHz, 16-bit PCM. Not shipped in the app bundle.

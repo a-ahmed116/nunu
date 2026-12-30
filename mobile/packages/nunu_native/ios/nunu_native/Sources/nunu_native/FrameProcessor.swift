@@ -15,6 +15,7 @@ final class FrameProcessor: NSObject, ExternalVideoProcessingDelegate {
   private var nightWanted = false
   private var resetNight = false
   private var running = false
+  private let stateLock = NSLock()
   private var stoppedSent = false
   private var skipTemporalVisible = false
   private var frameErrors = 0
@@ -32,9 +33,11 @@ final class FrameProcessor: NSObject, ExternalVideoProcessingDelegate {
     guard let found = Self.localVideoTrack(videoTrackId) else { return false }
     detach()
     track = found
+    stateLock.lock()
     running = true
     lastFrameAt = Self.nowMs()
     stoppedSent = false
+    stateLock.unlock()
     hasMotion = false
     found.addProcessing(self)
     startWatch()
@@ -42,12 +45,17 @@ final class FrameProcessor: NSObject, ExternalVideoProcessingDelegate {
   }
 
   func moveTo(_ videoTrackId: String) -> Bool {
-    if !running { return false }
+    stateLock.lock()
+    let live = running
+    stateLock.unlock()
+    if !live { return false }
     guard let found = Self.localVideoTrack(videoTrackId) else { return false }
     track?.removeProcessing(self)
     track = found
+    stateLock.lock()
     lastFrameAt = Self.nowMs()
     stoppedSent = false
+    stateLock.unlock()
     hasMotion = false
     found.addProcessing(self)
     startWatch()
@@ -55,25 +63,31 @@ final class FrameProcessor: NSObject, ExternalVideoProcessingDelegate {
   }
 
   func setNight(_ enabled: Bool) {
+    stateLock.lock()
     nightWanted = enabled
     if !enabled { resetNight = true }
+    stateLock.unlock()
   }
 
   func stopKeepingNight() {
+    stateLock.lock()
     running = false
+    lastFrameAt = 0
+    stoppedSent = false
+    stateLock.unlock()
     watch?.cancel()
     watch = nil
     detach()
     hasMotion = false
     skipTemporalVisible = false
-    lastFrameAt = 0
-    stoppedSent = false
   }
 
   func stop() {
     stopKeepingNight()
+    stateLock.lock()
     nightWanted = false
     resetNight = true
+    stateLock.unlock()
   }
 
   func onFrame(_ frame: RTCVideoFrame) -> RTCVideoFrame {
@@ -87,16 +101,22 @@ final class FrameProcessor: NSObject, ExternalVideoProcessingDelegate {
   }
 
   private func process(_ frame: RTCVideoFrame) throws -> RTCVideoFrame {
-    if !running { return frame }
+    stateLock.lock()
+    if !running {
+      stateLock.unlock()
+      return frame
+    }
     lastFrameAt = Self.nowMs()
     stoppedSent = false
-    if resetNight {
-      pipeline.reset()
-      skipTemporalVisible = false
-      resetNight = false
-    }
+    let doReset = resetNight
+    if doReset { resetNight = false }
     let night = nightWanted
     let now = lastFrameAt
+    stateLock.unlock()
+    if doReset {
+      pipeline.reset()
+      skipTemporalVisible = false
+    }
     let lumaDue = now - lastLumaAt >= Int64(AnalysisNumbers.lumaIntervalMs)
     let motionDue = now - lastMotionAt >= Int64(AnalysisNumbers.motionIntervalMs)
     if !night && !lumaDue && !motionDue { return frame }
@@ -187,10 +207,18 @@ final class FrameProcessor: NSObject, ExternalVideoProcessingDelegate {
     let timer = DispatchSource.makeTimerSource(queue: .main)
     timer.schedule(deadline: .now() + 0.5, repeating: 0.5)
     timer.setEventHandler { [weak self] in
-      guard let self, self.running else { return }
-      if self.lastFrameAt > 0 && Self.nowMs() - self.lastFrameAt >= Int64(AnalysisNumbers.framesStoppedMs) {
-        if !self.stoppedSent {
+      guard let self else { return }
+      self.stateLock.lock()
+      let live = self.running
+      let last = self.lastFrameAt
+      let already = self.stoppedSent
+      self.stateLock.unlock()
+      guard live else { return }
+      if last > 0 && Self.nowMs() - last >= Int64(AnalysisNumbers.framesStoppedMs) {
+        if !already {
+          self.stateLock.lock()
           self.stoppedSent = true
+          self.stateLock.unlock()
           self.emit(["type": "cameraStopped"])
         }
       }
@@ -209,7 +237,7 @@ final class FrameProcessor: NSObject, ExternalVideoProcessingDelegate {
   }
 
   private static func nowMs() -> Int64 {
-    Int64(Date().timeIntervalSince1970 * 1000)
+    Int64(ProcessInfo.processInfo.systemUptime * 1000)
   }
 
   private static func fillChroma(_ buffer: CVPixelBuffer) {
@@ -221,10 +249,13 @@ final class FrameProcessor: NSObject, ExternalVideoProcessingDelegate {
 
   private static func lumaPlane(_ frame: RTCVideoFrame) -> LumaPlane? {
     if let cv = frame.buffer as? RTCCVPixelBuffer {
-      return LumaPlane(pixelBuffer: cv.pixelBuffer)
+      let format = CVPixelBufferGetPixelFormatType(cv.pixelBuffer)
+      if format == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange ||
+          format == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange {
+        return LumaPlane(pixelBuffer: cv.pixelBuffer)
+      }
     }
-    let i420 = frame.buffer.toI420()
-    return LumaPlane(i420: i420)
+    return LumaPlane(i420: frame.buffer.toI420())
   }
 }
 
@@ -238,19 +269,10 @@ private final class LumaPlane {
 
   init?(pixelBuffer: CVPixelBuffer) {
     CVPixelBufferLockBaseAddress(pixelBuffer, .readOnly)
-    let planes = CVPixelBufferGetPlaneCount(pixelBuffer)
-    let base: UnsafeMutableRawPointer?
-    if planes > 0 {
-      base = CVPixelBufferGetBaseAddressOfPlane(pixelBuffer, 0)
-      stride = CVPixelBufferGetBytesPerRowOfPlane(pixelBuffer, 0)
-      width = CVPixelBufferGetWidthOfPlane(pixelBuffer, 0)
-      height = CVPixelBufferGetHeightOfPlane(pixelBuffer, 0)
-    } else {
-      base = CVPixelBufferGetBaseAddress(pixelBuffer)
-      stride = CVPixelBufferGetBytesPerRow(pixelBuffer)
-      width = CVPixelBufferGetWidth(pixelBuffer)
-      height = CVPixelBufferGetHeight(pixelBuffer)
-    }
+    let base = CVPixelBufferGetBaseAddressOfPlane(pixelBuffer, 0)
+    stride = CVPixelBufferGetBytesPerRowOfPlane(pixelBuffer, 0)
+    width = CVPixelBufferGetWidthOfPlane(pixelBuffer, 0)
+    height = CVPixelBufferGetHeightOfPlane(pixelBuffer, 0)
     guard let base else {
       CVPixelBufferUnlockBaseAddress(pixelBuffer, .readOnly)
       return nil

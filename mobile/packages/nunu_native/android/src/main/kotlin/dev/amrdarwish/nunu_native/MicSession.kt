@@ -15,13 +15,14 @@ class MicSession(
     @Volatile var lastProcessedAt = 0L
         private set
     @Volatile var silenced = false
+    @Volatile var zerosSince = 0L
+        private set
     private var thread: Thread? = null
     private var captureRate = 0
     private var filter: FirLowPass? = null
     private var resampler: Resampler? = null
     private var loudness: LoudnessWindow? = null
     private val cry = CryWindow()
-    private var rebuilt = false
     private var cryUnavailableSent = false
 
     fun start() {
@@ -72,42 +73,29 @@ class MicSession(
     }
 
     private fun handle(chunk: Chunk, model: CryModel?) {
-        try {
-            process(chunk, model)
-            lastProcessedAt = nowMs()
-            rebuilt = false
-        } catch (_: Throwable) {
-            if (!rebuilt) {
-                rebuilt = true
-                resetSound()
-                try {
-                    process(chunk, model)
-                    lastProcessedAt = nowMs()
-                } catch (_: Throwable) {
+        for (attempt in 0..1) {
+            try {
+                process(chunk, model)
+                lastProcessedAt = nowMs()
+                return
+            } catch (_: Throwable) {
+                if (attempt == 0) {
+                    captureRate = 0
+                } else {
                     emit(mapOf("type" to "micStopped"))
                     running = false
                 }
-            } else {
-                emit(mapOf("type" to "micStopped"))
-                running = false
             }
         }
     }
 
     private fun process(chunk: Chunk, model: CryModel?) {
         if (chunk.rate <= 0 || chunk.channels <= 0) return
-        if (chunk.rate != captureRate) {
-            captureRate = chunk.rate
-            resetSound()
-            if (captureRate != AnalysisNumbers.CRY_SAMPLE_RATE) {
-                filter = FirLowPass(AudioMath.lowPassTaps(captureRate))
-            }
-            resampler = Resampler(captureRate, AnalysisNumbers.CRY_SAMPLE_RATE)
-            loudness = LoudnessWindow(captureRate)
-        }
+        if (chunk.rate != captureRate) buildSound(chunk.rate)
         val frames = chunk.pcm.size / chunk.channels
         val mono = FloatArray(frames)
         AudioMath.mixToMono(chunk.pcm, chunk.channels, frames, mono)
+        noteZeros(chunk.pcm)
         if (!silenced) loudness?.push(mono, frames) { level ->
             emit(mapOf("type" to "loudness", "level" to level))
         }
@@ -134,11 +122,24 @@ class MicSession(
         }
     }
 
-    private fun resetSound() {
-        filter = null
-        resampler = null
-        loudness = null
-        captureRate = 0
+    private fun buildSound(rate: Int) {
+        captureRate = rate
+        filter = if (rate != AnalysisNumbers.CRY_SAMPLE_RATE) {
+            FirLowPass(AudioMath.lowPassTaps(rate))
+        } else {
+            null
+        }
+        resampler = Resampler(rate, AnalysisNumbers.CRY_SAMPLE_RATE)
+        loudness = LoudnessWindow(rate)
+    }
+
+    private fun noteZeros(pcm: ShortArray) {
+        val silent = pcm.all { it == 0.toShort() }
+        zerosSince = if (silent) {
+            if (zerosSince == 0L) nowMs() else zerosSince
+        } else {
+            0L
+        }
     }
 
     private fun markUnavailable() {

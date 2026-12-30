@@ -31,6 +31,12 @@ class MicWindowTest {
     }
 
     @Test
+    fun sessionFeedsThreeSecondsAt48kAnd16k() {
+        assertSessionFeed(48000)
+        assertSessionFeed(16000)
+    }
+
+    @Test
     fun loudnessWindowGivesFiveValuesASecond() {
         assertLoudnessRate(48000)
         assertLoudnessRate(16000)
@@ -60,6 +66,47 @@ class MicWindowTest {
         assertEquals(0, MicSession.live.get())
     }
 
+    private fun assertSessionFeed(rate: Int) {
+        val events = ArrayList<Map<String, Any?>>()
+        val session = MicSession(
+            openModel = { FakeModel() },
+            emit = { synchronized(events) { events.add(it) } },
+        )
+        session.start()
+        val frames = rate / 100
+        val chunk = ShortArray(frames * 2) { i -> if (i % 2 == 0) 800 else -800 }
+        try {
+            repeat(300) {
+                session.offer(chunk.copyOf(), rate, 2)
+                Thread.sleep(2)
+            }
+            waitUntil {
+                val loud: Int
+                val cry: Int
+                val stopped: Boolean
+                synchronized(events) {
+                    loud = events.count { it["type"] == "loudness" }
+                    cry = events.count { it["type"] == "cry" }
+                    stopped = events.any { it["type"] == "micStopped" }
+                }
+                stopped || (loud >= 15 && cry >= 4)
+            }
+        } finally {
+            session.stop()
+        }
+        val loud: Int
+        val cry: Int
+        val stopped: Boolean
+        synchronized(events) {
+            loud = events.count { it["type"] == "loudness" }
+            cry = events.count { it["type"] == "cry" }
+            stopped = events.any { it["type"] == "micStopped" }
+        }
+        assertEquals("loudness at $rate", 15, loud)
+        assertTrue("cry scores at $rate: $cry", cry in 4..6)
+        assertTrue("micStopped at $rate", !stopped)
+    }
+
     private fun assertLoudnessRate(rate: Int) {
         val window = LoudnessWindow(rate)
         var values = 0
@@ -69,7 +116,7 @@ class MicWindowTest {
     }
 
     private fun waitUntil(ok: () -> Boolean) {
-        val deadline = System.currentTimeMillis() + 2000
+        val deadline = System.currentTimeMillis() + 5000
         while (System.currentTimeMillis() < deadline) {
             if (ok()) return
             Thread.sleep(10)

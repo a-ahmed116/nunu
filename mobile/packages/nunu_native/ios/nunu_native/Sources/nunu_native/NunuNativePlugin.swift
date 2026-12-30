@@ -45,6 +45,14 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
     return nil
   }
 
+  public func detachFromEngine(for registrar: FlutterPluginRegistrar) {
+    NightExposure.restoreIfNeeded()
+    frames?.stop()
+    mic?.stop()
+    frames = nil
+    mic = nil
+  }
+
   public func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
     switch call.method {
     case "isPipSupported":

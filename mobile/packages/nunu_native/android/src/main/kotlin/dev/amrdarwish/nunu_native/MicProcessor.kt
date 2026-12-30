@@ -23,9 +23,9 @@ class MicProcessor(
     }
 
     private val main = Handler(Looper.getMainLooper())
-    private var session: MicSession? = null
+    @Volatile private var session: MicSession? = null
     private var track: LocalAudioTrack? = null
-    private var silencedSince = 0L
+    private var clientSilenced = false
     private var stoppedSent = false
     private var recordingCallback: AudioManager.AudioRecordingCallback? = null
     private val watch = object : Runnable {
@@ -35,7 +35,9 @@ class MicProcessor(
             val now = SystemClock.elapsedRealtime()
             val last = current.lastProcessedAt
             val stalled = last > 0L && now - last >= AnalysisNumbers.MIC_STOPPED_MS
-            val silenced = silencedSince > 0L && now - silencedSince >= AnalysisNumbers.MIC_STOPPED_MS
+            val zeros = current.zerosSince
+            val silenced = clientSilenced && zeros > 0L && now - zeros >= AnalysisNumbers.MIC_STOPPED_MS
+            current.silenced = silenced
             if ((stalled || silenced) && !stoppedSent) {
                 stoppedSent = true
                 emit(mapOf("type" to "micStopped"))
@@ -56,7 +58,7 @@ class MicProcessor(
         session = created
         track = found
         stoppedSent = false
-        silencedSince = 0L
+        clientSilenced = false
         created.start()
         found.addSink(this)
         listenRecording()
@@ -72,7 +74,7 @@ class MicProcessor(
         session?.stop()
         session = null
         stopRecording()
-        silencedSince = 0L
+        clientSilenced = false
         stoppedSent = false
     }
 
@@ -98,19 +100,18 @@ class MicProcessor(
     private fun listenRecording() {
         if (Build.VERSION.SDK_INT < 29) return
         val audio = context.getSystemService(AudioManager::class.java) ?: return
+        applyConfigs(audio.activeRecordingConfigurations)
         val callback = object : AudioManager.AudioRecordingCallback() {
             override fun onRecordingConfigChanged(configs: MutableList<AudioRecordingConfiguration>) {
-                val silenced = configs.any { it.isClientSilenced }
-                session?.silenced = silenced
-                silencedSince = if (silenced) {
-                    if (silencedSince == 0L) SystemClock.elapsedRealtime() else silencedSince
-                } else {
-                    0L
-                }
+                applyConfigs(configs)
             }
         }
         recordingCallback = callback
         audio.registerAudioRecordingCallback(callback, main)
+    }
+
+    private fun applyConfigs(configs: List<AudioRecordingConfiguration>) {
+        clientSilenced = configs.any { it.isClientSilenced }
     }
 
     private fun stopRecording() {

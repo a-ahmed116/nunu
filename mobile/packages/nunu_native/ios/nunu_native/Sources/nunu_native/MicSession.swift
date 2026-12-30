@@ -1,41 +1,49 @@
 import AVFoundation
+import CoreMedia
 import Foundation
 import SoundAnalysis
 
 final class MicSession {
   private let emit: ([String: Any]) -> Void
   private let queue = DispatchQueue(label: "nunu.mic")
-  private var pending: [Chunk] = []
+  private let lock = NSLock()
+  private var waiting = 0
   private var captureRate = 0
   private var filter: FirLowPass?
   private var resampler: Resampler?
   private var loudness: LoudnessWindow?
-  private let cry = CryWindow()
   private var analyzer: SNAudioStreamAnalyzer?
   private var observer: CryObserver?
   private var framePos: AVAudioFramePosition = 0
   private var cryUnavailableSent = false
-  private var skipNext = false
-  private var rebuilt = false
-  private(set) var running = false
-  private(set) var lastProcessedAt: Int64 = 0
+  private var runningFlag = false
+  private var processedAt: Int64 = 0
+
+  var running: Bool {
+    lock.lock(); defer { lock.unlock() }
+    return runningFlag
+  }
+
+  var lastProcessedAt: Int64 {
+    lock.lock(); defer { lock.unlock() }
+    return processedAt
+  }
 
   init(emit: @escaping ([String: Any]) -> Void) {
     self.emit = emit
   }
 
   func start() {
-    running = true
-    lastProcessedAt = Self.nowMs()
+    setRunning(true)
+    markProcessed()
     queue.async { [weak self] in
       self?.prepareCry()
     }
   }
 
   func stop() {
-    running = false
+    setRunning(false)
     queue.async { [weak self] in
-      self?.pending.removeAll()
       self?.analyzer = nil
       self?.observer = nil
     }
@@ -43,59 +51,40 @@ final class MicSession {
 
   func offer(_ buffer: AVAudioPCMBuffer) {
     guard running else { return }
-    guard let chunk = Chunk.copy(buffer) else { return }
+    guard let chunk = AudioChunk.copy(buffer) else { return }
+    lock.lock()
+    if waiting >= 100 {
+      lock.unlock()
+      return
+    }
+    waiting += 1
+    lock.unlock()
     queue.async { [weak self] in
-      self?.enqueue(chunk)
+      defer { self?.dropWait() }
+      self?.handle(chunk)
     }
   }
 
-  private func enqueue(_ chunk: Chunk) {
-    if pending.count >= 100 { pending.removeFirst() }
-    pending.append(chunk)
-    drain()
-  }
-
-  private func drain() {
-    while running && !pending.isEmpty {
-      let chunk = pending.removeFirst()
-      handle(chunk)
-    }
-  }
-
-  private func handle(_ chunk: Chunk) {
-    do {
-      try process(chunk)
-      lastProcessedAt = Self.nowMs()
-      rebuilt = false
-    } catch {
-      if !rebuilt {
-        rebuilt = true
-        resetSound()
-        do {
-          try process(chunk)
-          lastProcessedAt = Self.nowMs()
-        } catch {
+  private func handle(_ chunk: AudioChunk) {
+    for attempt in 0...1 {
+      do {
+        try process(chunk)
+        markProcessed()
+        return
+      } catch {
+        if attempt == 0 {
+          captureRate = 0
+        } else {
           emit(["type": "micStopped"])
-          running = false
+          setRunning(false)
         }
-      } else {
-        emit(["type": "micStopped"])
-        running = false
       }
     }
   }
 
-  private func process(_ chunk: Chunk) throws {
+  private func process(_ chunk: AudioChunk) throws {
     if chunk.rate <= 0 || chunk.channels <= 0 { return }
-    if chunk.rate != captureRate {
-      captureRate = chunk.rate
-      resetSound()
-      if captureRate != AnalysisNumbers.crySampleRate {
-        filter = FirLowPass(taps: AudioMath.lowPassTaps(sampleRate: captureRate))
-      }
-      resampler = Resampler(inRate: captureRate, outRate: AnalysisNumbers.crySampleRate)
-      loudness = LoudnessWindow(sampleRate: captureRate)
-    }
+    if chunk.rate != captureRate { buildSound(chunk.rate) }
     var mono = [Float](repeating: 0, count: chunk.frames)
     AudioMath.mixToMono(chunk.pcm, channels: chunk.channels, frames: chunk.frames, out: &mono)
     loudness?.push(mono, count: chunk.frames) { [emit] level in
@@ -106,11 +95,16 @@ final class MicSession {
       filtered = [Float](repeating: 0, count: chunk.frames)
       _ = filter.push(mono, count: chunk.frames, out: &filtered)
     }
-    var resampled = [Float](repeating: 0, count: chunk.frames * AnalysisNumbers.crySampleRate / max(captureRate, 1) + 8)
+    var resampled = [Float](repeating: 0, count: chunk.frames * AnalysisNumbers.crySampleRate / captureRate + 8)
     let written = resampler?.push(filtered, count: chunk.frames, out: &resampled) ?? 0
-    cry.push(resampled, count: written) { [weak self] window in
-      self?.score(window)
-    }
+    feedCry(resampled, count: written)
+  }
+
+  private func buildSound(_ rate: Int) {
+    captureRate = rate
+    filter = rate == AnalysisNumbers.crySampleRate ? nil : FirLowPass(taps: AudioMath.lowPassTaps(sampleRate: rate))
+    resampler = Resampler(inRate: rate, outRate: AnalysisNumbers.crySampleRate)
+    loudness = LoudnessWindow(sampleRate: rate)
   }
 
   private func prepareCry() {
@@ -124,6 +118,12 @@ final class MicSession {
         markUnavailable()
         return
       }
+      let wanted = CMTime(seconds: 0.975, preferredTimescale: 1000)
+      let constraint = request.windowDurationConstraint
+      if constraint.contains(wanted) {
+        request.windowDuration = wanted
+      }
+      request.overlapFactor = 0.5
       let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false)!
       let analyzer = SNAudioStreamAnalyzer(format: format)
       let observer = CryObserver(label: label) { [weak self] score in
@@ -137,31 +137,16 @@ final class MicSession {
     }
   }
 
-  private func score(_ window: [Float]) {
-    guard let analyzer else { return }
-    if skipNext {
-      skipNext = false
-      return
-    }
-    let started = Self.nowMs()
+  private func feedCry(_ samples: [Float], count: Int) {
+    guard let analyzer, count > 0 else { return }
     guard let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false),
-          let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(window.count)) else { return }
-    buffer.frameLength = AVAudioFrameCount(window.count)
-    window.withUnsafeBufferPointer { src in
-      buffer.floatChannelData?[0].update(from: src.baseAddress!, count: window.count)
+          let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(count)) else { return }
+    buffer.frameLength = AVAudioFrameCount(count)
+    samples.withUnsafeBufferPointer { src in
+      buffer.floatChannelData?[0].update(from: src.baseAddress!, count: count)
     }
     analyzer.analyze(buffer, atAudioFramePosition: framePos)
-    framePos += AVAudioFramePosition(window.count)
-    let elapsed = Self.nowMs() - started
-    cry.noteScoreMs(elapsed)
-    if elapsed > Int64(AnalysisNumbers.scoreBudgetMs) { skipNext = true }
-  }
-
-  private func resetSound() {
-    filter = nil
-    resampler = nil
-    loudness = nil
-    captureRate = 0
+    framePos += AVAudioFramePosition(count)
   }
 
   private func markUnavailable() {
@@ -170,99 +155,21 @@ final class MicSession {
     emit(["type": "cryUnavailable"])
   }
 
+  private func setRunning(_ value: Bool) {
+    lock.lock(); runningFlag = value; lock.unlock()
+  }
+
+  private func markProcessed() {
+    let now = Self.nowMs()
+    lock.lock(); processedAt = now; lock.unlock()
+  }
+
+  private func dropWait() {
+    lock.lock(); waiting -= 1; lock.unlock()
+  }
+
   static func nowMs() -> Int64 {
-    Int64(Date().timeIntervalSince1970 * 1000)
-  }
-}
-
-private struct Chunk {
-  let pcm: [Int16]
-  let rate: Int
-  let channels: Int
-  let frames: Int
-
-  static func copy(_ buffer: AVAudioPCMBuffer) -> Chunk? {
-    let frames = Int(buffer.frameLength)
-    let channels = Int(buffer.format.channelCount)
-    if frames <= 0 || channels <= 0 { return nil }
-    var pcm = [Int16](repeating: 0, count: frames * channels)
-    if let ints = buffer.int16ChannelData {
-      if buffer.format.isInterleaved {
-        for i in 0..<(frames * channels) { pcm[i] = ints[0][i] }
-      } else {
-        for c in 0..<channels {
-          for f in 0..<frames { pcm[f * channels + c] = ints[c][f] }
-        }
-      }
-    } else if let floats = buffer.floatChannelData {
-      for c in 0..<channels {
-        for f in 0..<frames {
-          let sample = floats[buffer.format.isInterleaved ? 0 : c][buffer.format.isInterleaved ? f * channels + c : f]
-          pcm[f * channels + c] = Int16(max(-1, min(1, sample)) * 32767)
-        }
-      }
-    } else {
-      return nil
-    }
-    return Chunk(pcm: pcm, rate: Int(buffer.format.sampleRate), channels: channels, frames: frames)
-  }
-}
-
-final class LoudnessWindow {
-  private let need: Int
-  private var buf: [Float]
-  private var filled = 0
-
-  init(sampleRate: Int) {
-    need = max(1, sampleRate * AnalysisNumbers.loudnessWindowMs / 1000)
-    buf = [Float](repeating: 0, count: need)
-  }
-
-  func push(_ mono: [Float], count: Int, emit: (Double) -> Void) {
-    var i = 0
-    while i < count {
-      let take = min(need - filled, count - i)
-      for k in 0..<take { buf[filled + k] = mono[i + k] }
-      filled += take
-      i += take
-      if filled >= need {
-        emit(AudioMath.loudnessOf(buf, count: need))
-        filled = 0
-      }
-    }
-  }
-}
-
-final class CryWindow {
-  private var buf = [Float](repeating: 0, count: AnalysisNumbers.cryWindow)
-  private var filled = 0
-  private var hopFilled = 0
-  private var skipNext = false
-
-  func push(_ samples: [Float], count: Int, onWindow: ([Float]) -> Void) {
-    var i = 0
-    while i < count {
-      let take = min(AnalysisNumbers.cryWindow - filled, count - i)
-      for k in 0..<take { buf[filled + k] = samples[i + k] }
-      filled += take
-      hopFilled += take
-      i += take
-      if filled == AnalysisNumbers.cryWindow && hopFilled >= AnalysisNumbers.cryHop {
-        if skipNext {
-          skipNext = false
-        } else {
-          onWindow(buf)
-        }
-        hopFilled = 0
-        let keep = AnalysisNumbers.cryWindow - AnalysisNumbers.cryHop
-        for k in 0..<keep { buf[k] = buf[k + AnalysisNumbers.cryHop] }
-        filled = keep
-      }
-    }
-  }
-
-  func noteScoreMs(_ ms: Int64) {
-    if ms > Int64(AnalysisNumbers.scoreBudgetMs) { skipNext = true }
+    Int64(ProcessInfo.processInfo.systemUptime * 1000)
   }
 }
 
