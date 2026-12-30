@@ -65,17 +65,19 @@ class FrameProcessor(
     }
 
     fun moveTo(videoTrackId: String): Boolean {
+        if (!running) return false
         val found = localVideoTrack(videoTrackId) ?: return false
         val current = track
         if (current != null) {
             current.removeProcessor(this)
         }
         track = found
-        running = true
         lastFrameAt = SystemClock.elapsedRealtime()
         stoppedSent = false
         hasMotion = false
         found.addProcessor(this)
+        main.removeCallbacks(watch)
+        main.postDelayed(watch, 500)
         return true
     }
 
