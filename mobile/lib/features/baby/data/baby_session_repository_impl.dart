@@ -43,6 +43,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
         camera = BabyCamera(clock: clock, capture: capture, native: native) {
     night = NightControl(clock: clock, native: native, camera: camera);
     camera.onVideoSwapped = _replaceVideo;
+    camera.onReopened = _relinkParents;
     camera.onChange = _broadcastStatus;
     camera.onTorch = night.setTorch;
     night.onChange = () {
@@ -415,6 +416,15 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     _wake.onSceneChange();
     _broadcastStatus();
     emit();
+  }
+
+  Future<void> _relinkParents() async {
+    final stream = capture.current?.stream;
+    for (final parent in List<BabyParent>.from(_parents.values)) {
+      if (parent.handle == null) continue;
+      await parent.openLink(stream);
+    }
+    if (night.state.nightOn) night.retryTrack();
   }
 
   Future<void> _replaceVideo(CapturedMedia media) async {

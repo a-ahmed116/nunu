@@ -52,7 +52,9 @@ class _Harness {
       native: nativeBaby,
       discovery: discoveryBaby,
       capture: capture,
-      mediaFactory: ({localStream}) => pairing.baby(),
+      mediaFactory: ({localStream}) => pairing.baby(
+        localStream: localStream ?? capture.current?.stream,
+      ),
       cryPlatform: CryPlatform.android,
       serverFactory: (name) {
         server = SessionServer(
@@ -448,5 +450,88 @@ void main() {
     await harness.parent.end();
     await harness.baby.end();
     expect(harness.baby.snapshot.running, isFalse);
+  });
+
+  test('night fallback stays one swap and does not siren', () async {
+    final harness = _Harness();
+    addTearDown(harness.dispose);
+    harness.capture.nightFpsFails = true;
+    await harness.connect();
+    for (var i = 0; i < 30; i++) {
+      harness.nativeBaby.emit(LumaMeasured(20));
+      harness.clock.elapse(const Duration(seconds: 1));
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(harness.capture.videoSwaps, 1);
+    expect(harness.nativeParent.plays.where((play) => play == NunuSound.siren), isEmpty);
+    expect(harness.parent.snapshot.sirenNeeded, isFalse);
+  });
+
+  test('camera retry gives the parent the new stream', () async {
+    final harness = _Harness();
+    addTearDown(harness.dispose);
+    harness.capture.failOpens = 1;
+    await harness.baby.start();
+    await harness.parent.startFind();
+    await harness.parent.connect(harness.phone);
+    harness.clock.elapse(const Duration(seconds: 5));
+    await _waitUntil(
+      harness.clock,
+      () =>
+          harness.capture.current != null &&
+          harness.pairing.babies.isNotEmpty &&
+          harness.pairing.babies.last.localStream ==
+              harness.capture.current!.stream &&
+          harness.parent.snapshot.link == LinkState.live,
+    );
+    expect(harness.pairing.babies.last.localStream, harness.capture.current!.stream);
+  });
+
+  test('a closed baby channel rebuilds both peers', () async {
+    final harness = _Harness();
+    addTearDown(harness.dispose);
+    await harness.connect();
+    harness.pairing.babies.last.closeChannel();
+    await harness.server.dropSockets();
+    await _pump(harness.clock, steps: 2);
+    harness.clock.elapse(const Duration(seconds: 2));
+    await _waitUntil(
+      harness.clock,
+      () => harness.parent.connection.client?.isOpen == true,
+    );
+    harness.clock.elapse(const Duration(seconds: 3));
+    await _waitUntil(
+      harness.clock,
+      () =>
+          harness.parent.snapshot.link == LinkState.live &&
+          harness.pairing.parents.last.channelOpen &&
+          harness.pairing.babies.last.channelOpen &&
+          harness.pairing.parents.length == harness.pairing.babies.length,
+    );
+    expect(harness.pairing.parents.length, harness.pairing.babies.length);
+  });
+
+  test('a parent that lost its peer takes the baby offer on a new peer', () async {
+    final harness = _Harness();
+    addTearDown(harness.dispose);
+    await harness.connect();
+    harness.pairing.parents.last.failIce();
+    harness.pairing.babies.last.closeChannel();
+    await harness.server.dropSockets();
+    await _pump(harness.clock, steps: 2);
+    harness.clock.elapse(const Duration(seconds: 2));
+    await _waitUntil(
+      harness.clock,
+      () => harness.parent.connection.client?.isOpen == true,
+    );
+    harness.clock.elapse(const Duration(seconds: 3));
+    await _waitUntil(
+      harness.clock,
+      () =>
+          harness.parent.snapshot.link == LinkState.live &&
+          harness.pairing.parents.last.channelOpen &&
+          harness.pairing.babies.last.channelOpen,
+    );
+    expect(harness.pairing.parents.last.hadOffer, isTrue);
   });
 }

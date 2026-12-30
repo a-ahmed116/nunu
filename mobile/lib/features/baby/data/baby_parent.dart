@@ -196,7 +196,6 @@ class BabyParent {
       );
       await sendStatus();
     }
-    cryWas = now;
   }
 
   Future<void> emitMoveEdge() async {
@@ -211,9 +210,9 @@ class BabyParent {
           ms: null,
         ),
       );
-    } else {
-      moveWas = now;
+      return;
     }
+    moveWas = now;
   }
 
   Future<void> closeLink() async {

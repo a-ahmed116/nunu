@@ -64,8 +64,7 @@ class WebrtcBabyCapture implements BabyCapture {
     final stream = _replacedVideo;
     _replacedTrack = null;
     _replacedVideo = null;
-    if (track != null) await track.stop();
-    await stream?.dispose();
+    await _releaseStreams([_sendStream, stream], stopTracks: [track]);
   }
 
   Future<void> _openVideo(int fps, {required bool fallback}) async {
@@ -82,9 +81,11 @@ class WebrtcBabyCapture implements BabyCapture {
         video.getVideoTracks().isEmpty ? null : video.getVideoTracks().first;
     final send = _sendStream;
     if (send != null) {
-      final old = send.getVideoTracks();
+      final old = List<MediaStreamTrack>.from(send.getVideoTracks());
       for (final track in old) {
-        await send.removeTrack(track, removeFromNative: false);
+        try {
+          await send.removeTrack(track);
+        } catch (_) {}
       }
       if (videoTrack != null) await send.addTrack(videoTrack);
     }
@@ -141,13 +142,34 @@ class WebrtcBabyCapture implements BabyCapture {
     _audioStream = null;
     _sendStream = null;
     _current = null;
-    for (final stream in [video, replaced, audio, send]) {
+    await _releaseStreams([send, video, replaced, audio]);
+  }
+
+  Future<void> _releaseStreams(
+    List<MediaStream?> streams, {
+    List<MediaStreamTrack?> stopTracks = const [],
+  }) async {
+    final tracks = <MediaStreamTrack>[];
+    for (final stream in streams) {
       if (stream == null) continue;
       for (final track in List<MediaStreamTrack>.from(stream.getTracks())) {
-        await stream.removeTrack(track);
-        await track.stop();
+        try {
+          await stream.removeTrack(track);
+        } catch (_) {}
+        if (!tracks.contains(track)) tracks.add(track);
       }
-      await stream.dispose();
+    }
+    for (final stream in streams) {
+      if (stream == null) continue;
+      try {
+        await stream.dispose();
+      } catch (_) {}
+    }
+    for (final track in [...tracks, ...stopTracks]) {
+      if (track == null) continue;
+      try {
+        await track.stop();
+      } catch (_) {}
     }
   }
 }

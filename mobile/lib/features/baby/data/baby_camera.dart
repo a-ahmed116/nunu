@@ -31,6 +31,8 @@ class BabyCamera {
   void Function()? onChange;
   void Function(bool on)? onTorch;
   Future<void> Function(CapturedMedia media)? onVideoSwapped;
+  Future<void> Function()? onReopened;
+  var _needsRelink = false;
 
   CapturedMedia? get current => capture.current;
 
@@ -57,10 +59,15 @@ class BabyCamera {
         );
       }
       onChange?.call();
+      if (_needsRelink) {
+        _needsRelink = false;
+        await onReopened?.call();
+      }
     } catch (_) {
       cameraOk = false;
       micOk = false;
       _opening = null;
+      _needsRelink = true;
       onChange?.call();
       _scheduleRetry();
     }
@@ -91,16 +98,12 @@ class BabyCamera {
       await onVideoSwapped?.call(opened);
       await capture.stopReplacedVideo();
       if (wasTorch) await setTorch(true);
-      if (opened.usedFallback) {
-        cameraOk = false;
-        onChange?.call();
-        return false;
-      }
       cameraOk = true;
       onChange?.call();
       return true;
     } catch (_) {
       cameraOk = false;
+      _needsRelink = true;
       onChange?.call();
       _scheduleRetry();
       return false;

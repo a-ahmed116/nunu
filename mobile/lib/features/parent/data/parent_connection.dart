@@ -53,7 +53,8 @@ class ParentConnection {
   Timer? _connectTimeout;
   var _reconnecting = false;
   var _generation = 0;
-  String? _pendingOffer;
+  final _offers = <({String sdp, bool restart})>[];
+  var _handlingOffers = false;
 
   Future<void> connect(NearbyPhone next, {required String id}) async {
     await close();
@@ -63,7 +64,7 @@ class ParentConnection {
     sessionId = null;
     linkState = LinkState.connecting;
     everLive = false;
-    _pendingOffer = null;
+    _offers.clear();
     _connectTimeout = clock.once(parentConnectTimeout, () {
       if (gen != _generation || linkState == LinkState.live) return;
       onUnreachable?.call();
@@ -94,57 +95,60 @@ class ParentConnection {
     _link?.setSocketOpen(true);
   }
 
-  Future<void> keepOrOpenPeer({required bool sameSession}) async {
-    if (sameSession && linkLive) {
-      _link?.setSocketOpen(true);
-      return;
-    }
-    await _openPeer();
+  void markWelcome() {
+    _link?.setSocketOpen(true);
   }
 
   Future<void> _openPeer() async {
-    await _link?.close();
-    await _channelSub?.cancel();
-    await _openSub?.cancel();
-    final media = mediaFactory();
-    this.media = media;
-    final created = PeerLink(
-      media: media,
-      clock: clock,
-      baby: false,
-      onAnswer: (sdp) {
-        client?.send(SessionMessage.answer(sdp: sdp));
-      },
-      onLink: (state) {
-        linkState = state;
-        if (state == LinkState.live) {
-          everLive = true;
-          _connectTimeout?.cancel();
-        }
-        onLink?.call(state);
-      },
-    );
-    _link = created;
-    _channelSub = media.channelMessages.listen((text) => onControl?.call(text));
-    _openSub = media.channelOpenChanges.listen((open) {
-      if (open) onChannelOpen?.call();
-    });
-    await _remoteSub?.cancel();
-    _remoteSub = media.remoteStreamChanges.listen((_) => onRemote?.call());
-    await created.start();
-    final pending = _pendingOffer;
-    _pendingOffer = null;
-    if (pending != null) await created.handleOffer(pending);
-    if (media.channelOpen) onChannelOpen?.call();
+    try {
+      await _link?.close();
+      await _channelSub?.cancel();
+      await _openSub?.cancel();
+      final media = mediaFactory();
+      this.media = media;
+      final created = PeerLink(
+        media: media,
+        clock: clock,
+        baby: false,
+        onAnswer: (sdp) {
+          client?.send(SessionMessage.answer(sdp: sdp));
+        },
+        onLink: (state) {
+          linkState = state;
+          if (state == LinkState.live) {
+            everLive = true;
+            _connectTimeout?.cancel();
+          }
+          onLink?.call(state);
+        },
+      );
+      _link = created;
+      _channelSub = media.channelMessages.listen((text) => onControl?.call(text));
+      _openSub = media.channelOpenChanges.listen((open) {
+        if (open) onChannelOpen?.call();
+      });
+      await _remoteSub?.cancel();
+      _remoteSub = media.remoteStreamChanges.listen((_) => onRemote?.call());
+      await created.start();
+      if (media.channelOpen) onChannelOpen?.call();
+    } catch (_) {}
   }
 
-  Future<void> handleOffer(String sdp) async {
-    final current = _link;
-    if (current == null) {
-      _pendingOffer = sdp;
-      return;
+  Future<void> handleOffer(String sdp, {required bool restart}) async {
+    _offers.add((sdp: sdp, restart: restart));
+    if (_handlingOffers) return;
+    _handlingOffers = true;
+    try {
+      while (_offers.isNotEmpty) {
+        final next = _offers.removeAt(0);
+        if (!next.restart) await _openPeer();
+        final current = _link;
+        if (current == null) continue;
+        await current.handleOffer(next.sdp);
+      }
+    } finally {
+      _handlingOffers = false;
     }
-    await current.handleOffer(sdp);
   }
 
   void _onClosed(int gen) {

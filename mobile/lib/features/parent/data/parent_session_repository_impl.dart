@@ -255,10 +255,9 @@ class ParentSessionRepositoryImpl implements ParentSessionRepository {
   Future<void> _onSignal(SessionMessage message) async {
     if (_phase != ParentPhase.connecting && _phase != ParentPhase.live) return;
     if (message is WelcomeMessage) {
-      final same = connection.sessionId == message.session;
       connection.sessionId = message.session;
       _sessionStart ??= clock.now();
-      await connection.keepOrOpenPeer(sameSession: same);
+      connection.markWelcome();
       return;
     }
     if (message is DeclinedMessage) {
@@ -279,7 +278,7 @@ class ParentSessionRepositoryImpl implements ParentSessionRepository {
       return;
     }
     if (message is OfferMessage) {
-      await connection.handleOffer(message.sdp);
+      await connection.handleOffer(message.sdp, restart: message.restart);
       return;
     }
     if (message is ByeMessage) {

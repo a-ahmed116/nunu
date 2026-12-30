@@ -105,6 +105,8 @@ class FakeCapture implements BabyCapture {
   CapturedMedia? _current;
   var torch = false;
   var opens = 0;
+  var failOpens = 0;
+  var nightFpsFails = false;
   var videoSwaps = 0;
   CaptureTrack? _replacedVideo;
   CaptureTrack? audioTrack;
@@ -124,6 +126,10 @@ class FakeCapture implements BabyCapture {
   Future<CapturedMedia> open({int fps = 24}) async {
     opens += 1;
     await _delay();
+    if (failOpens > 0) {
+      failOpens -= 1;
+      throw StateError('camera');
+    }
     audioTrack = CaptureTrack('audio-$opens');
     videoTrack = CaptureTrack('video-$opens');
     _current = CapturedMedia(
@@ -142,13 +148,15 @@ class FakeCapture implements BabyCapture {
     await _delay();
     _replacedVideo = videoTrack;
     videoTrack = CaptureTrack('video-swap-$videoSwaps');
+    final fallback = fps == 10 && nightFpsFails;
     _current = CapturedMedia(
       stream: 'stream-video-$videoSwaps',
       videoTrackId: videoTrack!.id,
       audioTrackId: audioTrack?.id,
       videoTrack: videoTrack,
       audioTrack: audioTrack,
-      fps: fps,
+      fps: fallback ? 24 : fps,
+      usedFallback: fallback,
     );
     return _current!;
   }
@@ -272,6 +280,8 @@ class LinkedMedia implements PeerMedia {
   var _closed = false;
   String _sdp = 'v=0';
   var muteRemote = false;
+  var hadOffer = false;
+  Object? localStream;
 
   @override
   Stream<PeerIce> get ice => _ice.stream;
@@ -304,6 +314,12 @@ class LinkedMedia implements PeerMedia {
     _ice.add(PeerIce.failed);
   }
 
+  void closeChannel() {
+    if (_closed) return;
+    _channelOpen = false;
+    if (!_open.isClosed) _open.add(false);
+  }
+
   @override
   Future<void> openBaby() async {}
 
@@ -317,7 +333,13 @@ class LinkedMedia implements PeerMedia {
   }
 
   @override
-  Future<void> acceptOffer(String sdp) async {}
+  Future<void> acceptOffer(String sdp) async {
+    final restart = sdp.contains('restart');
+    if (hadOffer && !restart) {
+      throw StateError('offer');
+    }
+    hadOffer = true;
+  }
 
   @override
   Future<String?> makeAnswer() async {
@@ -367,8 +389,8 @@ class MediaPairing {
   final babies = <LinkedMedia>[];
   final parents = <LinkedMedia>[];
 
-  LinkedMedia baby() {
-    final media = LinkedMedia();
+  LinkedMedia baby({Object? localStream}) {
+    final media = LinkedMedia()..localStream = localStream;
     babies.add(media);
     _pair();
     return media;

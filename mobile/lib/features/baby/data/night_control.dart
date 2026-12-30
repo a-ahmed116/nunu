@@ -45,6 +45,13 @@ class NightControl {
 
   void setTorch(bool on) => decider.setTorch(on);
 
+  void retryTrack() {
+    if (!_appliedNight) return;
+    _nightTrack = false;
+    _appliedNight = false;
+    _queue();
+  }
+
   void onLuma(int mean) {
     decider.onLuma(mean);
     camera.onLuma();
@@ -71,12 +78,30 @@ class NightControl {
         await guardNativeVoid(() => native.setNightProcessing(night));
         final exposure = await guardNative(() => native.setNightExposure(night));
         if (night && exposure == false && !_nightTrack) {
+          if (!camera.cameraOk) {
+            _appliedNight = night;
+            _appliedGlow = glow;
+            break;
+          }
           final ok = await camera.swapVideo(fps: 10);
-          if (!ok) break;
+          if (!ok) {
+            _appliedNight = night;
+            _appliedGlow = glow;
+            break;
+          }
           _nightTrack = true;
         } else if (!night && _nightTrack) {
+          if (!camera.cameraOk) {
+            _appliedNight = night;
+            _appliedGlow = glow;
+            break;
+          }
           final ok = await camera.swapVideo(fps: 24);
-          if (!ok) break;
+          if (!ok) {
+            _appliedNight = night;
+            _appliedGlow = glow;
+            break;
+          }
           _nightTrack = false;
         }
         await guardNativeVoid(
