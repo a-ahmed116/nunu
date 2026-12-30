@@ -9,4 +9,8 @@ sealed class BabyEvent with _$BabyEvent {
   const factory BabyEvent.qrHidden() = BabyQrHidden;
   const factory BabyEvent.tapped() = BabyTapped;
   const factory BabyEvent.endPressed() = BabyEndPressed;
+  const factory BabyEvent.sessionChanged() = BabySessionChanged;
+  const factory BabyEvent.dimDue() = BabyDimDue;
+  const factory BabyEvent.shiftDue() = BabyShiftDue;
+  const factory BabyEvent.tick() = BabyTick;
 }

@@ -2,6 +2,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../../session/domain/night_event.dart';
 import '../../../session/domain/torch_state.dart';
+import '../../domain/parent_session_repository.dart';
 
 part 'live_state.freezed.dart';
 
@@ -49,5 +50,6 @@ abstract class LiveState with _$LiveState {
     required bool alarmOn,
     required DateTime? lastPictureTime,
     required bool inWindow,
+    required ParentEndReason? ended,
   }) = _LiveState;
 }
