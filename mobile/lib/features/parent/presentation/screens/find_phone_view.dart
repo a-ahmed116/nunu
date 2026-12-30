@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../../../../core/l10n/generated/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -83,6 +84,7 @@ class FindPhoneView extends StatelessWidget {
         primaryLabel: l10n.connect,
         primary: phones.single.busy ? null : () => onConnect(phones.single),
         secondary: onQr,
+        announce: true,
       ),
       FindPhoneConnecting(:final phone) => _FindLook(
         rim: EdgeRimState.found,
@@ -91,6 +93,7 @@ class FindPhoneView extends StatelessWidget {
         opacity: 1,
         titleDirection: TextDirection.ltr,
         primaryLabel: l10n.connecting,
+        announce: true,
       ),
       FindPhoneUnreachable() => _FindLook(
         rim: EdgeRimState.attention,
@@ -101,6 +104,7 @@ class FindPhoneView extends StatelessWidget {
         primaryLabel: l10n.tryAgain,
         primary: onRetry,
         secondary: onQr,
+        announce: true,
       ),
       FindPhoneNetworkBlocked() => _FindLook(
         rim: EdgeRimState.attention,
@@ -123,6 +127,7 @@ class _FindLook {
     this.primaryLabel,
     this.primary,
     this.secondary,
+    this.announce = false,
   });
 
   final EdgeRimState rim;
@@ -134,6 +139,7 @@ class _FindLook {
   final String? primaryLabel;
   final VoidCallback? primary;
   final VoidCallback? secondary;
+  final bool announce;
 }
 
 class _FindPhoneScene extends StatelessWidget {
@@ -155,10 +161,15 @@ class _FindPhoneScene extends StatelessWidget {
         imageOpacity: look.opacity,
         titleDirection: look.titleDirection,
         overlay: look.overlay,
+        announce: look.announce,
       ),
       primary: look.primaryLabel == null
           ? null
-          : PrimaryButton(label: look.primaryLabel!, onPressed: look.primary),
+          : PrimaryButton(
+              label: look.primaryLabel!,
+              onPressed: look.primary,
+              enabled: look.primary != null,
+            ),
       secondary: SecondaryButton(
         label: l10n.qrCode,
         onPressed: look.secondary,
@@ -191,53 +202,61 @@ class _NearbyMany extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Column(
-              children: [
-                SizedBox(height: MediaQuery.paddingOf(context).top + 81),
-                Padding(
-                  padding: const EdgeInsetsDirectional.symmetric(
-                    horizontal: AppSpacing.xl,
-                  ),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: withDisplayTextScale(
-                      context,
-                      Text(
-                        l10n.nearbyManyTitle,
-                        style: AppTextStyles.display(AppColors.inkDark)
-                            .copyWith(height: 56 / 30),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Expanded(
-                  child: ListView(
+            Semantics(
+              container: true,
+              explicitChildNodes: true,
+              sortKey: const OrdinalSortKey(1),
+              child: Column(
+                children: [
+                  SizedBox(height: MediaQuery.paddingOf(context).top + 81),
+                  Padding(
                     padding: const EdgeInsetsDirectional.symmetric(
                       horizontal: AppSpacing.xl,
                     ),
-                    children: [
-                      NunuCard(
-                        child: Column(
-                          children: [
-                            for (var i = 0; i < phones.length; i++) ...[
-                              if (i > 0) const CardDivider(),
-                              NearbyPhoneRow(
-                                phone: phones[i],
-                                onConnect: () => onConnect(phones[i]),
-                              ),
-                            ],
-                          ],
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Semantics(
+                        liveRegion: true,
+                        child: withDisplayTextScale(
+                          context,
+                          Text(
+                            l10n.nearbyManyTitle,
+                            style: AppTextStyles.display(AppColors.inkDark)
+                                .copyWith(height: 56 / 30),
+                          ),
                         ),
                       ),
-                    ],
+                    ),
                   ),
-                ),
-                ConnectButtons(
-                  secondaryLabel: l10n.qrCode,
-                  onSecondary: onQr,
-                ),
-              ],
+                  const SizedBox(height: 24),
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsetsDirectional.symmetric(
+                        horizontal: AppSpacing.xl,
+                      ),
+                      children: [
+                        NunuCard(
+                          child: Column(
+                            children: [
+                              for (var i = 0; i < phones.length; i++) ...[
+                                if (i > 0) const CardDivider(),
+                                NearbyPhoneRow(
+                                  phone: phones[i],
+                                  onConnect: () => onConnect(phones[i]),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  ConnectButtons(
+                    secondaryLabel: l10n.qrCode,
+                    onSecondary: onQr,
+                  ),
+                ],
+              ),
             ),
             const EdgeRim(state: EdgeRimState.found),
             PositionedDirectional(
@@ -247,6 +266,7 @@ class _NearbyMany extends StatelessWidget {
                 glyph: rtl ? NunuGlyph.arrowRight : NunuGlyph.arrowLeft,
                 semanticLabel: l10n.back,
                 onPressed: onBack,
+                sortKey: const OrdinalSortKey(0),
               ),
             ),
           ],

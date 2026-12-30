@@ -223,20 +223,22 @@ class _EdgeRimState extends State<EdgeRim>
   @override
   Widget build(BuildContext context) {
     final radius = _radius(context);
-    return IgnorePointer(
-      child: RepaintBoundary(
-        child: CustomPaint(
-          painter: EdgeRimPainter(
-            from: _from,
-            to: _to,
-            fade: _fade,
-            loop: _loop,
-            level: _level,
-            radius: radius,
-            reduceMotion: _reduceMotion,
-            cache: _cache,
+    return ExcludeSemantics(
+      child: IgnorePointer(
+        child: RepaintBoundary(
+          child: CustomPaint(
+            painter: EdgeRimPainter(
+              from: _from,
+              to: _to,
+              fade: _fade,
+              loop: _loop,
+              level: _level,
+              radius: radius,
+              reduceMotion: _reduceMotion,
+              cache: _cache,
+            ),
+            child: const SizedBox.expand(),
           ),
-          child: const SizedBox.expand(),
         ),
       ),
     );
