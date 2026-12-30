@@ -242,6 +242,84 @@ void main() {
     expect(departure.bye, isTrue);
   });
 
+  test(
+    'a dropped parent keeps its place until a new parent takes the oldest drop',
+    () async {
+      final sessions = <String>[];
+      final clients = <_Client>[];
+      for (var i = 1; i <= 3; i++) {
+        final client = await _open(server.port);
+        addTearDown(client.socket.close);
+        clients.add(client);
+        client.socket.add(
+          SessionMessage.hello(
+            v: 1,
+            parentId: 'parent-$i',
+            session: null,
+          ).encode(),
+        );
+        final welcome = await client.next();
+        expect(welcome, isA<WelcomeMessage>());
+        sessions.add((welcome as WelcomeMessage).session);
+      }
+      await clients.first.socket.close();
+      await _waitUntil(() => server.clientCount == 2);
+
+      final fourth = await _open(server.port);
+      addTearDown(fourth.socket.close);
+      fourth.socket.add(
+        const SessionMessage.hello(
+          v: 1,
+          parentId: 'parent-4',
+          session: null,
+        ).encode(),
+      );
+      expect(await fourth.next(), isA<WelcomeMessage>());
+      expect(server.sessionCount, 3);
+      expect(server.parentCount, 3);
+
+      final resume = await _open(server.port);
+      addTearDown(resume.socket.close);
+      resume.socket.add(
+        SessionMessage.hello(
+          v: 1,
+          parentId: 'parent-1',
+          session: sessions.first,
+        ).encode(),
+      );
+      final declined = await resume.next();
+      expect(declined, isA<DeclinedMessage>());
+      expect((declined as DeclinedMessage).reason, 'ended');
+      expect(server.parentCount, 3);
+    },
+  );
+
+  test('a second hello on the same socket is ignored', () async {
+    final inbound = <SessionMessage>[];
+    final sub = server.messages.listen((item) => inbound.add(item.message));
+    addTearDown(sub.cancel);
+    final client = await _open(server.port);
+    addTearDown(client.socket.close);
+    client.socket.add(
+      const SessionMessage.hello(
+        v: 1,
+        parentId: 'parent-1',
+        session: null,
+      ).encode(),
+    );
+    expect(await client.next(), isA<WelcomeMessage>());
+    client.socket.add(
+      const SessionMessage.hello(
+        v: 1,
+        parentId: 'parent-1',
+        session: null,
+      ).encode(),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(inbound.whereType<HelloMessage>().length, 1);
+    expect(server.parentCount, 1);
+  });
+
   test('after bye the session gets declined ended', () async {
     final first = await _open(server.port);
     addTearDown(first.socket.close);

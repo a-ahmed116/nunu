@@ -37,6 +37,38 @@ void main() {
     expect(welcome, isA<WelcomeMessage>());
   });
 
+  test('closed fires once when the socket is lost', () async {
+    final server = SessionServer(
+      addressCheck: isAllowedRemoteOrLoopback,
+      deviceName: 'Test',
+    );
+    await server.start();
+    final client = SessionClient(hostCheck: (host) => host == '127.0.0.1');
+    addTearDown(client.close);
+    await client.connect(host: '127.0.0.1', port: server.port);
+    final closed = client.closed.first;
+    await server.stop();
+    await closed.timeout(const Duration(seconds: 5));
+    expect(client.isOpen, isFalse);
+  });
+
+  test('closed does not fire after our own close', () async {
+    final server = SessionServer(
+      addressCheck: isAllowedRemoteOrLoopback,
+      deviceName: 'Test',
+    );
+    await server.start();
+    addTearDown(server.stop);
+    final client = SessionClient(hostCheck: (host) => host == '127.0.0.1');
+    var fired = false;
+    final sub = client.closed.listen((_) => fired = true);
+    addTearDown(sub.cancel);
+    await client.connect(host: '127.0.0.1', port: server.port);
+    await client.close();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(fired, isFalse);
+  });
+
   test('public and IPv6 hosts are refused', () async {
     final client = SessionClient();
     expect(

@@ -13,10 +13,13 @@ class SessionClient {
   final HostCheck hostCheck;
   WebSocket? _socket;
   final _messages = StreamController<SessionMessage>.broadcast();
+  final _closed = StreamController<void>.broadcast();
   String? connectedHost;
   int _generation = 0;
+  bool _ours = false;
 
   Stream<SessionMessage> get messages => _messages.stream;
+  Stream<void> get closed => _closed.stream;
   bool get isOpen => _socket != null;
 
   Future<void> connect({
@@ -54,6 +57,7 @@ class SessionClient {
   }
 
   Future<void> close() async {
+    _ours = true;
     _generation += 1;
     final socket = _socket;
     _socket = null;
@@ -61,6 +65,7 @@ class SessionClient {
     try {
       await socket?.close();
     } catch (_) {}
+    _ours = false;
   }
 
   Future<void> _open({
@@ -88,19 +93,17 @@ class SessionClient {
         final message = parseSessionMessage(data);
         if (message != null) _messages.add(message);
       },
-      onDone: () {
-        if (identical(_socket, socket)) {
-          _socket = null;
-          connectedHost = null;
-        }
-      },
-      onError: (_) {
-        if (identical(_socket, socket)) {
-          _socket = null;
-          connectedHost = null;
-        }
-      },
+      onDone: () => _lost(socket),
+      onError: (_) => _lost(socket),
     );
+  }
+
+  void _lost(WebSocket socket) {
+    if (!identical(_socket, socket)) return;
+    _socket = null;
+    connectedHost = null;
+    if (_ours) return;
+    if (!_closed.isClosed) _closed.add(null);
   }
 
   List<String> _allowedHosts(List<String> hosts) {

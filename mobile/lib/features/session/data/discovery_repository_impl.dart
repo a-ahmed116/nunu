@@ -37,6 +37,7 @@ class DiscoveryRepositoryImpl implements DiscoveryRepository {
   String? selfId;
   DiscoveryFault? _fault;
   bool _discovering = false;
+  int _discoveryGeneration = 0;
 
   static Future<bool> _neverDenied() async => false;
 
@@ -119,6 +120,7 @@ class DiscoveryRepositoryImpl implements DiscoveryRepository {
   Future<void> startDiscovery() async {
     await stopDiscovery();
     _discovering = true;
+    final generation = ++_discoveryGeneration;
     final discovery = BonsoirDiscovery(type: nunuServiceType, printLogs: false);
     _discovery = discovery;
     try {
@@ -131,7 +133,7 @@ class DiscoveryRepositoryImpl implements DiscoveryRepository {
     } catch (error) {
       _onError(error);
     }
-    _scheduleDenyProbe(const Duration(seconds: 3));
+    _scheduleDenyProbe(const Duration(seconds: 3), generation);
   }
 
   @override
@@ -149,6 +151,7 @@ class DiscoveryRepositoryImpl implements DiscoveryRepository {
   @override
   Future<void> stopDiscovery() async {
     _discovering = false;
+    _discoveryGeneration += 1;
     _denyTimer?.cancel();
     _denyTimer = null;
     await _discoverySub?.cancel();
@@ -248,6 +251,7 @@ class DiscoveryRepositoryImpl implements DiscoveryRepository {
     _found[phone.id] = phone;
     _serviceIds[_serviceKey(service)] = phone.id;
     _phones.add(current);
+    _setFault(null);
   }
 
   String _serviceKey(BonsoirService service) => '${service.name}|${service.type}';
@@ -257,28 +261,29 @@ class DiscoveryRepositoryImpl implements DiscoveryRepository {
     _setFault(DiscoveryFault.policyDenied);
   }
 
-  void _scheduleDenyProbe(Duration delay) {
+  void _scheduleDenyProbe(Duration delay, int generation) {
     _denyTimer?.cancel();
-    if (!_discovering) return;
+    if (!_discovering || generation != _discoveryGeneration) return;
     _denyTimer = Timer(delay, () {
-      unawaited(_probeDenied());
+      unawaited(_probeDenied(generation));
     });
   }
 
-  Future<void> _probeDenied() async {
-    if (!_discovering) return;
+  Future<void> _probeDenied(int generation) async {
+    if (!_discovering || generation != _discoveryGeneration) return;
     if (_found.isNotEmpty) {
-      _scheduleDenyProbe(const Duration(seconds: 5));
+      _setFault(null);
+      _scheduleDenyProbe(const Duration(seconds: 5), generation);
       return;
     }
     var denied = false;
     try {
       denied = await localNetworkDenied();
     } catch (_) {}
-    if (!_discovering) return;
+    if (!_discovering || generation != _discoveryGeneration) return;
     if (denied) {
       _setFault(DiscoveryFault.policyDenied);
-      _scheduleDenyProbe(const Duration(seconds: 5));
+      _scheduleDenyProbe(const Duration(seconds: 5), generation);
       return;
     }
     if (_fault != null) {
@@ -286,7 +291,7 @@ class DiscoveryRepositoryImpl implements DiscoveryRepository {
       await startDiscovery();
       return;
     }
-    _scheduleDenyProbe(const Duration(seconds: 5));
+    _scheduleDenyProbe(const Duration(seconds: 5), generation);
   }
 
   void _setFault(DiscoveryFault? fault) {
