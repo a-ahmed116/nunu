@@ -24,6 +24,10 @@ let package = Package(
             resources: [
                 .process("PrivacyInfo.xcprivacy"),
                 .copy("Sounds")
+            ],
+            linkerSettings: [
+                .linkedFramework("SoundAnalysis"),
+                .linkedFramework("AVFoundation")
             ]
         )
     ]

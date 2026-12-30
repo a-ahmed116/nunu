@@ -16,6 +16,8 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
   private var localNetworkTimer: DispatchWorkItem?
   private var localNetworkWaiters: [FlutterResult] = []
   private var localNetworkRunning = false
+  private var frames: FrameProcessor?
+  private var mic: MicProcessor?
 
   public static func register(with registrar: FlutterPluginRegistrar) {
     let instance = NunuNativePlugin()
@@ -78,10 +80,40 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
       result(nil)
     case "startService", "stopService":
       result(nil)
-    case "startAnalysis", "moveAnalysisToVideoTrack", "stopAnalysis", "setNightProcessing":
-      result(FlutterMethodNotImplemented)
+    case "startAnalysis":
+      let args = call.arguments as? [String: Any] ?? [:]
+      let videoTrackId = args["videoTrackId"] as? String ?? ""
+      let audioTrackId = args["audioTrackId"] as? String ?? ""
+      if !processor().start(videoTrackId) {
+        result(FlutterError(code: "no_track", message: "local video track missing", details: nil))
+        return
+      }
+      if !microphone().start(audioTrackId) {
+        frames?.stopKeepingNight()
+        result(FlutterError(code: "no_track", message: "local audio track missing", details: nil))
+        return
+      }
+      result(nil)
+    case "moveAnalysisToVideoTrack":
+      let args = call.arguments as? [String: Any] ?? [:]
+      let videoTrackId = args["videoTrackId"] as? String ?? ""
+      if !processor().moveTo(videoTrackId) {
+        result(FlutterError(code: "no_track", message: "local video track missing", details: nil))
+        return
+      }
+      result(nil)
+    case "stopAnalysis":
+      NightExposure.restoreIfNeeded()
+      frames?.stop()
+      mic?.stop()
+      result(nil)
+    case "setNightProcessing":
+      let args = call.arguments as? [String: Any] ?? [:]
+      processor().setNight(args["enabled"] as? Bool ?? false)
+      result(nil)
     case "setNightExposure":
-      result(false)
+      let args = call.arguments as? [String: Any] ?? [:]
+      result(NightExposure.set(args["enabled"] as? Bool ?? false))
     case "play":
       let args = call.arguments as? [String: Any] ?? [:]
       play(args["sound"] as? String ?? "")
@@ -120,6 +152,30 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
     default:
       result(FlutterMethodNotImplemented)
     }
+  }
+
+  private func emitEvent(_ payload: [String: Any]) {
+    DispatchQueue.main.async { [weak self] in
+      self?.sink?(payload)
+    }
+  }
+
+  private func processor() -> FrameProcessor {
+    if let frames { return frames }
+    let created = FrameProcessor { [weak self] payload in
+      self?.emitEvent(payload)
+    }
+    frames = created
+    return created
+  }
+
+  private func microphone() -> MicProcessor {
+    if let mic { return mic }
+    let created = MicProcessor { [weak self] payload in
+      self?.emitEvent(payload)
+    }
+    mic = created
+    return created
   }
 
   private func checkLocalNetwork(_ result: @escaping FlutterResult) {
