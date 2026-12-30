@@ -54,12 +54,14 @@ jobs:
         run: flutter test --no-uninstall integration_test/ios_smoke_test.dart -d "$UDID"
       - name: Screenshot of the started app
         if: always()
-        working-directory: .
         run: |
           set -euo pipefail
           mkdir -p /tmp/nunu-sim
+          flutter build ios --simulator --debug
+          xcrun simctl terminate booted dev.amrdarwish.nunu || true
+          xcrun simctl install booted build/ios/iphonesimulator/Runner.app
           xcrun simctl launch booted dev.amrdarwish.nunu
-          sleep 12
+          sleep 8
           xcrun simctl io booted screenshot /tmp/nunu-sim/ios_sim.png
       - uses: actions/upload-artifact@v7
         if: always()
