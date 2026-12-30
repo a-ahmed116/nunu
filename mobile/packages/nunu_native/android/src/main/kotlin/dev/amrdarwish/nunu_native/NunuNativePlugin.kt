@@ -189,7 +189,13 @@ class NunuNativePlugin :
                     )
                 }
                 frames?.restartWatch()
+                Torch.restore()
                 result.success(ok)
+            }
+            "isTorchAdjustable" -> result.success(Torch.adjustable())
+            "setTorchLevel" -> {
+                val level = call.argument<Double>("level") ?: 0.0
+                result.success(Torch.set(level))
             }
             "play" -> {
                 playSound(call.argument<String>("sound").orEmpty())

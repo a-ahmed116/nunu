@@ -162,7 +162,14 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
       let args = call.arguments as? [String: Any] ?? [:]
       let ok = NightExposure.set(args["enabled"] as? Bool ?? false)
       frames?.restartWatch()
+      NightTorch.restore()
       result(ok)
+    case "isTorchAdjustable":
+      result(NightTorch.adjustable())
+    case "setTorchLevel":
+      let args = call.arguments as? [String: Any] ?? [:]
+      let level = args["level"] as? Double ?? 0
+      result(NightTorch.set(level))
     case "play":
       let args = call.arguments as? [String: Any] ?? [:]
       play(args["sound"] as? String ?? "")

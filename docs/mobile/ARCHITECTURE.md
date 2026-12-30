@@ -286,6 +286,8 @@ abstract interface class NunuNative {
   Future<void> stopAnalysis();
   Future<void> setNightProcessing(bool enabled);
   Future<bool> setNightExposure(bool enabled);
+  Future<bool> isTorchAdjustable();
+  Future<bool> setTorchLevel(double level);
 
   Future<void> play(NunuSound sound);
   Future<void> stopSiren();
@@ -299,7 +301,7 @@ abstract interface class NunuNative {
 
 `setNightExposure(true)` changes the running camera to 10 fps on the same track. `setNightExposure(false)` leaves the camera at 24 fps and night processing goes on. `setScreenBrightness(null)` returns control to the system. Both screen calls must be undone when `/baby` or Live closes, also after an error.
 
-Torch uses `flutter_webrtc` directly: `track.hasTorch()`, `track.setTorch(bool)`.
+`isTorchAdjustable()` is true on an iPhone with a torch. On Android it is false: strength needs `FLASH_STRENGTH_LEVEL` on the repeating request, and this plugin does not own that request. `setTorchLevel` 0 turns the flash off; above 0 is full on Android and a share of the maximum on iPhone. After a night change the last wished flash level is set again.
 
 ## 11. Security
 

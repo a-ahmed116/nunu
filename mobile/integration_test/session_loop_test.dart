@@ -343,6 +343,12 @@ class _TestNative implements NunuNative {
   Future<bool> setNightExposure(bool enabled) => inner.setNightExposure(enabled);
 
   @override
+  Future<bool> isTorchAdjustable() => inner.isTorchAdjustable();
+
+  @override
+  Future<bool> setTorchLevel(double level) => inner.setTorchLevel(level);
+
+  @override
   Future<void> play(NunuSound sound) async {
     plays.add(sound);
   }

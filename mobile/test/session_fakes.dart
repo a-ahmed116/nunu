@@ -79,6 +79,12 @@ class FakeNative implements NunuNative {
   }
 
   @override
+  Future<bool> isTorchAdjustable() async => false;
+
+  @override
+  Future<bool> setTorchLevel(double level) async => true;
+
+  @override
   Future<bool> setNightExposure(bool enabled) async {
     exposures.add(enabled);
     onExposure?.call();

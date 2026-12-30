@@ -90,6 +90,8 @@ abstract interface class NunuNative {
   Future<void> stopAnalysis();
   Future<void> setNightProcessing(bool enabled);
   Future<bool> setNightExposure(bool enabled);
+  Future<bool> isTorchAdjustable();
+  Future<bool> setTorchLevel(double level);
 
   Future<void> play(NunuSound sound);
   Future<void> stopSiren();
@@ -195,6 +197,17 @@ class MethodChannelNunuNative implements NunuNative {
     return await _methods.invokeMethod<bool>('setNightExposure', {
           'enabled': enabled,
         }) ??
+        false;
+  }
+
+  @override
+  Future<bool> isTorchAdjustable() async {
+    return await _methods.invokeMethod<bool>('isTorchAdjustable') ?? false;
+  }
+
+  @override
+  Future<bool> setTorchLevel(double level) async {
+    return await _methods.invokeMethod<bool>('setTorchLevel', {'level': level}) ??
         false;
   }
 
