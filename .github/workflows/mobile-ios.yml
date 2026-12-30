@@ -39,7 +39,7 @@ jobs:
         working-directory: mobile
         run: |
           SRC=packages/nunu_native/ios/nunu_native/Sources/nunu_native
-          swiftc -O -parse-as-library "$SRC/AnalysisNumbers.swift" "$SRC/AudioMath.swift" "$SRC/LoudnessWindow.swift" "$SRC/AudioChunk.swift" "$SRC/MicSession.swift" packages/nunu_native/ios/nunu_cry_check.swift -o /tmp/nunu_cry_check
+          swiftc -O -parse-as-library "$SRC/AnalysisNumbers.swift" "$SRC/AudioMath.swift" "$SRC/LoudnessWindow.swift" "$SRC/AudioChunk.swift" "$SRC/Locked.swift" "$SRC/MicSession.swift" packages/nunu_native/ios/nunu_cry_check.swift -o /tmp/nunu_cry_check
           /tmp/nunu_cry_check packages/nunu_native/check_audio/baby_cry.wav packages/nunu_native/check_audio/speech.wav
       - uses: subosito/flutter-action@v2
         with:

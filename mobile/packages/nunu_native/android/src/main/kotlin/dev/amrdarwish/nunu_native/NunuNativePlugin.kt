@@ -168,15 +168,8 @@ class NunuNativePlugin :
                 }
                 result.success(null)
             }
-            "moveAnalysisToVideoTrack" -> {
-                val videoTrackId = call.argument<String>("videoTrackId").orEmpty()
-                if (!processor().moveTo(videoTrackId)) {
-                    result.error("no_track", "local video track missing", null)
-                    return
-                }
-                result.success(null)
-            }
             "stopAnalysis" -> {
+                CameraFormat.setNight(false)
                 frames?.stop()
                 mic?.stop()
                 result.success(null)
@@ -186,7 +179,10 @@ class NunuNativePlugin :
                 processor().setNight(enabled)
                 result.success(null)
             }
-            "setNightExposure" -> result.success(false)
+            "setNightExposure" -> {
+                val enabled = call.argument<Boolean>("enabled") ?: false
+                result.success(CameraFormat.setNight(enabled))
+            }
             "play" -> {
                 playSound(call.argument<String>("sound").orEmpty())
                 result.success(null)

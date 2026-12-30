@@ -35,6 +35,7 @@ class FrameProcessor(
         private set
     @Volatile var frameErrors: Int = 0
         private set
+    @Volatile private var lastNightMs = 0L
     private var track: LocalVideoTrack? = null
     private val watch = object : Runnable {
         override fun run() {
@@ -55,23 +56,6 @@ class FrameProcessor(
         detach()
         track = found
         running = true
-        lastFrameAt = SystemClock.elapsedRealtime()
-        stoppedSent = false
-        hasMotion = false
-        found.addProcessor(this)
-        main.removeCallbacks(watch)
-        main.postDelayed(watch, 500)
-        return true
-    }
-
-    fun moveTo(videoTrackId: String): Boolean {
-        if (!running) return false
-        val found = localVideoTrack(videoTrackId) ?: return false
-        val current = track
-        if (current != null) {
-            current.removeProcessor(this)
-        }
-        track = found
         lastFrameAt = SystemClock.elapsedRealtime()
         stoppedSent = false
         hasMotion = false
@@ -123,7 +107,7 @@ class FrameProcessor(
             resetNight = false
         }
         val night = nightWanted
-        val now = SystemClock.elapsedRealtime()
+        val now = lastFrameAt
         val lumaDue = now - lastLumaAt >= AnalysisNumbers.LUMA_INTERVAL_MS
         val motionDue = now - lastMotionAt >= AnalysisNumbers.MOTION_INTERVAL_MS
         if (!night && !lumaDue && !motionDue) return frame
@@ -135,11 +119,12 @@ class FrameProcessor(
             val chromaHeight = (height + 1) / 2
             ensure(width, height, chromaWidth)
             copyY(src.dataY, src.strideY, width, height, yCopy)
-            measure(width, height, now, lumaDue, motionDue)
+            measure(width, height, now, lumaDue, motionDue, night)
             if (!night) return frame
             val started = SystemClock.elapsedRealtime()
             pipeline.process(yCopy, width, height, width, yOut, width)
-            pipeline.noteDuration(SystemClock.elapsedRealtime() - started)
+            lastNightMs = SystemClock.elapsedRealtime() - started
+            pipeline.noteDuration(lastNightMs)
             skipTemporalVisible = pipeline.skipTemporal
             val dst = JavaI420Buffer.allocate(width, height)
             writeY(yOut, width, height, dst.dataY, dst.strideY)
@@ -157,6 +142,7 @@ class FrameProcessor(
         now: Long,
         lumaDue: Boolean,
         motionDue: Boolean,
+        night: Boolean,
     ) {
         if (lumaDue) {
             lastLumaAt = now
@@ -167,6 +153,7 @@ class FrameProcessor(
                     "mean" to mean,
                     "skipTemporal" to skipTemporalVisible,
                     "frameErrors" to frameErrors,
+                    "frameMs" to if (night) lastNightMs else null,
                 ),
             )
         }

@@ -20,13 +20,11 @@ final class MicSession {
   private var processedAt: Int64 = 0
 
   var running: Bool {
-    lock.lock(); defer { lock.unlock() }
-    return runningFlag
+    lock.locked { runningFlag }
   }
 
   var lastProcessedAt: Int64 {
-    lock.lock(); defer { lock.unlock() }
-    return processedAt
+    lock.locked { processedAt }
   }
 
   init(emit: @escaping ([String: Any]) -> Void) {
@@ -52,13 +50,12 @@ final class MicSession {
   func offer(_ buffer: AVAudioPCMBuffer) {
     guard running else { return }
     guard let chunk = AudioChunk.copy(buffer) else { return }
-    lock.lock()
-    if waiting >= 100 {
-      lock.unlock()
-      return
+    let accepted = lock.locked { () -> Bool in
+      if waiting >= 100 { return false }
+      waiting += 1
+      return true
     }
-    waiting += 1
-    lock.unlock()
+    if !accepted { return }
     queue.async { [weak self] in
       defer { self?.dropWait() }
       self?.handle(chunk)
@@ -164,16 +161,16 @@ final class MicSession {
   }
 
   private func setRunning(_ value: Bool) {
-    lock.lock(); runningFlag = value; lock.unlock()
+    lock.locked { runningFlag = value }
   }
 
   private func markProcessed() {
     let now = Self.nowMs()
-    lock.lock(); processedAt = now; lock.unlock()
+    lock.locked { processedAt = now }
   }
 
   private func dropWait() {
-    lock.lock(); waiting -= 1; lock.unlock()
+    lock.locked { waiting -= 1 }
   }
 
   static func nowMs() -> Int64 {
