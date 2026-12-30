@@ -132,6 +132,116 @@ void main() {
     expect((declined as DeclinedMessage).reason, 'ended');
   });
 
+  test('fourth parent gets declined full', () async {
+    for (var i = 1; i <= 3; i++) {
+      final client = await _open(server.port);
+      addTearDown(client.socket.close);
+      client.socket.add(
+        SessionMessage.hello(
+          v: 1,
+          parentId: 'parent-$i',
+          session: null,
+        ).encode(),
+      );
+      expect(await client.next(), isA<WelcomeMessage>());
+    }
+    final fourth = await _open(server.port);
+    addTearDown(fourth.socket.close);
+    fourth.socket.add(
+      const SessionMessage.hello(
+        v: 1,
+        parentId: 'parent-4',
+        session: null,
+      ).encode(),
+    );
+    final declined = await fourth.next();
+    expect(declined, isA<DeclinedMessage>());
+    expect((declined as DeclinedMessage).reason, 'full');
+  });
+
+  test('unknown session gets declined ended', () async {
+    final client = await _open(server.port);
+    addTearDown(client.socket.close);
+    client.socket.add(
+      const SessionMessage.hello(
+        v: 1,
+        parentId: 'parent-1',
+        session: 'missing-session-id',
+      ).encode(),
+    );
+    final declined = await client.next();
+    expect(declined, isA<DeclinedMessage>());
+    expect((declined as DeclinedMessage).reason, 'ended');
+  });
+
+  test('oversize frame closes the socket', () async {
+    final client = await _open(server.port);
+    addTearDown(client.socket.close);
+    client.socket.add(
+      const SessionMessage.hello(
+        v: 1,
+        parentId: 'parent-1',
+        session: null,
+      ).encode(),
+    );
+    expect(await client.next(), isA<WelcomeMessage>());
+    client.socket.add('x' * (sessionMessageMaxBytes + 1));
+    await _waitUntil(
+      () => server.clientCount == 0,
+      timeout: const Duration(seconds: 5),
+    );
+  });
+
+  test('resume while the old socket is open replaces it and counts once', () async {
+    final first = await _open(server.port);
+    addTearDown(first.socket.close);
+    first.socket.add(
+      const SessionMessage.hello(
+        v: 1,
+        parentId: 'parent-1',
+        session: null,
+      ).encode(),
+    );
+    final welcome = await first.next();
+    expect(welcome, isA<WelcomeMessage>());
+    final session = (welcome as WelcomeMessage).session;
+
+    final second = await _open(server.port);
+    addTearDown(second.socket.close);
+    second.socket.add(
+      SessionMessage.hello(
+        v: 1,
+        parentId: 'parent-1',
+        session: session,
+      ).encode(),
+    );
+    final resumed = await second.next();
+    expect(resumed, isA<WelcomeMessage>());
+    expect((resumed as WelcomeMessage).session, session);
+    await _waitUntil(() => server.clientCount == 1);
+    expect(server.parentCount, 1);
+  });
+
+  test('bye is delivered with the parent id', () async {
+    final left = server.left.first;
+    final client = await _open(server.port);
+    addTearDown(client.socket.close);
+    client.socket.add(
+      const SessionMessage.hello(
+        v: 1,
+        parentId: 'parent-1',
+        session: null,
+      ).encode(),
+    );
+    final welcome = await client.next();
+    final session = (welcome as WelcomeMessage).session;
+    client.socket.add(const SessionMessage.bye().encode());
+    final departure = await left.timeout(const Duration(seconds: 5));
+    expect(departure.parentId, 'parent-1');
+    expect(departure.sessionId, session);
+    expect(departure.bye, isTrue);
+  });
+
   test('after bye the session gets declined ended', () async {
     final first = await _open(server.port);
     addTearDown(first.socket.close);
@@ -191,8 +301,11 @@ Future<_Client> _open(int port) async {
   return _Client(socket, messages);
 }
 
-Future<void> _waitUntil(bool Function() ready) async {
-  final deadline = DateTime.now().add(const Duration(seconds: 2));
+Future<void> _waitUntil(
+  bool Function() ready, {
+  Duration timeout = const Duration(seconds: 2),
+}) async {
+  final deadline = DateTime.now().add(timeout);
   while (!ready()) {
     if (DateTime.now().isAfter(deadline)) {
       fail('timeout');

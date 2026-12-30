@@ -20,6 +20,19 @@ class SessionClientHandle {
   bool helloReceived = false;
   String? parentId;
   String? sessionId;
+  bool left = false;
+}
+
+class SessionLeft {
+  SessionLeft({
+    required this.parentId,
+    required this.sessionId,
+    required this.bye,
+  });
+
+  final String? parentId;
+  final String? sessionId;
+  final bool bye;
 }
 
 class SessionServer {
@@ -38,17 +51,28 @@ class SessionServer {
   final List<SessionClientHandle> _clients = [];
   final Map<String, String> _sessions = {};
   final _messages = StreamController<SessionInbound>.broadcast();
+  final _left = StreamController<SessionLeft>.broadcast();
   Timer? _helloTimer;
+  int _pending = 0;
 
   Stream<SessionInbound> get messages => _messages.stream;
+  Stream<SessionLeft> get left => _left.stream;
   int get port => _server?.port ?? 0;
   int get clientCount => _clients.length;
+  int get parentCount {
+    final ids = <String>{};
+    for (final client in _clients) {
+      final parentId = client.parentId;
+      if (client.sessionId != null && parentId != null) ids.add(parentId);
+    }
+    return ids.length;
+  }
 
   Future<void> start() async {
     if (_server != null) return;
     final server = await HttpServer.bind(InternetAddress.anyIPv4, 0);
     _server = server;
-    server.listen(_onRequest);
+    server.listen(_onRequest, onError: (_) {});
     _helloTimer = Timer.periodic(const Duration(seconds: 1), (_) => _enforceHello());
   }
 
@@ -56,45 +80,69 @@ class SessionServer {
     _helloTimer?.cancel();
     _helloTimer = null;
     for (final client in List<SessionClientHandle>.from(_clients)) {
-      await client.socket.close();
+      try {
+        await client.socket.close();
+      } catch (_) {}
     }
     _clients.clear();
     _sessions.clear();
+    _pending = 0;
     await _server?.close(force: true);
     _server = null;
   }
 
   Future<void> send(SessionClientHandle client, SessionMessage message) async {
-    client.socket.add(message.encode());
+    try {
+      client.socket.add(message.encode());
+    } catch (_) {}
   }
 
   Future<void> _onRequest(HttpRequest request) async {
+    try {
+      await _handleRequest(request);
+    } catch (_) {
+      await _closeRequest(request);
+    }
+  }
+
+  Future<void> _handleRequest(HttpRequest request) async {
     final remote = request.connectionInfo?.remoteAddress;
-    final protocol = request.headers.value('sec-websocket-protocol') ?? '';
-    final protocols = protocol.split(',').map((item) => item.trim()).toSet();
+    final protocols = _headerValues(request, 'sec-websocket-protocol')
+        .expand((item) => item.split(','))
+        .map((item) => item.trim())
+        .toSet();
     final refuse = request.uri.path != '/v1' ||
-        request.headers.value('origin') != null ||
+        _headerValues(request, 'origin').isNotEmpty ||
         !protocols.contains('nunu.v1') ||
         remote == null ||
         !addressCheck(remote) ||
-        _clients.length >= 8;
+        _clients.length + _pending >= 8;
     if (refuse) {
       request.response.statusCode = HttpStatus.forbidden;
-      await request.response.close();
+      await _closeRequest(request);
       return;
     }
-    final socket = await WebSocketTransformer.upgrade(
-      request,
-      protocolSelector: (offered) =>
-          offered.contains('nunu.v1') ? 'nunu.v1' : null,
-    );
+    _pending += 1;
+    WebSocket socket;
+    try {
+      socket = await WebSocketTransformer.upgrade(
+        request,
+        protocolSelector: (offered) =>
+            offered.contains('nunu.v1') ? 'nunu.v1' : null,
+      );
+    } catch (_) {
+      await _closeRequest(request);
+      return;
+    } finally {
+      if (_pending > 0) _pending -= 1;
+    }
     socket.pingInterval = const Duration(seconds: 5);
     final handle = SessionClientHandle(socket, remote);
     _clients.add(handle);
     socket.listen(
       (dynamic data) => _onData(handle, data),
-      onDone: () => _drop(handle),
-      onError: (_) => _drop(handle),
+      onDone: () => _drop(handle, bye: false),
+      onError: (_) => _drop(handle, bye: false),
       cancelOnError: true,
     );
   }
@@ -133,8 +181,9 @@ class SessionServer {
     if (message is ByeMessage) {
       final sessionId = handle.sessionId;
       if (sessionId != null) _sessions.remove(sessionId);
+      _messages.add(SessionInbound(handle, message));
+      _drop(handle, bye: true);
       handle.sessionId = null;
-      _drop(handle);
       handle.socket.close();
       return;
     }
@@ -154,6 +203,7 @@ class SessionServer {
         handle.socket.close();
         return;
       }
+      _replaceParent(handle, hello.parentId, hello.session);
       handle.sessionId = hello.session;
       send(
         handle,
@@ -162,10 +212,8 @@ class SessionServer {
       _messages.add(SessionInbound(handle, hello));
       return;
     }
-    final activeParents = _clients
-        .where((client) => client.sessionId != null && client != handle)
-        .length;
-    if (activeParents >= 3) {
+    _replaceParent(handle, hello.parentId, null);
+    if (parentCount >= 3) {
       send(handle, const SessionMessage.declined(reason: 'full'));
       handle.socket.close();
       return;
@@ -175,6 +223,22 @@ class SessionServer {
     _sessions[session] = hello.parentId;
     send(handle, SessionMessage.welcome(session: session, name: deviceName));
     _messages.add(SessionInbound(handle, hello));
+  }
+
+  void _replaceParent(
+    SessionClientHandle handle,
+    String parentId,
+    String? sessionId,
+  ) {
+    for (final other in List<SessionClientHandle>.from(_clients)) {
+      if (identical(other, handle)) continue;
+      final sameParent = other.parentId == parentId;
+      final sameSession = sessionId != null && other.sessionId == sessionId;
+      if (!sameParent && !sameSession) continue;
+      _drop(other, bye: false);
+      other.sessionId = null;
+      other.socket.close();
+    }
   }
 
   void _enforceHello() {
@@ -187,8 +251,34 @@ class SessionServer {
     }
   }
 
-  void _drop(SessionClientHandle handle) {
+  void _drop(SessionClientHandle handle, {required bool bye}) {
     _clients.remove(handle);
+    if (handle.left) return;
+    if (!handle.helloReceived && !bye) return;
+    handle.left = true;
+    if (!_left.isClosed) {
+      _left.add(
+        SessionLeft(
+          parentId: handle.parentId,
+          sessionId: handle.sessionId,
+          bye: bye,
+        ),
+      );
+    }
+  }
+
+  List<String> _headerValues(HttpRequest request, String name) {
+    try {
+      return request.headers[name] ?? const [];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> _closeRequest(HttpRequest request) async {
+    try {
+      await request.response.close();
+    } catch (_) {}
   }
 
   String _randomId() {
