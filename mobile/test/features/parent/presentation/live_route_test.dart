@@ -24,6 +24,7 @@ import 'package:nunu/features/session/domain/link_state.dart';
 import 'package:nunu/features/settings/domain/app_settings.dart';
 import 'package:nunu/features/settings/domain/settings_repository.dart';
 import 'package:nunu/features/settings/presentation/bloc/settings_cubit.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:nunu_native/nunu_native.dart';
 
 import '../../../parent_session_fake.dart';
@@ -415,6 +416,157 @@ void main() {
     final bloc = tester.element(find.byType(LiveView)).read<LiveBloc>();
     await tester.runAsync(() => bloc.close());
   });
+
+  testWidgets('ten snapshots with the same track give one attach', (
+    tester,
+  ) async {
+    await _openLive(tester, stream: _TrackStream('track-a'));
+    _firstFrame(tester);
+    await tester.pump();
+    for (var i = 0; i < 10; i++) {
+      session.push(
+        phase: ParentPhase.live,
+        link: LinkState.live,
+        remoteStream: _TrackStream('track-a'),
+      );
+      await tester.pump();
+    }
+    expect(session.attachedTracks, ['track-a']);
+
+    session.push(
+      phase: ParentPhase.live,
+      link: LinkState.live,
+      remoteStream: _TrackStream('track-b'),
+    );
+    await tester.pump();
+    _firstFrame(tester);
+    await tester.pump();
+    expect(session.attachedTracks, ['track-a', 'track-b']);
+
+    final bloc = tester.element(find.byType(LiveView)).read<LiveBloc>();
+    await tester.runAsync(() => bloc.close());
+  });
+
+  testWidgets('floating window off gives no attach', (tester) async {
+    await getIt<SettingsCubit>().setFloatingWindow(false);
+    await _openLive(tester, stream: _TrackStream('track-a'));
+    _firstFrame(tester);
+    await tester.pump();
+    expect(session.attachedTracks, isEmpty);
+
+    final bloc = tester.element(find.byType(LiveView)).read<LiveBloc>();
+    await tester.runAsync(() => bloc.close());
+  });
+}
+
+Future<void> _openLive(WidgetTester tester, {required Object stream}) async {
+  tester.view.physicalSize = const Size(780, 2000);
+  tester.view.devicePixelRatio = 2;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  (getIt<ParentSessionRepository>() as FakeParentSession).push(
+    phase: ParentPhase.live,
+    link: LinkState.live,
+    remoteStream: stream,
+  );
+  final router = createRouter(initialLocation: RouteNames.parentLive);
+  await tester.pumpWidget(
+    BlocProvider.value(
+      value: getIt<SettingsCubit>(),
+      child: MaterialApp.router(
+        locale: const Locale('ar'),
+        theme: AppTheme.dark(),
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        routerConfig: router,
+      ),
+    ),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 20));
+}
+
+void _firstFrame(WidgetTester tester) {
+  final surface = tester.widget<VideoSurface>(
+    find.byWidgetPredicate(
+      (widget) => widget is VideoSurface && widget.key is GlobalKey,
+    ),
+  );
+  surface.onFirstFrame?.call();
+}
+
+class _TrackStream extends MediaStream {
+  _TrackStream(this.trackId) : super(trackId, 'test');
+
+  final String trackId;
+
+  @override
+  bool? get active => true;
+
+  @override
+  Future<void> getMediaTracks() async {}
+
+  @override
+  Future<void> addTrack(MediaStreamTrack track, {bool addToNative = true}) async {}
+
+  @override
+  Future<void> removeTrack(
+    MediaStreamTrack track, {
+    bool removeFromNative = true,
+  }) async {}
+
+  @override
+  List<MediaStreamTrack> getTracks() => [_Track(trackId)];
+
+  @override
+  List<MediaStreamTrack> getAudioTracks() => [];
+
+  @override
+  List<MediaStreamTrack> getVideoTracks() => [_Track(trackId)];
+
+  @override
+  MediaStreamTrack? getTrackById(String trackId) => _Track(this.trackId);
+
+  @override
+  Future<void> dispose() async {}
+
+  @override
+  Future<MediaStream> clone() async => this;
+}
+
+class _Track extends MediaStreamTrack {
+  _Track(this._id);
+
+  final String _id;
+
+  @override
+  String? get id => _id;
+
+  @override
+  String? get label => '';
+
+  @override
+  String? get kind => 'video';
+
+  @override
+  bool get enabled => true;
+
+  @override
+  set enabled(bool value) {}
+
+  @override
+  bool get muted => false;
+
+  @override
+  Future<void> stop() async {}
+
+  @override
+  Future<void> dispose() async {}
 }
 
 class _MemorySettings implements SettingsRepository {

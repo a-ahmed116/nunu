@@ -46,22 +46,29 @@ final class PipController: NSObject, AVPictureInPictureControllerDelegate {
     var onModeChanged: ((Bool) -> Void)?
     var onFailure: ((String) -> Void)?
 
-    private let contentController = AVPictureInPictureVideoCallViewController()
+    private var contentController: AVPictureInPictureVideoCallViewController?
     private var videoView: FlutterRTCVideoPlatformView?
     private var forwarder: PipFrameForwarder?
     private var controller: AVPictureInPictureController?
     private var track: RTCVideoTrack?
+    private var trackId: String?
 
     static var isSupported: Bool {
         AVPictureInPictureController.isPictureInPictureSupported()
     }
 
     func attach(trackId: String, sourceView: UIView, autoEnter: Bool) -> Bool {
+        if self.trackId == trackId, controller != nil {
+            controller?.canStartPictureInPictureAutomaticallyFromInline = autoEnter
+            return true
+        }
         detach()
         guard Self.isSupported,
+              sourceView.window != nil,
               let remote = FlutterWebRTCPlugin.sharedSingleton()?.remoteTrack(forId: trackId) as? RTCVideoTrack
         else { return false }
 
+        let contentController = AVPictureInPictureVideoCallViewController()
         let view = FlutterRTCVideoPlatformView(frame: contentController.view.bounds)
         view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         contentController.view.addSubview(view)
@@ -78,6 +85,8 @@ final class PipController: NSObject, AVPictureInPictureControllerDelegate {
         pip.canStartPictureInPictureAutomaticallyFromInline = autoEnter
         pip.delegate = self
 
+        self.contentController = contentController
+        self.trackId = trackId
         track = remote
         videoView = view
         self.forwarder = forwarder
@@ -95,6 +104,8 @@ final class PipController: NSObject, AVPictureInPictureControllerDelegate {
         videoView?.removeFromSuperview()
         videoView = nil
         track = nil
+        trackId = nil
+        contentController = nil
     }
 
     func setAutoEnter(_ enabled: Bool) {
@@ -103,8 +114,8 @@ final class PipController: NSObject, AVPictureInPictureControllerDelegate {
 
     func setRim(_ rim: PipRim) {
         DispatchQueue.main.async {
-            self.contentController.view.layer.borderColor = rim.color.cgColor
-            self.contentController.view.layer.borderWidth = rim.width
+            self.contentController?.view.layer.borderColor = rim.color.cgColor
+            self.contentController?.view.layer.borderWidth = rim.width
         }
     }
 

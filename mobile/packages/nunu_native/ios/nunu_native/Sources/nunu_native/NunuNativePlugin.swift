@@ -61,16 +61,18 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
       let args = call.arguments as? [String: Any] ?? [:]
       let trackId = args["remoteTrackId"] as? String ?? ""
       let autoEnter = args["autoEnter"] as? Bool ?? false
-      guard let source = Self.sourceView() else {
-        result(false)
-        return
+      DispatchQueue.main.async {
+        guard let source = Self.sourceView(), source.window != nil else {
+          result(false)
+          return
+        }
+        let ok = self.pip.attach(
+          trackId: trackId,
+          sourceView: source,
+          autoEnter: autoEnter
+        )
+        result(ok)
       }
-      let ok = pip.attach(
-        trackId: trackId,
-        sourceView: source,
-        autoEnter: autoEnter
-      )
-      result(ok)
     case "setPipAutoEnter":
       let args = call.arguments as? [String: Any] ?? [:]
       pip.setAutoEnter(args["enabled"] as? Bool ?? false)

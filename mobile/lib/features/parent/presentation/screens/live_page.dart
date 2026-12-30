@@ -6,6 +6,8 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nunu_native/nunu_native.dart';
 
+import '../../../settings/domain/app_settings.dart';
+
 import '../../../../core/di/injection.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/time/clock.dart';
@@ -33,6 +35,7 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
   late final LiveBloc _bloc;
   StreamSubscription<NativeEvent>? _native;
   StreamSubscription<ParentSessionSnapshot>? _session;
+  StreamSubscription<AppSettings>? _settings;
   Timer? _logClock;
   final _videoKey = GlobalKey();
   var _now = DateTime.now();
@@ -40,6 +43,10 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
   var _inWindow = false;
   var _attached = false;
   var _left = false;
+  var _pictureReady = false;
+  String? _attachedTrack;
+  PipRim? _rim;
+  Future<void> _windowWork = Future<void>.value();
 
   ParentSessionRepository get _sessionRepo => getIt<ParentSessionRepository>();
 
@@ -60,10 +67,17 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
       }
     });
     _session = _sessionRepo.snapshots.listen((_) {
-      unawaited(_syncWindow());
+      _queueWindow(_syncWindow);
       unawaited(_syncRim());
     });
-    unawaited(_syncWindow());
+    _settings = getIt<SettingsCubit>().stream.listen((_) {
+      _queueWindow(_syncWindow);
+    });
+    _queueWindow(_syncWindow);
+  }
+
+  void _queueWindow(Future<void> Function() work) {
+    _windowWork = _windowWork.then((_) => work());
   }
 
   @override
@@ -76,18 +90,25 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
     final live = _sessionRepo.snapshot.phase == ParentPhase.live;
     final floating = getIt<SettingsCubit>().state.floatingWindow;
     final trackId = _trackId();
-    if (!live || !floating || trackId == null) {
+    if (!live || !floating || trackId == null || !_pictureReady) {
       if (_attached) {
-        await getIt<NunuNative>().setPipAutoEnter(false);
+        await getIt<NunuNative>().detachPip();
         _attached = false;
+        _attachedTrack = null;
       }
       return;
+    }
+    if (_attached && _attachedTrack == trackId) return;
+    if (_attached) {
+      await getIt<NunuNative>().detachPip();
+      _attached = false;
     }
     await _sessionRepo.attachWindow(
       remoteTrackId: trackId,
       autoEnter: true,
     );
     _attached = true;
+    _attachedTrack = trackId;
   }
 
   Future<void> _syncRim() async {
@@ -100,6 +121,8 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
         PipRim.lost,
       _ => PipRim.quiet,
     };
+    if (_rim == rim) return;
+    _rim = rim;
     try {
       await getIt<NunuNative>().setPipRim(rim);
     } catch (_) {}
@@ -146,7 +169,11 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
     return VideoSurface(
       key: _videoKey,
       stream: _sessionRepo.snapshot.remoteStream,
-      onFirstFrame: () => _bloc.add(const LiveEvent.firstFrame()),
+      onFirstFrame: () {
+        _bloc.add(const LiveEvent.firstFrame());
+        _pictureReady = true;
+        _queueWindow(_syncWindow);
+      },
     );
   }
 
@@ -172,6 +199,7 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
     _logClock?.cancel();
     unawaited(_native?.cancel());
     unawaited(_session?.cancel());
+    unawaited(_settings?.cancel());
     unawaited(getIt<NunuNative>().detachPip());
     unawaited(_bloc.close());
     super.dispose();
