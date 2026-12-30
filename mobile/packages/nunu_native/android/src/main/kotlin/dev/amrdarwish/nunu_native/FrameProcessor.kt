@@ -37,6 +37,7 @@ class FrameProcessor(
     @Volatile var frameErrors: Int = 0
         private set
     @Volatile private var lastNightMs = 0L
+    @Volatile private var untouched = 0
     private var track: LocalVideoTrack? = null
     private val watch = object : Runnable {
         override fun run() {
@@ -121,7 +122,14 @@ class FrameProcessor(
         val lumaDue = now - lastLumaAt >= AnalysisNumbers.LUMA_INTERVAL_MS
         val motionDue = now - lastMotionAt >= AnalysisNumbers.MOTION_INTERVAL_MS
         if (!night && !lumaDue && !motionDue) return frame
-        val src = frame.buffer.toI420() ?: return frame
+        val src = frame.buffer.toI420()
+        if (src == null) {
+            untouched += 1
+            if (untouched == 1 || untouched % 30 == 0) {
+                emit(mapOf("type" to "pipNote", "line" to "night untouched $untouched"))
+            }
+            return frame
+        }
         try {
             val width = src.width
             val height = src.height

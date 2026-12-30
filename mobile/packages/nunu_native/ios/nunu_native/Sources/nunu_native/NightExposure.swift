@@ -16,6 +16,9 @@ enum NightExposure {
   private static var focusWatch: DispatchSourceTimer?
   private static var adjustingSince: TimeInterval?
   private static var lastFocused: Float?
+  static var note: ((String) -> Void)?
+  private static var listedFormats = false
+  private static var nightNote: DispatchWorkItem?
 
   static func openedIfNeeded() {
     if openedId != nil { return }
@@ -34,13 +37,36 @@ enum NightExposure {
       try device.lockForConfiguration()
       chooseFormat(device)
       device.unlockForConfiguration()
+      listFormats(device)
     } catch {
+      note?("night camera lock failed")
     }
+  }
+
+  static func describe() -> String {
+    guard let device = currentDevice() else { return "no device" }
+    let size = CMVideoFormatDescriptionGetDimensions(device.activeFormat.formatDescription)
+    let exposure = CMTimeGetSeconds(device.exposureDuration)
+    let boost = device.isLowLightBoostSupported && device.isLowLightBoostEnabled
+    return "ios \(ProcessInfo.processInfo.operatingSystemVersionString) \(size.width)x\(size.height) fps \(Int(maxFps(device.activeFormat))) isoMax \(Int(device.activeFormat.maxISO)) exp \(String(format: "%.3f", exposure)) iso \(Int(device.iso)) bias \(device.exposureTargetBias) lens \(device.lensPosition) focus \(device.isAdjustingFocus ? "moving" : "steady") boost \(boost)"
+  }
+
+  static func nightStarted() {
+    nightNote?.cancel()
+    note?("night camera \(describe()) \(FrameProcessor.nightSample())")
+    let later = DispatchWorkItem {
+      note?("night camera later \(describe()) \(FrameProcessor.nightSample())")
+    }
+    nightNote = later
+    DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: later)
   }
 
   static func set(_ enabled: Bool) -> Bool {
     opened()
-    guard let device = currentDevice() else { return false }
+    guard let device = currentDevice() else {
+      note?("night exposure failed no device")
+      return false
+    }
     do {
       try device.lockForConfiguration()
       defer { device.unlockForConfiguration() }
@@ -48,9 +74,11 @@ enum NightExposure {
         return enable(device)
       }
       restore(device)
+      nightNote?.cancel()
       return true
     } catch {
       restoreIfNeeded(device)
+      note?("night exposure failed lock failed")
       return false
     }
   }
@@ -58,6 +86,8 @@ enum NightExposure {
   static func restoreIfNeeded() {
     stopFocusWatch()
     openedId = nil
+    listedFormats = false
+    nightNote?.cancel()
     guard active else { return }
     guard let device = currentDevice() else {
       active = false
@@ -104,7 +134,10 @@ enum NightExposure {
     let wanted = CMTime(value: 1, timescale: CMTimeScale(AnalysisNumbers.nightFps))
     let ranges = device.activeFormat.videoSupportedFrameRateRanges
     let fits = ranges.contains { $0.minFrameDuration <= wanted && wanted <= $0.maxFrameDuration }
-    if !fits { return false }
+    if !fits {
+      note?("night exposure failed format")
+      return false
+    }
     if !active {
       savedMin = device.activeVideoMinFrameDuration
       savedMax = device.activeVideoMaxFrameDuration
@@ -140,6 +173,7 @@ enum NightExposure {
     }
     active = true
     startFocusWatch()
+    nightStarted()
     return true
   }
 
@@ -214,6 +248,21 @@ enum NightExposure {
 
   private static func maxFps(_ format: AVCaptureDevice.Format) -> Double {
     format.videoSupportedFrameRateRanges.map(\.maxFrameRate).max() ?? 0
+  }
+
+  private static func listFormats(_ device: AVCaptureDevice) {
+    if listedFormats { return }
+    listedFormats = true
+    let pixel = CMFormatDescriptionGetMediaSubType(device.activeFormat.formatDescription)
+    let chosen = device.activeFormat
+    note?("camera chosen \(describe())")
+    for format in device.formats {
+      let size = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
+      if size.width != 1280 || size.height != 720 { continue }
+      if CMFormatDescriptionGetMediaSubType(format.formatDescription) != pixel { continue }
+      if format == chosen { continue }
+      note?("camera other 1280x720 fps \(Int(maxFps(format))) iso \(Int(format.maxISO))")
+    }
   }
 
   private static func startFocusWatch() {

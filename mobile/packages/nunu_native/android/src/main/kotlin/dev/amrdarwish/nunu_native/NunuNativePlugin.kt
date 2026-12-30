@@ -180,6 +180,14 @@ class NunuNativePlugin :
             "setNightExposure" -> {
                 val enabled = call.argument<Boolean>("enabled") ?: false
                 val ok = CameraFormat.setNight(enabled)
+                if (!ok) {
+                    sink?.success(
+                        mapOf(
+                            "type" to "pipNote",
+                            "line" to "night exposure failed ${CameraFormat.lastFailure ?: "format"}",
+                        ),
+                    )
+                }
                 frames?.restartWatch()
                 result.success(ok)
             }

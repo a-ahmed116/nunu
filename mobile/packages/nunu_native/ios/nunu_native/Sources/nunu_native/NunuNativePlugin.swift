@@ -37,6 +37,9 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
     instance.pip.onNote = { line in
       instance.sink?(["type": "pipNote", "line": line])
     }
+    NightExposure.note = { line in
+      instance.emitEvent(["type": "pipNote", "line": line])
+    }
     instance.watchLeave()
   }
 
