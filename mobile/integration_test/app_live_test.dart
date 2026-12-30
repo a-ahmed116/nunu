@@ -278,6 +278,14 @@ void main() {
       );
       _step('lost siren=${parent.snapshot.sirenNeeded}');
       await _picture(binding, tester, 'lost');
+      await waitUntil(
+        tester,
+        () =>
+            find.text('Stop alarm').evaluate().isNotEmpty ||
+            find.text('إيقاف الإنذار').evaluate().isNotEmpty,
+        const Duration(seconds: 5),
+        label: () => 'stop alarm button missing',
+      );
 
       await _tapLabel(tester, 'Stop alarm', 'إيقاف الإنذار');
       await waitUntil(
