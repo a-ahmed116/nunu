@@ -46,4 +46,5 @@ abstract interface class BabySessionRepository {
 
   Future<void> start();
   Future<void> end();
+  void setDimmed(bool dimmed);
 }

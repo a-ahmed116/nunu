@@ -128,6 +128,9 @@ class _FakeBaby implements BabySessionRepository {
   Future<void> end() async {
     _snapshot = BabySessionSnapshot.idle;
   }
+
+  @override
+  void setDimmed(bool dimmed) {}
 }
 
 class _MemorySettings implements SettingsRepository {

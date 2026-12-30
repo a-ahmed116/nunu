@@ -6,6 +6,19 @@ import '../domain/night_decider.dart';
 import '../domain/scene_quiet.dart';
 import 'baby_camera.dart';
 
+const dimBrightness = 0.0;
+const glowBrightness = 0.35;
+
+typedef NightWish = ({bool night, bool glow, bool dimmed});
+
+const NightWish nightIdle = (night: false, glow: false, dimmed: false);
+
+double? screenBrightness(NightWish wish) {
+  if (wish.glow) return glowBrightness;
+  if (wish.dimmed) return dimBrightness;
+  return null;
+}
+
 class NightControl {
   NightControl({
     required this.clock,
@@ -23,18 +36,14 @@ class NightControl {
   void reset() {
     _generation += 1;
     decider = NightDecider(clock);
-    _appliedNight = false;
-    _appliedGlow = false;
-    _wishNight = false;
-    _wishGlow = false;
+    _applied = nightIdle;
+    _wish = nightIdle;
   }
 
   var _generation = 0;
   var _applying = false;
-  var _appliedNight = false;
-  var _appliedGlow = false;
-  var _wishNight = false;
-  var _wishGlow = false;
+  var _applied = nightIdle;
+  var _wish = nightIdle;
   void Function()? onChange;
 
   NightDeciderState get state => decider.state;
@@ -48,6 +57,11 @@ class NightControl {
 
   void setTorch(bool on) => decider.setTorch(on);
 
+  void setDimmed(bool dimmed) {
+    _wish = (night: _wish.night, glow: _wish.glow, dimmed: dimmed);
+    _queue();
+  }
+
   void onLuma(int mean) {
     decider.onLuma(mean);
     camera.onLuma();
@@ -55,10 +69,13 @@ class NightControl {
   }
 
   void _queue() {
-    _wishNight = decider.state.nightOn;
-    _wishGlow = decider.state.glowOn;
+    _wish = (
+      night: decider.state.nightOn,
+      glow: decider.state.glowOn,
+      dimmed: _wish.dimmed,
+    );
     if (_applying) return;
-    if (_wishNight == _appliedNight && _wishGlow == _appliedGlow) {
+    if (_wish == _applied) {
       onChange?.call();
       return;
     }
@@ -69,23 +86,24 @@ class NightControl {
     final generation = _generation;
     _applying = true;
     try {
-      while (_wishNight != _appliedNight || _wishGlow != _appliedGlow) {
-        final night = _wishNight;
-        final glow = _wishGlow;
-        await guardNativeVoid(() => native.setNightProcessing(night));
+      while (_wish != _applied) {
+        final wish = _wish;
+        await guardNativeVoid(() => native.setNightProcessing(wish.night));
         if (generation != _generation) return;
-        if (night != _appliedNight) {
-          await _setExposure(night);
+        if (wish.night != _applied.night) {
+          await _setExposure(wish.night);
           if (generation != _generation) return;
         }
         await guardNativeVoid(
-          () => native.setScreenBrightness(glow ? 0.35 : null),
+          () => native.setScreenBrightness(screenBrightness(wish)),
         );
         if (generation != _generation) return;
-        _appliedNight = night;
-        _appliedGlow = glow;
-        _wishNight = decider.state.nightOn;
-        _wishGlow = decider.state.glowOn;
+        _applied = wish;
+        _wish = (
+          night: decider.state.nightOn,
+          glow: decider.state.glowOn,
+          dimmed: _wish.dimmed,
+        );
       }
     } finally {
       _applying = false;
@@ -107,12 +125,10 @@ class NightControl {
 
   Future<void> close() async {
     _generation += 1;
-    _wishNight = false;
-    _wishGlow = false;
+    _wish = nightIdle;
     await guardNativeVoid(() => native.setNightProcessing(false));
     await guardNative(() => native.setNightExposure(false));
     await guardNativeVoid(() => native.setScreenBrightness(null));
-    _appliedNight = false;
-    _appliedGlow = false;
+    _applied = nightIdle;
   }
 }

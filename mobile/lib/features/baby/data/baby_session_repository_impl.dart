@@ -193,6 +193,9 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
   }
 
   @override
+  void setDimmed(bool dimmed) => night.setDimmed(dimmed);
+
+  @override
   Future<void> end() async {
     if (!_running && _server == null && parents.isEmpty) return;
     _generation += 1;
@@ -424,7 +427,6 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     _server = null;
     await guardNativeVoid(native.stopService);
     await guardNativeVoid(() => native.setKeepScreenOn(false));
-    await guardNativeVoid(() => native.setScreenBrightness(null));
     await guardNativeVoid(() => native.watchBattery(false));
     _busyNow = null;
     _snapshot = BabySessionSnapshot.idle;

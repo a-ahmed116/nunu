@@ -120,6 +120,7 @@ class BabyBloc extends Bloc<BabyEvent, BabyState> {
   }
 
   void _apply(BabySessionSnapshot snap, Emitter<BabyState> emit) {
+    final wasDim = state.phase == BabyPhase.dim;
     final watching = _watching(snap);
     if (watching && _liveSince == null) {
       _liveSince = clock.uptime();
@@ -135,6 +136,8 @@ class BabyBloc extends Bloc<BabyEvent, BabyState> {
       _stopLiveTimers();
     }
     final phase = _phase(snap, watching);
+    final nowDim = phase == BabyPhase.dim;
+    if (nowDim != wasDim) session.setDimmed(nowDim);
     emit(
       BabyState(
         phase: phase,
