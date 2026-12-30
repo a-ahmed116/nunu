@@ -24,12 +24,14 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
     on<LiveKeepWatching>(_onKeep);
     on<LiveAlarmStopped>(_onAlarm);
     on<LiveSessionChanged>(_onSnapshot);
+    on<LivePictureShown>(_onPictureShown);
   }
 
   final ParentSessionRepository session;
   final Clock clock;
   StreamSubscription<ParentSessionSnapshot>? _snapshots;
   int? _seenEventId;
+  Object? _stream;
 
   static LiveState _blank() => const LiveState(
     status: LiveStatus.quiet,
@@ -47,6 +49,7 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
     lastPictureTime: null,
     inWindow: false,
     ended: null,
+    pictureShown: false,
   );
 
   Future<void> _onStarted(LiveStarted event, Emitter<LiveState> emit) async {
@@ -80,7 +83,15 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
     emit(state.copyWith(overlay: LiveOverlay.sheet, unseenEvents: false));
   }
 
-  void _onEndPressed(LiveEndPressed event, Emitter<LiveState> emit) {
+  Future<void> _onEndPressed(
+    LiveEndPressed event,
+    Emitter<LiveState> emit,
+  ) async {
+    if (state.alarmOn) {
+      await session.stopAlarm();
+      emit(state.copyWith(alarmOn: false, overlay: LiveOverlay.confirm));
+      return;
+    }
     emit(state.copyWith(overlay: LiveOverlay.confirm));
   }
 
@@ -104,6 +115,10 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
     _apply(session.snapshot, emit);
   }
 
+  void _onPictureShown(LivePictureShown event, Emitter<LiveState> emit) {
+    emit(state.copyWith(pictureShown: true));
+  }
+
   void _apply(ParentSessionSnapshot snap, Emitter<LiveState> emit) {
     final status = _status(snap);
     final faultNow =
@@ -116,6 +131,8 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
         state.status == LiveStatus.lost ||
         state.status == LiveStatus.cameraStopped ||
         state.status == LiveStatus.microphoneStopped;
+    final streamChanged = !identical(_stream, snap.remoteStream);
+    _stream = snap.remoteStream;
     final lastId = _lastEventId(snap);
     var unseen = state.unseenEvents;
     if (state.overlay == LiveOverlay.sheet) {
@@ -154,6 +171,7 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
             : state.lastPictureTime,
         inWindow: false,
         ended: snap.phase == ParentPhase.ended ? snap.endReason : null,
+        pictureShown: streamChanged ? false : state.pictureShown,
       ),
     );
   }

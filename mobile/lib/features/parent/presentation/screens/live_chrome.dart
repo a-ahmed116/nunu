@@ -94,14 +94,20 @@ class LiveStatusRow extends StatelessWidget {
     final scaler = scale > 1.15
         ? const TextScaler.linear(1.15)
         : MediaQuery.textScalerOf(context);
-    final word = switch (state.status) {
-      LiveStatus.quiet => l10n.quiet,
-      LiveStatus.crying => l10n.crying,
-      LiveStatus.reconnecting => l10n.reconnecting,
-      LiveStatus.lost => l10n.lost,
-      LiveStatus.cameraStopped => l10n.cameraStopped,
-      LiveStatus.microphoneStopped => l10n.microphoneStopped,
-    };
+    final waiting =
+        !state.pictureShown &&
+        state.status != LiveStatus.crying &&
+        !liveFault(state.status);
+    final word = waiting
+        ? l10n.connecting
+        : switch (state.status) {
+            LiveStatus.quiet => l10n.quiet,
+            LiveStatus.crying => l10n.crying,
+            LiveStatus.reconnecting => l10n.reconnecting,
+            LiveStatus.lost => l10n.lost,
+            LiveStatus.cameraStopped => l10n.cameraStopped,
+            LiveStatus.microphoneStopped => l10n.microphoneStopped,
+          };
     final wordColor = switch (state.status) {
       LiveStatus.crying => AppColors.amberDark,
       LiveStatus.lost ||

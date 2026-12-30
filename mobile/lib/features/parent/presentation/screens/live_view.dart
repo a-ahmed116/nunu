@@ -156,10 +156,10 @@ class _LiveScreen extends StatelessWidget {
 
   EdgeRimState _rim(LiveState state) {
     if (liveFault(state.status)) return EdgeRimState.lost;
-    if (state.status == LiveStatus.reconnecting) {
+    if (state.status == LiveStatus.crying) return EdgeRimState.crying;
+    if (!state.pictureShown || state.status == LiveStatus.reconnecting) {
       return EdgeRimState.reconnecting;
     }
-    if (state.status == LiveStatus.crying) return EdgeRimState.crying;
     return EdgeRimState.quiet;
   }
 }

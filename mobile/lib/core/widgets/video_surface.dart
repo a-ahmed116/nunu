@@ -12,12 +12,14 @@ class VideoSurface extends StatefulWidget {
     this.preview,
     this.mirror = false,
     this.onSize,
+    this.onFirstFrame,
   });
 
   final Object? stream;
   final Widget? preview;
   final bool mirror;
   final void Function(int width, int height)? onSize;
+  final VoidCallback? onFirstFrame;
 
   @override
   State<VideoSurface> createState() => _VideoSurfaceState();
@@ -43,6 +45,7 @@ class _VideoSurfaceState extends State<VideoSurface> {
     _renderer = renderer;
     await renderer.initialize();
     renderer.onResize = _onResize;
+    renderer.onFirstFrameRendered = _onFirstFrame;
     if (!mounted) {
       await renderer.dispose();
       return;
@@ -50,6 +53,10 @@ class _VideoSurfaceState extends State<VideoSurface> {
     renderer.srcObject = _media;
     setState(() => _ready = true);
     _onResize();
+  }
+
+  void _onFirstFrame() {
+    widget.onFirstFrame?.call();
   }
 
   void _onResize() {
@@ -69,6 +76,7 @@ class _VideoSurfaceState extends State<VideoSurface> {
     }
     if (_ready && oldWidget.stream != widget.stream) {
       _renderer?.srcObject = _media;
+      _renderer?.onFirstFrameRendered = _onFirstFrame;
     }
   }
 
@@ -77,6 +85,7 @@ class _VideoSurfaceState extends State<VideoSurface> {
     final renderer = _renderer;
     if (renderer != null) {
       renderer.onResize = null;
+      renderer.onFirstFrameRendered = null;
       unawaited(renderer.dispose());
     }
     super.dispose();

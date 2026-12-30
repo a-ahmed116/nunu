@@ -160,6 +160,7 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
       key: _videoKey,
       stream: _sessionRepo.snapshot.remoteStream,
       onSize: _onSize,
+      onFirstFrame: () => _bloc.add(const LiveEvent.pictureShown()),
     );
   }
 

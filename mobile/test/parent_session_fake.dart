@@ -33,8 +33,10 @@ class FakeParentSession implements ParentSessionRepository {
     required LinkState link,
     List<FaultKind> faults = const [],
     bool siren = false,
+    bool crying = false,
     ParentEndReason? reason,
     List<NightEvent> events = const [],
+    Object? remoteStream = 'stream',
   }) {
     _snapshot = ParentSessionSnapshot(
       phase: phase,
@@ -42,7 +44,7 @@ class FakeParentSession implements ParentSessionRepository {
       endReason: reason,
       faults: faults,
       sirenNeeded: siren,
-      crying: false,
+      crying: crying,
       battery: 0.8,
       charging: false,
       torch: TorchState.off,
@@ -53,7 +55,7 @@ class FakeParentSession implements ParentSessionRepository {
       events: events,
       minutes: const [],
       sessionId: 's',
-      remoteStream: 'stream',
+      remoteStream: remoteStream,
     );
     _snapshots.add(_snapshot);
   }
@@ -103,6 +105,15 @@ class FakeParentSession implements ParentSessionRepository {
   @override
   Future<void> stopAlarm() async {
     alarmStops += 1;
+    push(
+      phase: _snapshot.phase,
+      link: _snapshot.link,
+      faults: _snapshot.faults,
+      crying: _snapshot.crying,
+      reason: _snapshot.endReason,
+      events: _snapshot.events,
+      remoteStream: _snapshot.remoteStream,
+    );
   }
 
   @override

@@ -35,5 +35,6 @@ abstract class LiveState with _$LiveState {
     required DateTime? lastPictureTime,
     required bool inWindow,
     required ParentEndReason? ended,
+    @Default(false) bool pictureShown,
   }) = _LiveState;
 }

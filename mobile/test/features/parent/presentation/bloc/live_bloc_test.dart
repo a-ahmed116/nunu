@@ -111,6 +111,58 @@ void main() {
     await bloc.close();
   });
 
+  test('quiet waits for the first frame and a new stream hides it again', () async {
+    final bloc = LiveBloc(session: session, clock: clock);
+    session.push(phase: ParentPhase.live, link: LinkState.live);
+    bloc.add(const LiveEvent.started());
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    expect(bloc.state.status, LiveStatus.quiet);
+    expect(bloc.state.pictureShown, isFalse);
+    bloc.add(const LiveEvent.pictureShown());
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    expect(bloc.state.pictureShown, isTrue);
+    session.push(phase: ParentPhase.live, link: LinkState.live);
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    expect(bloc.state.pictureShown, isTrue);
+    session.push(
+      phase: ParentPhase.live,
+      link: LinkState.live,
+      remoteStream: 'stream-2',
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    expect(bloc.state.pictureShown, isFalse);
+    await bloc.close();
+  });
+
+  test('crying before the first frame stays crying', () async {
+    final bloc = LiveBloc(session: session, clock: clock);
+    session.push(phase: ParentPhase.live, link: LinkState.live, crying: true);
+    bloc.add(const LiveEvent.started());
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    expect(bloc.state.status, LiveStatus.crying);
+    expect(bloc.state.pictureShown, isFalse);
+    await bloc.close();
+  });
+
+  test('end pressed during the alarm stops it and opens the question', () async {
+    final bloc = LiveBloc(session: session, clock: clock);
+    session.push(
+      phase: ParentPhase.live,
+      link: LinkState.lost,
+      faults: const [FaultKind.lost],
+      siren: true,
+    );
+    bloc.add(const LiveEvent.started());
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    expect(bloc.state.alarmOn, isTrue);
+    bloc.add(const LiveEvent.endPressed());
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    expect(session.alarmStops, 1);
+    expect(bloc.state.alarmOn, isFalse);
+    expect(bloc.state.overlay, LiveOverlay.confirm);
+    await bloc.close();
+  });
+
   blocTest<LiveBloc, LiveState>(
     'stop alarm asks the session to silence it',
     build: () => LiveBloc(session: session, clock: clock),
