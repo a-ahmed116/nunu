@@ -92,7 +92,9 @@ Every control has a semantic label from the `.arb` files and a touch area of at 
 
 **Changing text over video**: keep the scrims from the metrics so white text stays readable on a bright picture.
 
-BabyWaiting shows the camera full screen with the BabyLive scrims, and Ready with the waiting line sits 24 px above the QR button.
+BabyWaiting shows the camera full screen with the BabyLive scrims and a 320 bottom scrim, and Ready with the waiting line sits 24 px above the QR button.
+
+Searching uses the waiting rim, the baby phone picture at full opacity, and no search arcs. Title, sub line, QR button and back button stay as they are.
 
 ## 6. Screenshot harness
 

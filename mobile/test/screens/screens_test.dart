@@ -172,7 +172,6 @@ final _pages = <_Page>[
     'RimWaiting': EdgeRimState.waiting,
     'RimFound': EdgeRimState.found,
     'RimAttention': EdgeRimState.attention,
-    'RimSearching': EdgeRimState.searching,
     'RimBabyLive': EdgeRimState.babyLive,
     'RimDim': EdgeRimState.dim,
     'Live': EdgeRimState.quiet,

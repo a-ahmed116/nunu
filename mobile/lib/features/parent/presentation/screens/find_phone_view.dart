@@ -17,7 +17,6 @@ import '../../../../core/widgets/nunu_icons.dart';
 import '../../../../core/widgets/page_back_button.dart';
 import '../../../../core/widgets/primary_button.dart';
 import '../../../../core/widgets/scene_headline.dart';
-import '../../../../core/widgets/search_arcs.dart';
 import '../../../../core/widgets/secondary_button.dart';
 import '../../../session/domain/nearby_phone.dart';
 import '../bloc/find_phone_state.dart';
@@ -66,11 +65,10 @@ class FindPhoneView extends StatelessWidget {
   _FindLook _look(AppLocalizations l10n) {
     return switch (state) {
       FindPhoneSearching() => _FindLook(
-        rim: EdgeRimState.searching,
+        rim: EdgeRimState.waiting,
         title: l10n.searchingTitle,
         subtitle: l10n.searchingBody,
-        opacity: 0.45,
-        overlay: const SearchArcs(),
+        opacity: 1,
         secondary: onQr,
       ),
       FindPhoneNearby(:final phones) => _FindLook(

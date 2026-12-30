@@ -16,7 +16,6 @@ enum EdgeRimState {
   waiting,
   found,
   attention,
-  searching,
   babyLive,
   dim,
   pipQuiet,
