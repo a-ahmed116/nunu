@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -11,8 +9,7 @@ import '../../../../core/theme/display_text_scale.dart';
 import '../../../../core/widgets/always_dark.dart';
 import '../../../../core/widgets/balanced_text.dart';
 import '../../../../core/widgets/edge_rim.dart';
-import '../../../../core/widgets/nunu_icons.dart';
-import '../../../../core/widgets/round_icon_button.dart';
+import '../../../../core/widgets/page_back_button.dart';
 import '../../../../core/widgets/secondary_button.dart';
 
 class BabyQrView extends StatelessWidget {
@@ -30,7 +27,6 @@ class BabyQrView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final rtl = Directionality.of(context) == TextDirection.rtl;
     final modules = _moduleCount(qr);
     final bottom = MediaQuery.paddingOf(context).bottom + 14 > 48
         ? MediaQuery.paddingOf(context).bottom + 14
@@ -130,16 +126,7 @@ class BabyQrView extends StatelessWidget {
                   ),
                 ),
                 const EdgeRim(state: EdgeRimState.waiting),
-                PositionedDirectional(
-                  top: math.max(0, MediaQuery.paddingOf(context).top - 3),
-                  start: 26,
-                  child: RoundIconButton(
-                    glyph: rtl ? NunuGlyph.arrowRight : NunuGlyph.arrowLeft,
-                    semanticLabel: l10n.back,
-                    onPressed: onBack,
-                    sortKey: const OrdinalSortKey(0),
-                  ),
-                ),
+                PageBackButton(onPressed: onBack),
               ],
             );
           },
