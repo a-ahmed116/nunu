@@ -32,6 +32,11 @@ String liveClock(DateTime time) {
   return '$hour:$minute';
 }
 
+double liveBottomPad(BuildContext context) {
+  final bottom = MediaQuery.paddingOf(context).bottom;
+  return bottom > 34 ? bottom : 34;
+}
+
 class LiveScrims extends StatelessWidget {
   const LiveScrims({super.key});
 
@@ -175,9 +180,14 @@ class LiveStatusRow extends StatelessWidget {
 }
 
 class LiveCloseButton extends StatelessWidget {
-  const LiveCloseButton({super.key, required this.onPressed});
+  const LiveCloseButton({
+    super.key,
+    required this.onPressed,
+    this.enabled = true,
+  });
 
   final VoidCallback onPressed;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -186,13 +196,16 @@ class LiveCloseButton extends StatelessWidget {
     return PositionedDirectional(
       end: 26,
       top: centre - 24,
-      child: RoundIconButton(
-        glyph: NunuGlyph.close,
-        semanticLabel: AppLocalizations.of(context).close,
-        onPressed: onPressed,
-        size: 44,
-        iconSize: 20,
-        style: RoundIconStyle.close,
+      child: IgnorePointer(
+        ignoring: !enabled,
+        child: RoundIconButton(
+          glyph: NunuGlyph.close,
+          semanticLabel: AppLocalizations.of(context).close,
+          onPressed: enabled ? onPressed : null,
+          size: 44,
+          iconSize: 20,
+          style: RoundIconStyle.close,
+        ),
       ),
     );
   }
@@ -210,9 +223,8 @@ class LiveHandle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bottom = MediaQuery.paddingOf(context).bottom;
     final centreFromBottom = 82 + 54.0;
-    final bottomPad = bottom > 34 ? bottom : 34.0;
+    final bottomPad = liveBottomPad(context);
     return Positioned(
       left: 0,
       right: 0,
@@ -246,7 +258,7 @@ class LiveHandle extends StatelessWidget {
                   ),
                   if (unseen)
                     const PositionedDirectional(
-                      end: 8,
+                      end: 18.5,
                       child: SizedBox(
                         width: 7,
                         height: 7,
@@ -285,8 +297,7 @@ class LiveControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final bottom = MediaQuery.paddingOf(context).bottom;
-    final centreFromBottom = bottom + 48 > 82 ? bottom + 48 : 82.0;
+    final centreFromBottom = liveBottomPad(context) + 48;
     final reconnecting = state.status == LiveStatus.reconnecting;
     final flashReady = state.torch != TorchState.none;
     return Positioned(
@@ -294,50 +305,45 @@ class LiveControls extends StatelessWidget {
       right: 0,
       bottom: centreFromBottom - 30,
       height: 60,
-      child: Opacity(
-        opacity: reconnecting ? 0.4 : 1,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 69),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              RoundIconButton(
-                glyph: state.soundOn
-                    ? NunuGlyph.speaker
-                    : NunuGlyph.speakerMuted,
-                semanticLabel: l10n.sound,
-                onPressed: reconnecting ? null : onSound,
-                size: 60,
-                iconSize: 28,
-                style: state.soundOn
-                    ? RoundIconStyle.filled
-                    : RoundIconStyle.glass,
-                enabled: !reconnecting,
-              ),
-              RoundIconButton(
-                glyph: NunuGlyph.flash,
-                semanticLabel: l10n.flashlight,
-                onPressed: reconnecting || !flashReady ? null : onFlash,
-                size: 60,
-                iconSize: 28,
-                style: state.torch == TorchState.on
-                    ? RoundIconStyle.filled
-                    : RoundIconStyle.glass,
-                enabled: !reconnecting && flashReady,
-              ),
-              RoundIconButton(
-                glyph: NunuGlyph.moon,
-                semanticLabel: l10n.nightMode,
-                onPressed: reconnecting ? null : onNight,
-                size: 60,
-                iconSize: 28,
-                style: state.nightOn
-                    ? RoundIconStyle.filled
-                    : RoundIconStyle.glass,
-                enabled: !reconnecting,
-              ),
-            ],
-          ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 69),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            RoundIconButton(
+              glyph: state.soundOn
+                  ? NunuGlyph.speaker
+                  : NunuGlyph.speakerMuted,
+              semanticLabel: l10n.sound,
+              onPressed: reconnecting ? null : onSound,
+              size: 60,
+              iconSize: 28,
+              style: state.soundOn
+                  ? RoundIconStyle.filled
+                  : RoundIconStyle.glass,
+            ),
+            RoundIconButton(
+              glyph: NunuGlyph.flash,
+              semanticLabel: l10n.flashlight,
+              onPressed: reconnecting || !flashReady ? null : onFlash,
+              size: 60,
+              iconSize: 28,
+              style: state.torch == TorchState.on
+                  ? RoundIconStyle.filled
+                  : RoundIconStyle.glass,
+              enabled: flashReady,
+            ),
+            RoundIconButton(
+              glyph: NunuGlyph.moon,
+              semanticLabel: l10n.nightMode,
+              onPressed: reconnecting ? null : onNight,
+              size: 60,
+              iconSize: 28,
+              style: state.nightOn
+                  ? RoundIconStyle.filled
+                  : RoundIconStyle.glass,
+            ),
+          ],
         ),
       ),
     );
@@ -362,16 +368,17 @@ class LiveFaultBar extends StatelessWidget {
     final message = lost && time != null
         ? l10n.lastPicture(liveClock(time))
         : l10n.checkBabyPhone;
+    final pad = liveBottomPad(context);
     return Stack(
       children: [
         Positioned(
           left: 26,
           right: 26,
-          top: 688,
+          bottom: pad + 94,
           child: Text(
             message,
             textAlign: TextAlign.center,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: AppTextStyles.body(AppColors.cream).copyWith(
               height: 28 / 17,
@@ -383,7 +390,7 @@ class LiveFaultBar extends StatelessWidget {
           Positioned(
             left: 28,
             right: 28,
-            top: 730,
+            bottom: pad + 16,
             child: PrimaryButton(
               label: l10n.stopAlarm,
               onPressed: onStopAlarm,

@@ -590,10 +590,19 @@ const _quiet = LiveState(
 );
 
 Widget _live(LiveState state, {bool roomDim = false}) {
+  final video = Image(image: _feedPreview, fit: BoxFit.cover);
   return LiveView(
     state: state,
     level: _liveLevel,
-    video: Image(image: _feedPreview, fit: BoxFit.cover),
+    video: roomDim
+        ? Stack(
+            fit: StackFit.expand,
+            children: [
+              video,
+              const ColoredBox(color: Color(0xB8000000)),
+            ],
+          )
+        : video,
     onPictureTap: () {},
     onSound: () {},
     onFlash: () {},
@@ -601,7 +610,6 @@ Widget _live(LiveState state, {bool roomDim = false}) {
     onSheet: () {},
     onClose: () {},
     onStopAlarm: () {},
-    roomDim: roomDim,
   );
 }
 

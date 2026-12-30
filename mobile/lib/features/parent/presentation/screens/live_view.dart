@@ -23,7 +23,6 @@ class LiveView extends StatelessWidget {
     required this.onClose,
     required this.onStopAlarm,
     this.sheet,
-    this.roomDim = false,
   });
 
   final LiveState state;
@@ -36,12 +35,7 @@ class LiveView extends StatelessWidget {
   final VoidCallback onSheet;
   final VoidCallback onClose;
   final VoidCallback onStopAlarm;
-
-  /// Log sheet, end confirmation, or other overlay built outside this view.
   final Widget? sheet;
-
-  /// Harness stand-in for a dark room. The app leaves this false.
-  final bool roomDim;
 
   @override
   Widget build(BuildContext context) {
@@ -71,20 +65,23 @@ class _LiveScreen extends StatelessWidget {
     final state = view.state;
     final l10n = AppLocalizations.of(context);
     final fault = liveFault(state.status);
-    final sheet = view.sheet;
-    final chrome = (state.controlsVisible || fault) && sheet == null;
+    final confirm = state.overlay == LiveOverlay.confirm;
+    final showFault = (fault || state.alarmOn) && !confirm;
+    final sheet = showFault ? null : view.sheet;
+    final chrome = (state.controlsVisible || showFault) && sheet == null;
     final clean = !chrome && sheet == null;
     final showRim = !clean || state.status == LiveStatus.crying || fault;
-    final dim = switch (state.status) {
+    final pictureDim = switch (state.status) {
       LiveStatus.lost ||
       LiveStatus.cameraStopped ||
       LiveStatus.microphoneStopped => 0.75,
       LiveStatus.reconnecting => 0.45,
-      _ => sheet != null && state.overlay == LiveOverlay.confirm ? 0.5 : 0.0,
+      _ => 0.0,
     };
     final fade = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : const Duration(milliseconds: 180);
+    final reconnecting = state.status == LiveStatus.reconnecting;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -97,41 +94,52 @@ class _LiveScreen extends StatelessWidget {
             child: VideoSurface(preview: view.video),
           ),
         ),
-        if (view.roomDim) const ColoredBox(color: Color(0xB8000000)),
-        if (dim > 0) ColoredBox(color: Colors.black.withValues(alpha: dim)),
+        if (pictureDim > 0)
+          ColoredBox(color: Colors.black.withValues(alpha: pictureDim)),
         if (!clean) const IgnorePointer(child: LiveScrims()),
         IgnorePointer(
-          ignoring: !chrome,
+          ignoring: !chrome && sheet == null,
           child: AnimatedOpacity(
-            opacity: chrome ? 1 : 0,
+            opacity: chrome || sheet != null ? 1 : 0,
             duration: fade,
             child: Stack(
               fit: StackFit.expand,
               children: [
                 LiveStatusRow(state: state),
-                LiveCloseButton(onPressed: view.onClose),
-                if (fault)
+                LiveCloseButton(
+                  onPressed: view.onClose,
+                  enabled: !confirm,
+                ),
+                if (showFault)
                   LiveFaultBar(state: state, onStopAlarm: view.onStopAlarm)
-                else ...[
-                  LiveHandle(
-                    unseen: state.unseenEvents,
-                    onOpen: view.onSheet,
-                  ),
-                  LiveControls(
-                    state: state,
-                    onSound: view.onSound,
-                    onFlash: view.onFlash,
-                    onNight: view.onNight,
+                else if (sheet == null) ...[
+                  IgnorePointer(
+                    ignoring: reconnecting,
+                    child: Opacity(
+                      opacity: reconnecting ? 0.4 : 1,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          LiveHandle(
+                            unseen: state.unseenEvents,
+                            onOpen: view.onSheet,
+                          ),
+                          LiveControls(
+                            state: state,
+                            onSound: view.onSound,
+                            onFlash: view.onFlash,
+                            onNight: view.onNight,
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ],
               ],
             ),
           ),
         ),
-        if (sheet != null) ...[
-          LiveStatusRow(state: state),
-          LiveCloseButton(onPressed: view.onClose),
-        ],
+        if (confirm) const ColoredBox(color: Color(0x80000000)),
         if (showRim) EdgeRim(state: _rim(state), soundLevel: view.level),
         if (sheet != null)
           Align(alignment: Alignment.bottomCenter, child: sheet),
