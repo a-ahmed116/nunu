@@ -68,7 +68,7 @@ class _LiveScreen extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final fault = liveFault(state.status);
     final confirm = state.overlay == LiveOverlay.confirm;
-    final showFault = (fault || state.alarmOn) && !confirm;
+    final showFault = state.alarmOn || (fault && !confirm);
     final sheet = showFault ? null : view.sheet;
     final chrome = (state.controlsVisible || showFault) && sheet == null;
     final clean = !chrome && sheet == null;

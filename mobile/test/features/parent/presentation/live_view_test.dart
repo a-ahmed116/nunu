@@ -96,7 +96,7 @@ void main() {
     expect(stopped, 1);
   });
 
-  test('an alarm closes the night log and keeps the end question', () async {
+  test('an alarm closes the night log and the end question', () async {
     final session = FakeParentSession();
     final bloc = LiveBloc(session: session, clock: FakeClock());
     session.push(phase: ParentPhase.live, link: LinkState.live);
@@ -130,7 +130,8 @@ void main() {
       siren: true,
     );
     await Future<void>.delayed(const Duration(milliseconds: 5));
-    expect(confirmBloc.state.overlay, LiveOverlay.confirm);
+    expect(confirmBloc.state.overlay, LiveOverlay.none);
+    expect(confirmBloc.state.alarmOn, isTrue);
     await confirmBloc.close();
   });
 }
