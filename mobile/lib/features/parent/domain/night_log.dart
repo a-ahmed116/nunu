@@ -19,6 +19,11 @@ class NightLog {
 
   List<NightEvent> get events => List.unmodifiable(_events);
 
+  void clear() {
+    _minutes.clear();
+    _events.clear();
+  }
+
   void recordLevel(double level, DateTime at) {
     final key = _floorMinute(at);
     final index = _minutes.indexWhere((item) => item.minute == key);

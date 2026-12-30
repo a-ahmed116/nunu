@@ -13,6 +13,7 @@ class WebrtcPeerMedia implements PeerMedia {
   RTCDataChannel? channel;
   final _ice = StreamController<PeerIce>.broadcast();
   final _gathering = StreamController<void>.broadcast();
+  final _channelMessages = StreamController<String>.broadcast();
   bool _gatheringDone = false;
 
   RTCPeerConnection? get connection => _pc;
@@ -31,6 +32,9 @@ class WebrtcPeerMedia implements PeerMedia {
       channel?.state == RTCDataChannelState.RTCDataChannelOpen;
 
   @override
+  Stream<String> get channelMessages => _channelMessages.stream;
+
+  @override
   Future<void> openBaby() async {
     await _open();
     final stream = localStream;
@@ -43,6 +47,7 @@ class WebrtcPeerMedia implements PeerMedia {
       'ctl',
       RTCDataChannelInit()..ordered = true,
     );
+    _bindChannel(channel!);
   }
 
   @override
@@ -110,6 +115,29 @@ class WebrtcPeerMedia implements PeerMedia {
   }
 
   @override
+  Future<void> sendChannel(String text) async {
+    final open = channel;
+    if (open == null || open.state != RTCDataChannelState.RTCDataChannelOpen) {
+      return;
+    }
+    await open.send(RTCDataChannelMessage(text));
+  }
+
+  @override
+  Future<void> replaceVideoTrack(Object track, Object stream) async {
+    final pc = _pc;
+    if (pc == null || track is! MediaStreamTrack || stream is! MediaStream) {
+      return;
+    }
+    final senders = await pc.getSenders();
+    for (final sender in senders) {
+      if (sender.track?.kind == 'video') {
+        await sender.replaceTrack(track);
+      }
+    }
+  }
+
+  @override
   Future<void> close() async {
     await channel?.close();
     channel = null;
@@ -117,6 +145,14 @@ class WebrtcPeerMedia implements PeerMedia {
     _pc = null;
     await _ice.close();
     await _gathering.close();
+    await _channelMessages.close();
+  }
+
+  void _bindChannel(RTCDataChannel open) {
+    open.onMessage = (message) {
+      if (message.isBinary) return;
+      if (!_channelMessages.isClosed) _channelMessages.add(message.text);
+    };
   }
 
   Future<void> _open() async {
@@ -145,6 +181,7 @@ class WebrtcPeerMedia implements PeerMedia {
     };
     _pc!.onDataChannel = (incoming) {
       channel = incoming;
+      _bindChannel(incoming);
     };
   }
 }

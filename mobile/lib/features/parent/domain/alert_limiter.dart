@@ -18,4 +18,6 @@ class AlertLimiter {
     _lastAt[kind] = now;
     return true;
   }
+
+  void reset() => _lastAt.clear();
 }

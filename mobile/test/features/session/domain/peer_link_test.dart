@@ -268,6 +268,9 @@ class FakePeerMedia implements PeerMedia {
   @override
   bool get channelOpen => false;
 
+  @override
+  Stream<String> get channelMessages => const Stream.empty();
+
   void setIce(PeerIce value) => _ice.add(value);
 
   void completeGathering() {
@@ -308,6 +311,12 @@ class FakePeerMedia implements PeerMedia {
 
   @override
   Future<void> applySenderLimits() async {}
+
+  @override
+  Future<void> sendChannel(String text) async {}
+
+  @override
+  Future<void> replaceVideoTrack(Object track, Object stream) async {}
 
   @override
   Future<void> close() async {
