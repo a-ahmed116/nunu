@@ -11,14 +11,14 @@ class ConnectButtons extends StatelessWidget {
     this.onPrimary,
     this.primaryEnabled = true,
     required this.secondaryLabel,
-    required this.onSecondary,
+    this.onSecondary,
   });
 
   final String? primaryLabel;
   final VoidCallback? onPrimary;
   final bool primaryEnabled;
   final String secondaryLabel;
-  final VoidCallback onSecondary;
+  final VoidCallback? onSecondary;
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +41,11 @@ class ConnectButtons extends StatelessWidget {
             ),
             const SizedBox(height: 16),
           ],
-          SecondaryButton(label: secondaryLabel, onPressed: onSecondary),
+          SecondaryButton(
+            label: secondaryLabel,
+            onPressed: onSecondary,
+            enabled: onSecondary != null,
+          ),
         ],
       ),
     );

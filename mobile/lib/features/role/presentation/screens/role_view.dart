@@ -6,6 +6,7 @@ import 'package:nunu/core/l10n/generated/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/theme/display_text_scale.dart';
 import '../../../../core/theme/large_text.dart';
 import '../../../../core/widgets/balanced_text.dart';
 import '../../../../core/widgets/nunu_icons.dart';
@@ -148,9 +149,12 @@ class RoleView extends StatelessWidget {
                         : titleMaxWidth,
                     minHeight: 80,
                   ),
-                  child: BalancedText(
-                    l10n.roleTitle,
-                    style: AppTextStyles.title(ink),
+                  child: withDisplayTextScale(
+                    context,
+                    BalancedText(
+                      l10n.roleTitle,
+                      style: AppTextStyles.title(ink),
+                    ),
                   ),
                 ),
               ),

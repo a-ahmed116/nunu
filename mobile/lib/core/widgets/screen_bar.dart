@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
+import '../theme/display_text_scale.dart';
 import '../theme/large_text.dart';
 import 'nunu_icons.dart';
 import 'round_icon_button.dart';
@@ -30,9 +31,12 @@ class ScreenBar extends StatelessWidget {
       onPressed: onBack,
       style: RoundIconStyle.card,
     );
-    final titleText = Text(
-      title,
-      style: AppTextStyles.title(ink).copyWith(height: 48 / 28),
+    final titleText = withDisplayTextScale(
+      context,
+      Text(
+        title,
+        style: AppTextStyles.title(ink).copyWith(height: 48 / 28),
+      ),
     );
     if (context.largeText) {
       return Column(

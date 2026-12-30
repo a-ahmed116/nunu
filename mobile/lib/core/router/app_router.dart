@@ -20,16 +20,16 @@ import 'route_names.dart';
 
 Widget _roleView(BuildContext context) {
   return RoleView(
-    onParent: () => context.go(RouteNames.parent),
-    onBaby: () => context.go(RouteNames.baby),
+    onParent: () => context.push(RouteNames.parent),
+    onBaby: () => context.push(RouteNames.baby),
     onLanguage: () {},
     onSettings: () => context.push(RouteNames.settings),
   );
 }
 
-GoRouter createRouter() {
+GoRouter createRouter({String initialLocation = RouteNames.spike}) {
   return GoRouter(
-    initialLocation: RouteNames.spike,
+    initialLocation: initialLocation,
     routes: [
       GoRoute(
         path: RouteNames.role,
@@ -63,7 +63,7 @@ GoRouter createRouter() {
         path: RouteNames.parent,
         builder: (context, state) => FindPhoneView(
           state: const FindPhoneState.searching(),
-          onBack: () => context.go(RouteNames.role),
+          onBack: () => context.pop(),
           onConnect: (_) {},
           onQr: () => context.push(RouteNames.parentScan),
           onRetry: () {},

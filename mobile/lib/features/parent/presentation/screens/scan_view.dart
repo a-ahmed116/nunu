@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/l10n/generated/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/theme/display_text_scale.dart';
 import '../../../../core/widgets/always_dark.dart';
 import '../../../../core/widgets/balanced_text.dart';
 import '../../../../core/widgets/nunu_icons.dart';
@@ -20,7 +21,7 @@ class ScanView extends StatelessWidget {
   });
 
   final VoidCallback onBack;
-  final ImageProvider? preview;
+  final Widget? preview;
   final bool invalid;
 
   @override
@@ -39,13 +40,14 @@ class ScanView extends StatelessWidget {
               text: TextSpan(text: title, style: titleStyle),
               textAlign: TextAlign.center,
               textDirection: Directionality.of(context),
-              textScaler: MediaQuery.textScalerOf(context),
+              textScaler: displayTextScaler(context),
             )..layout(maxWidth: constraints.maxWidth - 80);
             final titleHeight = painter.height;
             final bottom = math
                 .max(MediaQuery.paddingOf(context).bottom, 16)
                 .toDouble();
-            final minFrameTop = MediaQuery.paddingOf(context).top + 56;
+            final backBottom =
+                math.max(0, MediaQuery.paddingOf(context).top - 3) + 48;
             final designSide = math.min(260.0, constraints.maxWidth - 48);
             final designFrameTop = constraints.maxHeight * 292 / 844;
             final designTitleTop = constraints.maxHeight * 592 / 844;
@@ -55,38 +57,17 @@ class ScanView extends StatelessWidget {
             var side = designSide;
             var frameTop = designFrameTop;
             var titleTop = designTitleTop;
-            var previewHeight = constraints.maxHeight;
             if (!fitsDesign) {
-              titleTop = math.max(
-                minFrameTop + 136,
-                constraints.maxHeight - bottom - titleHeight,
-              );
-              previewHeight = titleTop - 16;
-              side = math.min(designSide, previewHeight - minFrameTop);
-              frameTop =
-                  minFrameTop +
-                  math.max(0, (previewHeight - minFrameTop - side) / 2);
+              titleTop = constraints.maxHeight - bottom - titleHeight;
+              final areaTop = backBottom + 8;
+              final areaBottom = titleTop - 16;
+              side = math.min(designSide, math.max(0, areaBottom - areaTop));
+              frameTop = areaTop + math.max(0, (areaBottom - areaTop - side) / 2);
             }
             return Stack(
               fit: StackFit.expand,
               children: [
-                Align(
-                  alignment: Alignment.topCenter,
-                  child: SizedBox(
-                    width: constraints.maxWidth,
-                    height: previewHeight,
-                    child: ClipRect(child: VideoSurface(preview: preview)),
-                  ),
-                ),
-                if (!fitsDesign)
-                  Align(
-                    alignment: Alignment.bottomCenter,
-                    child: SizedBox(
-                      width: constraints.maxWidth,
-                      height: constraints.maxHeight - previewHeight,
-                      child: const ColoredBox(color: AppColors.black),
-                    ),
-                  ),
+                VideoSurface(preview: preview),
                 CustomPaint(
                   painter: _ScanFramePainter(
                     frame: Rect.fromCenter(
@@ -115,11 +96,13 @@ class ScanView extends StatelessWidget {
                   top: titleTop,
                   bottom: bottom,
                   child: SingleChildScrollView(
-                    child: BalancedText(
-                      invalid ? l10n.scanInvalid : l10n.scanTitle,
-                      textAlign: TextAlign.center,
-                      style: AppTextStyles.display(AppColors.inkDark)
-                          .copyWith(height: 48 / 30),
+                    child: withDisplayTextScale(
+                      context,
+                      BalancedText(
+                        title,
+                        textAlign: TextAlign.center,
+                        style: titleStyle,
+                      ),
                     ),
                   ),
                 ),

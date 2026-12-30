@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nunu/core/l10n/generated/app_localizations.dart';
+import 'package:nunu/core/router/app_router.dart';
+import 'package:nunu/core/router/route_names.dart';
 import 'package:nunu/core/theme/app_colors.dart';
 import 'package:nunu/core/theme/app_theme.dart';
 import 'package:nunu/core/widgets/always_dark.dart';
@@ -329,9 +331,9 @@ Widget _screenFor(_ScreenPage page) {
     case 'network':
       return _find(const FindPhoneState.networkBlocked());
     case 'scan':
-      return ScanView(onBack: () {}, preview: _scanPreview);
+      return ScanView(onBack: () {}, preview: _scanImage());
     case 'scanInvalid':
-      return ScanView(onBack: () {}, preview: _scanPreview, invalid: true);
+      return ScanView(onBack: () {}, preview: _scanImage(), invalid: true);
     case 'camera':
       return CameraBlockedView(
         kind: CameraBlockedKind.camera,
@@ -363,6 +365,10 @@ Widget _find(FindPhoneState state) {
 }
 
 late final MemoryImage _scanPreview;
+
+Widget _scanImage() {
+  return Image(image: _scanPreview, fit: BoxFit.cover);
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -513,4 +519,57 @@ void main() {
       });
     });
   }
+
+  testWidgets('system back from parent returns to Role', (tester) async {
+    tester.view.physicalSize = const Size(780, 1688);
+    tester.view.devicePixelRatio = 2;
+    tester.view.padding = const FakeViewPadding(top: 94, bottom: 68);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPadding);
+
+    final router = createRouter(initialLocation: RouteNames.role);
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(
+          size: Size(390, 844),
+          devicePixelRatio: 2,
+          padding: EdgeInsets.only(top: 47, bottom: 34),
+        ),
+        child: MaterialApp.router(
+          debugShowCheckedModeBanner: false,
+          locale: const Locale('ar'),
+          theme: AppTheme.dark(),
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          routerConfig: router,
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.runAsync(() async {
+      final context = tester.element(find.byType(RoleView));
+      for (final asset in const [
+        'assets/images/role-parent.png',
+        'assets/images/role-baby.png',
+      ]) {
+        await precacheImage(AssetImage(asset), context);
+      }
+    });
+    await tester.pump();
+    await tester.tap(find.text('هاتف الوالدين'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('نبحث عن هاتف الطفل'), findsOneWidget);
+
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('كيف ستستخدم هذا الهاتف؟'), findsOneWidget);
+  });
 }
