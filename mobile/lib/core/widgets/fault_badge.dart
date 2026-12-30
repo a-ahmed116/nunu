@@ -1,30 +1,28 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/app_colors.dart';
-import '../../../../core/widgets/nunu_icons.dart';
+import '../theme/app_colors.dart';
+import 'nunu_icons.dart';
 
 class FaultBadge extends StatelessWidget {
-  const FaultBadge({super.key, required this.glyph, this.scale = 1});
+  const FaultBadge({super.key, required this.glyph});
 
   final NunuGlyph glyph;
-  final double scale;
 
   @override
   Widget build(BuildContext context) {
-    final size = 72 * scale;
     return Center(
       child: Transform.translate(
-        offset: Offset(-4 * scale, -13.5 * scale),
+        offset: const Offset(-4, -13.5),
         child: Container(
-          width: size,
-          height: size,
+          width: 72,
+          height: 72,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: AppColors.groundDark,
             shape: BoxShape.circle,
             border: Border.all(color: AppColors.amberDark, width: 2),
           ),
-          child: NunuIcon(glyph, size: 34 * scale, color: AppColors.amberDark),
+          child: NunuIcon(glyph, size: 34, color: AppColors.amberDark),
         ),
       ),
     );

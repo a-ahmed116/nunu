@@ -36,13 +36,12 @@ class ScanView extends StatelessWidget {
             final title = invalid ? l10n.scanInvalid : l10n.scanTitle;
             final titleStyle = AppTextStyles.display(AppColors.inkDark)
                 .copyWith(height: 48 / 30);
-            final painter = TextPainter(
-              text: TextSpan(text: title, style: titleStyle),
-              textAlign: TextAlign.center,
-              textDirection: Directionality.of(context),
-              textScaler: displayTextScaler(context),
-            )..layout(maxWidth: constraints.maxWidth - 80);
-            final titleHeight = painter.height;
+            final titleHeight = _titleHeight(
+              context,
+              title,
+              titleStyle,
+              constraints.maxWidth - 80,
+            );
             final bottom = math
                 .max(MediaQuery.paddingOf(context).bottom, 16)
                 .toDouble();
@@ -113,6 +112,21 @@ class ScanView extends StatelessWidget {
       ),
     );
   }
+}
+
+double _titleHeight(
+  BuildContext context,
+  String title,
+  TextStyle style,
+  double maxWidth,
+) {
+  final painter = TextPainter(
+    text: TextSpan(text: title, style: style),
+    textAlign: TextAlign.center,
+    textDirection: Directionality.of(context),
+    textScaler: displayTextScaler(context),
+  )..layout(maxWidth: maxWidth);
+  return painter.height;
 }
 
 class _ScanFramePainter extends CustomPainter {

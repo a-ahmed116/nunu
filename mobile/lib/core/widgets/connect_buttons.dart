@@ -1,24 +1,24 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/app_spacing.dart';
-import '../../../../core/widgets/primary_button.dart';
-import '../../../../core/widgets/secondary_button.dart';
+import '../theme/app_spacing.dart';
+import 'primary_button.dart';
+import 'secondary_button.dart';
 
 class ConnectButtons extends StatelessWidget {
   const ConnectButtons({
     super.key,
     this.primaryLabel,
     this.onPrimary,
-    this.primaryEnabled = true,
     required this.secondaryLabel,
     this.onSecondary,
+    this.overCamera = false,
   });
 
   final String? primaryLabel;
   final VoidCallback? onPrimary;
-  final bool primaryEnabled;
   final String secondaryLabel;
   final VoidCallback? onSecondary;
+  final bool overCamera;
 
   @override
   Widget build(BuildContext context) {
@@ -37,7 +37,7 @@ class ConnectButtons extends StatelessWidget {
             PrimaryButton(
               label: primaryLabel!,
               onPressed: onPrimary,
-              enabled: primaryEnabled,
+              enabled: onPrimary != null,
             ),
             const SizedBox(height: 16),
           ],
@@ -45,6 +45,7 @@ class ConnectButtons extends StatelessWidget {
             label: secondaryLabel,
             onPressed: onSecondary,
             enabled: onSecondary != null,
+            overCamera: overCamera,
           ),
         ],
       ),

@@ -16,7 +16,6 @@ class SceneHeadline extends StatelessWidget {
     this.imageOpacity = 1,
     this.titleDirection,
     this.overlay,
-    this.sceneWidth = 300,
   });
 
   final ImageProvider image;
@@ -25,48 +24,58 @@ class SceneHeadline extends StatelessWidget {
   final double imageOpacity;
   final TextDirection? titleDirection;
   final Widget? overlay;
-  final double sceneWidth;
 
   @override
   Widget build(BuildContext context) {
-    final sceneHeight = sceneWidth * 263 / 300;
     return AlwaysDark(
       child: Builder(
         builder: (context) {
           return Column(
             children: [
-              SizedBox(
-                width: sceneWidth,
-                height: sceneHeight,
-                child: Stack(
-                  fit: StackFit.expand,
-                  clipBehavior: Clip.none,
-                  children: [
-                    Opacity(
-                      opacity: imageOpacity,
-                      child: Image(image: image, fit: BoxFit.contain),
-                    ),
-                    Align(
-                      alignment: Alignment.topCenter,
-                      child: SizedBox(
-                        height: 40 * sceneWidth / 300,
-                        width: sceneWidth,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                AppColors.groundDark,
-                                AppColors.groundDark.withValues(alpha: 0),
-                              ],
+              Flexible(
+                fit: FlexFit.loose,
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  widthFactor: 1,
+                  heightFactor: 1,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    clipBehavior: Clip.none,
+                    child: SizedBox(
+                    width: 300,
+                    height: 263,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      clipBehavior: Clip.none,
+                      children: [
+                        Opacity(
+                          opacity: imageOpacity,
+                          child: Image(image: image, fit: BoxFit.contain),
+                        ),
+                        Align(
+                          alignment: Alignment.topCenter,
+                          child: SizedBox(
+                            height: 40,
+                            width: 300,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    AppColors.groundDark,
+                                    AppColors.groundDark.withValues(alpha: 0),
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                      ),
+                        ?overlay,
+                      ],
                     ),
-                    ?overlay,
-                  ],
+                  ),
+                ),
                 ),
               ),
               const SizedBox(height: 27),
