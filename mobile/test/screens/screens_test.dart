@@ -507,6 +507,8 @@ void main() {
   });
 }
 
+void _noop() {}
+
 class _MemorySettings implements SettingsRepository {
   AppSettings current = AppSettings.defaults();
 
