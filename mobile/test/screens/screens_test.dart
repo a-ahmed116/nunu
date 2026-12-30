@@ -20,8 +20,11 @@ import 'package:nunu/features/baby/presentation/screens/baby_live_view.dart';
 import 'package:nunu/features/baby/presentation/screens/baby_qr_view.dart';
 import 'package:nunu/features/baby/presentation/screens/baby_waiting_view.dart';
 import 'package:nunu/features/parent/presentation/bloc/find_phone_state.dart';
+import 'package:nunu/features/parent/presentation/bloc/live_state.dart';
 import 'package:nunu/features/parent/presentation/screens/find_phone_view.dart';
+import 'package:nunu/features/parent/presentation/screens/live_view.dart';
 import 'package:nunu/features/parent/presentation/screens/scan_view.dart';
+import 'package:nunu/features/session/domain/torch_state.dart';
 import 'package:nunu/features/privacy/presentation/screens/privacy_view.dart';
 import 'package:nunu/features/role/presentation/screens/role_view.dart';
 import 'package:nunu/features/session/domain/nearby_phone.dart';
@@ -155,15 +158,45 @@ final _pages = <_Page>[
     'RimSearching': EdgeRimState.searching,
     'RimBabyLive': EdgeRimState.babyLive,
     'RimDim': EdgeRimState.dim,
-    'Live': EdgeRimState.quiet,
-    'LiveCrying': EdgeRimState.crying,
   }.entries)
     _Page(
       entry.key,
       () => const SizedBox.shrink(),
       rim: entry.value,
-      feed: entry.key == 'Live' || entry.key == 'LiveCrying',
+      feed: false,
     ),
+  _Page('Live', () => _live(_quiet), feed: true),
+  _Page('LiveClean', () => _live(_quiet.copyWith(controlsVisible: false)), feed: true),
+  _Page(
+    'LiveLost',
+    () => _live(
+      _quiet.copyWith(
+        status: LiveStatus.lost,
+        alarmOn: true,
+        lastPictureTime: DateTime(2026, 12, 30, 21, 38),
+      ),
+    ),
+    feed: true,
+  ),
+  _Page(
+    'LiveCameraStopped',
+    () => _live(
+      _quiet.copyWith(status: LiveStatus.cameraStopped, alarmOn: true),
+    ),
+    feed: true,
+  ),
+  _Page(
+    'LiveMicrophoneStopped',
+    () => _live(
+      _quiet.copyWith(status: LiveStatus.microphoneStopped, alarmOn: true),
+    ),
+    feed: true,
+  ),
+  _Page(
+    'LiveReconnecting',
+    () => _live(_quiet.copyWith(status: LiveStatus.reconnecting)),
+    feed: true,
+  ),
   _Page('Role', _role),
   _Page('RoleLight', _role, light: true),
   _Page('RoleEnglish', _role, locale: const Locale('en')),
@@ -341,7 +374,7 @@ void main() {
         if (page.name.startsWith('Scan')) {
           await precacheImage(_scanPreview, context);
         }
-        if (page.name.startsWith('BabyLive')) {
+        if (page.name.startsWith('BabyLive') || page.name.startsWith('Live')) {
           await precacheImage(_feedPreview, context);
         }
       });
@@ -486,6 +519,41 @@ void main() {
     final quiet = _quietModules(bytes, image.width, image.height, box);
     expect(quiet, greaterThanOrEqualTo(4));
   });
+}
+
+final _liveLevel = ValueNotifier<double>(0.35);
+
+const _quiet = LiveState(
+  status: LiveStatus.quiet,
+  timer: Duration(hours: 1, minutes: 24, seconds: 7),
+  battery: 78,
+  batteryLow: false,
+  soundOn: true,
+  torch: TorchState.off,
+  nightOn: true,
+  controlsVisible: true,
+  unseenEvents: false,
+  log: LiveLog(minutes: [], events: []),
+  overlay: LiveOverlay.none,
+  alarmOn: false,
+  lastPictureTime: null,
+  inWindow: false,
+  ended: null,
+);
+
+Widget _live(LiveState state) {
+  return LiveView(
+    state: state,
+    level: _liveLevel,
+    video: Image(image: _feedPreview, fit: BoxFit.cover),
+    onPictureTap: () {},
+    onSound: () {},
+    onFlash: () {},
+    onNight: () {},
+    onSheet: () {},
+    onClose: () {},
+    onStopAlarm: () {},
+  );
 }
 
 void _noop() {}

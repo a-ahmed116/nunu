@@ -1,0 +1,143 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+
+import '../../../../core/l10n/generated/app_localizations.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/always_dark.dart';
+import '../../../../core/widgets/edge_rim.dart';
+import '../../../../core/widgets/video_surface.dart';
+import '../bloc/live_state.dart';
+import 'live_chrome.dart';
+
+class LiveView extends StatelessWidget {
+  const LiveView({
+    super.key,
+    required this.state,
+    required this.level,
+    required this.video,
+    required this.onPictureTap,
+    required this.onSound,
+    required this.onFlash,
+    required this.onNight,
+    required this.onSheet,
+    required this.onClose,
+    required this.onStopAlarm,
+    this.sheet,
+    this.roomDim = false,
+  });
+
+  final LiveState state;
+  final ValueListenable<double> level;
+  final Widget video;
+  final VoidCallback onPictureTap;
+  final VoidCallback onSound;
+  final VoidCallback onFlash;
+  final VoidCallback onNight;
+  final VoidCallback onSheet;
+  final VoidCallback onClose;
+  final VoidCallback onStopAlarm;
+
+  /// Log sheet, end confirmation, or other overlay built outside this view.
+  final Widget? sheet;
+
+  /// Harness stand-in for a dark room. The app leaves this false.
+  final bool roomDim;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlwaysDark(
+      child: Material(
+        color: AppColors.black,
+        child: _LiveScreen(view: this),
+      ),
+    );
+  }
+}
+
+class _LiveScreen extends StatelessWidget {
+  const _LiveScreen({required this.view});
+
+  final LiveView view;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = view.state;
+    final l10n = AppLocalizations.of(context);
+    final fault = liveFault(state.status);
+    final sheet = view.sheet;
+    final chrome = (state.controlsVisible || fault) && sheet == null;
+    final clean = !chrome && sheet == null;
+    final showRim = !clean || state.status == LiveStatus.crying || fault;
+    final dim = switch (state.status) {
+      LiveStatus.lost ||
+      LiveStatus.cameraStopped ||
+      LiveStatus.microphoneStopped => 0.75,
+      LiveStatus.reconnecting => 0.45,
+      _ => sheet != null && state.overlay == LiveOverlay.confirm ? 0.5 : 0.0,
+    };
+    final fade = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 180);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: state.alarmOn || sheet != null ? null : view.onPictureTap,
+          child: Semantics(
+            button: true,
+            label: chrome ? null : l10n.showControls,
+            child: VideoSurface(preview: view.video),
+          ),
+        ),
+        if (view.roomDim) const ColoredBox(color: Color(0xB8000000)),
+        if (dim > 0) ColoredBox(color: Colors.black.withValues(alpha: dim)),
+        if (!clean) const IgnorePointer(child: LiveScrims()),
+        IgnorePointer(
+          ignoring: !chrome,
+          child: AnimatedOpacity(
+            opacity: chrome ? 1 : 0,
+            duration: fade,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                LiveStatusRow(state: state),
+                LiveCloseButton(onPressed: view.onClose),
+                if (fault)
+                  LiveFaultBar(state: state, onStopAlarm: view.onStopAlarm)
+                else ...[
+                  LiveHandle(
+                    unseen: state.unseenEvents,
+                    onOpen: view.onSheet,
+                  ),
+                  LiveControls(
+                    state: state,
+                    onSound: view.onSound,
+                    onFlash: view.onFlash,
+                    onNight: view.onNight,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        if (sheet != null) ...[
+          LiveStatusRow(state: state),
+          LiveCloseButton(onPressed: view.onClose),
+        ],
+        if (showRim) EdgeRim(state: _rim(state), soundLevel: view.level),
+        if (sheet != null)
+          Align(alignment: Alignment.bottomCenter, child: sheet),
+      ],
+    );
+  }
+
+  EdgeRimState _rim(LiveState state) {
+    if (liveFault(state.status)) return EdgeRimState.lost;
+    if (state.status == LiveStatus.reconnecting) {
+      return EdgeRimState.reconnecting;
+    }
+    if (state.status == LiveStatus.crying) return EdgeRimState.crying;
+    return EdgeRimState.quiet;
+  }
+}
