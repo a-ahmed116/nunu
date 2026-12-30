@@ -34,12 +34,14 @@ Future<void> configureDependencies() async {
   final babyDiscovery = DiscoveryRepositoryImpl();
   getIt.registerSingleton<DiscoveryRepository>(parentDiscovery);
 
+  final alerts = LocalParentAlerts();
+  getIt.registerSingleton<LocalParentAlerts>(alerts);
   final parent = ParentSessionRepositoryImpl(
     clock: getIt<Clock>(),
     native: getIt<NunuNative>(),
     discovery: parentDiscovery,
     mediaFactory: ({localStream}) => WebrtcPeerMedia(clock: getIt<Clock>()),
-    alerts: LocalParentAlerts(),
+    alerts: alerts,
     settings: null,
   );
   getIt.registerSingleton<ParentSessionRepository>(parent);

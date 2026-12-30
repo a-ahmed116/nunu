@@ -9,6 +9,7 @@ class LocalParentAlerts implements ParentAlerts {
   final FlutterLocalNotificationsPlugin _plugin;
   var _ready = false;
   var _id = 1;
+  void Function()? onTap;
 
   @override
   Future<void> prepare() async {
@@ -21,7 +22,10 @@ class LocalParentAlerts implements ParentAlerts {
     );
     await _plugin.initialize(
       settings: const InitializationSettings(android: android, iOS: ios),
+      onDidReceiveNotificationResponse: (_) => onTap?.call(),
     );
+    final launch = await _plugin.getNotificationAppLaunchDetails();
+    if (launch?.didNotificationLaunchApp == true) onTap?.call();
     final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
     await androidPlugin?.createNotificationChannel(

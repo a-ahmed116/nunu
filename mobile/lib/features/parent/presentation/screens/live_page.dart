@@ -1,0 +1,172 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:nunu_native/nunu_native.dart';
+
+import '../../../../core/di/injection.dart';
+import '../../../../core/router/route_names.dart';
+import '../../../../core/time/clock.dart';
+import '../../../../core/widgets/watch_screen.dart';
+import '../../../settings/presentation/bloc/settings_cubit.dart';
+import '../../domain/parent_session_repository.dart';
+import '../bloc/live_bloc.dart';
+import '../bloc/live_event.dart';
+import '../bloc/live_state.dart';
+import 'live_temp_view.dart';
+
+class LivePage extends StatefulWidget {
+  const LivePage({super.key});
+
+  @override
+  State<LivePage> createState() => _LivePageState();
+}
+
+class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
+  late final LiveBloc _bloc;
+  StreamSubscription<NativeEvent>? _native;
+  StreamSubscription<ParentSessionSnapshot>? _session;
+  var _inWindow = false;
+  var _attached = false;
+  var _left = false;
+  int? _width;
+  int? _height;
+
+  ParentSessionRepository get _sessionRepo => getIt<ParentSessionRepository>();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _sessionRepo.setAppInFront(true);
+    _bloc = LiveBloc(session: _sessionRepo, clock: getIt<Clock>())
+      ..add(const LiveEvent.started());
+    _native = getIt<NunuNative>().events.listen((event) {
+      if (event is PipChanged && mounted) {
+        setState(() => _inWindow = event.active);
+      }
+    });
+    _session = _sessionRepo.snapshots.listen((_) {
+      unawaited(_syncWindow());
+      unawaited(_syncRim());
+    });
+    unawaited(_syncWindow());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final front = state == AppLifecycleState.resumed;
+    _sessionRepo.setAppInFront(front);
+  }
+
+  Future<void> _syncWindow() async {
+    final live = _sessionRepo.snapshot.phase == ParentPhase.live;
+    final floating = getIt<SettingsCubit>().state.floatingWindow;
+    final trackId = _trackId();
+    if (!live || !floating || trackId == null) {
+      if (_attached) {
+        await getIt<NunuNative>().setPipAutoEnter(false);
+        _attached = false;
+      }
+      return;
+    }
+    final width = _width ?? 16;
+    final height = _height ?? 9;
+    await _sessionRepo.attachWindow(
+      remoteTrackId: trackId,
+      autoEnter: true,
+      width: width,
+      height: height,
+    );
+    _attached = true;
+  }
+
+  Future<void> _syncRim() async {
+    final status = _bloc.state.status;
+    final rim = switch (status) {
+      LiveStatus.crying => PipRim.crying,
+      LiveStatus.lost ||
+      LiveStatus.cameraStopped ||
+      LiveStatus.microphoneStopped =>
+        PipRim.lost,
+      _ => PipRim.quiet,
+    };
+    try {
+      await getIt<NunuNative>().setPipRim(rim);
+    } catch (_) {}
+  }
+
+  String? _trackId() {
+    final stream = _sessionRepo.snapshot.remoteStream;
+    if (stream is! MediaStream) return null;
+    final tracks = stream.getVideoTracks();
+    if (tracks.isEmpty) return null;
+    return tracks.first.id;
+  }
+
+  void _onSize(int width, int height) {
+    if (_width == width && _height == height) return;
+    _width = width;
+    _height = height;
+    unawaited(_syncWindow());
+  }
+
+  void _leave(LiveState state) {
+    if (_left || state.ended == null) return;
+    _left = true;
+    final user = state.ended == ParentEndReason.user;
+    context.go(user ? RouteNames.role : RouteNames.parent);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_native?.cancel());
+    unawaited(_session?.cancel());
+    unawaited(getIt<NunuNative>().detachPip());
+    unawaited(_bloc.close());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return WatchScreen(
+      child: BlocProvider.value(
+      value: _bloc,
+      child: BlocConsumer<LiveBloc, LiveState>(
+        listener: (context, state) => _leave(state),
+        builder: (context, state) {
+          return PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) {
+              if (didPop) return;
+              if (state.overlay == LiveOverlay.confirm) {
+                _bloc.add(const LiveEvent.keepWatching());
+              } else {
+                _bloc.add(const LiveEvent.endPressed());
+              }
+            },
+            child: LiveTempView(
+              state: state,
+              video: _sessionRepo.snapshot.remoteStream,
+              inWindow: _inWindow,
+              onSize: _onSize,
+              onEnd: () {
+                if (state.overlay == LiveOverlay.confirm) {
+                  _bloc.add(const LiveEvent.endConfirmed());
+                } else {
+                  _bloc.add(const LiveEvent.endPressed());
+                }
+              },
+              onStopAlarm: () => _bloc.add(const LiveEvent.alarmStopped()),
+              onKeep: () => _bloc.add(const LiveEvent.keepWatching()),
+            ),
+          );
+        },
+      ),
+    ),
+    );
+  }
+}

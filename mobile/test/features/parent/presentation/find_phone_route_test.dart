@@ -12,7 +12,8 @@ import 'package:nunu/core/router/route_names.dart';
 import 'package:nunu/core/theme/app_theme.dart';
 import 'package:nunu/features/parent/domain/parent_session_repository.dart';
 import 'package:nunu/features/parent/presentation/screens/find_phone_page.dart';
-import 'package:nunu/features/parent/presentation/screens/parent_placeholder_screen.dart';
+import 'package:nunu/core/time/clock.dart';
+import 'package:nunu/features/parent/presentation/screens/live_page.dart';
 import 'package:nunu/features/parent/presentation/screens/scan_page.dart';
 import 'package:nunu/features/session/data/discovery_repository_impl.dart';
 import 'package:nunu/features/session/domain/discovery_repository.dart';
@@ -45,6 +46,8 @@ void main() {
     getIt.registerSingleton<ParentSessionRepository>(session);
     getIt.registerSingleton<DiscoveryRepository>(discovery);
     getIt.registerSingleton<NunuNative>(FakeNative());
+    getIt.registerSingleton<Clock>(const SystemClock());
+    getIt.registerSingleton<SettingsCubit>(SettingsCubit(_MemorySettings()));
   });
 
   tearDown(() async {
@@ -71,7 +74,7 @@ void main() {
       session.setPhase(ParentPhase.live);
       await tester.pump();
       await tester.pump();
-      expect(find.byType(ParentLivePlaceholderScreen), findsOneWidget);
+      expect(find.byType(LivePage), findsOneWidget);
       expect(session.ended, 0);
     },
   );

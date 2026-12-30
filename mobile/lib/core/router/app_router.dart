@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/baby/presentation/screens/baby_page.dart';
 import '../../features/diagnostics/presentation/diagnostics_screen.dart';
 import '../../features/parent/presentation/screens/find_phone_page.dart';
-import '../../features/parent/presentation/screens/parent_placeholder_screen.dart';
+import '../../features/parent/presentation/screens/live_page.dart';
 import '../../features/parent/presentation/screens/scan_page.dart';
 import '../../features/privacy/presentation/screens/privacy_view.dart';
 import '../../features/role/presentation/screens/role_view.dart';
@@ -95,7 +95,7 @@ GoRouter createRouter({String initialLocation = RouteNames.role}) {
       ),
       GoRoute(
         path: RouteNames.parentLive,
-        builder: (context, state) => const ParentLivePlaceholderScreen(),
+        builder: (context, state) => const LivePage(),
       ),
       GoRoute(
         path: RouteNames.baby,

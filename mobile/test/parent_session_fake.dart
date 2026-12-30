@@ -122,7 +122,10 @@ class FakeParentSession implements ParentSessionRepository {
   @override
   Future<void> end() async {
     ended += 1;
-    if (!_snapshots.isClosed) await _snapshots.close();
-    if (!phonesNow.isClosed) await phonesNow.close();
+    push(
+      phase: ParentPhase.ended,
+      link: LinkState.connecting,
+      reason: ParentEndReason.user,
+    );
   }
 }
