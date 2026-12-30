@@ -117,6 +117,7 @@ class _BabyPageState extends State<BabyPage> with WidgetsBindingObserver {
               },
               child: BabyView(
                 state: state,
+                cameraOk: state.cameraOk,
                 preview:
                     state.phase == BabyPhase.waiting ||
                         state.phase == BabyPhase.qr ||
