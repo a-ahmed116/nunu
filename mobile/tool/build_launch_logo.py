@@ -1,15 +1,16 @@
 from pathlib import Path
 
-import cairosvg
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
-SVG_PATH = ROOT / "design/logo/nunu-word.svg"
+SOURCE = ROOT / "design/logo/nunu-launch.png"
 ANDROID_RES = ROOT / "mobile/android/app/src/main/res"
 IOS_ASSETS = ROOT / "mobile/ios/Runner/Assets.xcassets/LaunchImage.imageset"
 
 
 def render(path, size):
-    cairosvg.svg2png(url=str(SVG_PATH), write_to=str(path), output_width=size, output_height=size)
+    with Image.open(SOURCE) as source:
+        source.resize((size, size), Image.LANCZOS).save(path)
 
 
 def main():
