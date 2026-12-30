@@ -17,13 +17,12 @@ enum NightExposure {
   private static var adjustingSince: TimeInterval?
   private static var lastFocused: Float?
   static var note: ((String) -> Void)?
+
+  static func say(_ line: String) {
+    DispatchQueue.main.async { note?(line) }
+  }
   private static var listedFormats = false
   private static var nightNote: DispatchWorkItem?
-
-  static func openedIfNeeded() {
-    if openedId != nil { return }
-    opened()
-  }
 
   static func opened() {
     guard let device = currentDevice() else { return }
@@ -39,7 +38,7 @@ enum NightExposure {
       device.unlockForConfiguration()
       listFormats(device)
     } catch {
-      note?("night camera lock failed")
+      say("night camera lock failed")
     }
   }
 
@@ -53,9 +52,9 @@ enum NightExposure {
 
   static func nightStarted() {
     nightNote?.cancel()
-    note?("night camera \(describe()) \(FrameProcessor.nightSample())")
+    say("night camera \(describe()) \(FrameProcessor.nightSample())")
     let later = DispatchWorkItem {
-      note?("night camera later \(describe()) \(FrameProcessor.nightSample())")
+      say("night camera later \(describe()) \(FrameProcessor.nightSample())")
     }
     nightNote = later
     DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: later)
@@ -64,7 +63,7 @@ enum NightExposure {
   static func set(_ enabled: Bool) -> Bool {
     opened()
     guard let device = currentDevice() else {
-      note?("night exposure failed no device")
+      say("night exposure failed no device")
       return false
     }
     do {
@@ -78,7 +77,7 @@ enum NightExposure {
       return true
     } catch {
       restoreIfNeeded(device)
-      note?("night exposure failed lock failed")
+      say("night exposure failed lock failed")
       return false
     }
   }
@@ -135,7 +134,7 @@ enum NightExposure {
     let ranges = device.activeFormat.videoSupportedFrameRateRanges
     let fits = ranges.contains { $0.minFrameDuration <= wanted && wanted <= $0.maxFrameDuration }
     if !fits {
-      note?("night exposure failed format")
+      say("night exposure failed format")
       return false
     }
     if !active {
@@ -229,10 +228,10 @@ enum NightExposure {
         better = true
       } else if capped != bestCapped {
         better = capped
-      } else if fps != bestFps {
-        better = fps > bestFps
-      } else {
+      } else if iso != bestIso {
         better = iso > bestIso
+      } else {
+        better = fps < bestFps
       }
       if better {
         best = format
@@ -243,6 +242,9 @@ enum NightExposure {
     }
     if let best, best != device.activeFormat {
       device.activeFormat = best
+      let day = CMTime(value: 1, timescale: 24)
+      device.activeVideoMinFrameDuration = day
+      device.activeVideoMaxFrameDuration = day
     }
   }
 
@@ -255,13 +257,13 @@ enum NightExposure {
     listedFormats = true
     let pixel = CMFormatDescriptionGetMediaSubType(device.activeFormat.formatDescription)
     let chosen = device.activeFormat
-    note?("camera chosen \(describe())")
+    say("camera chosen \(describe())")
     for format in device.formats {
       let size = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
       if size.width != 1280 || size.height != 720 { continue }
       if CMFormatDescriptionGetMediaSubType(format.formatDescription) != pixel { continue }
       if format == chosen { continue }
-      note?("camera other 1280x720 fps \(Int(maxFps(format))) iso \(Int(format.maxISO))")
+      say("camera other 1280x720 fps \(Int(maxFps(format))) iso \(Int(format.maxISO))")
     }
   }
 
@@ -295,7 +297,7 @@ enum NightExposure {
     }
     guard now - (adjustingSince ?? now) >= 3 else { return }
     guard device.isFocusModeSupported(.locked) else { return }
-    let position = lastFocused ?? device.lensPosition
+    let position = lastFocused ?? 0.8
     do {
       try device.lockForConfiguration()
       device.setFocusModeLocked(lensPosition: position, completionHandler: nil)

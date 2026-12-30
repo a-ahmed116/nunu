@@ -4,37 +4,50 @@ import flutter_webrtc
 
 enum NightTorch {
   private static var wished: Float = 0
+  private static var lit = false
 
   static func adjustable() -> Bool {
     guard let device = currentDevice() else { return false }
-    return device.hasTorch && device.isTorchAvailable
+    return device.hasTorch && device.isTorchAvailable && device.isTorchModeSupported(.on)
   }
 
   static func set(_ level: Double) -> Bool {
     wished = Float(min(1, max(0, level)))
-    return apply()
+    let ok = apply()
+    if !ok { wished = 0 }
+    return ok
   }
 
   static func restore() {
-    if wished > 0 { _ = apply() }
+    if wished > 0 && !apply() { wished = 0 }
+  }
+
+  static func closed() {
+    wished = 0
+    lit = false
   }
 
   private static func apply() -> Bool {
-    guard let device = currentDevice(), device.hasTorch else { return false }
+    guard let device = currentDevice(), device.hasTorch, device.isTorchAvailable,
+          device.isTorchModeSupported(.on) else { return false }
+    let wantOn = wished > 0
     do {
       try device.lockForConfiguration()
       defer { device.unlockForConfiguration() }
-      if wished <= 0 {
+      if !wantOn {
         device.torchMode = .off
+      } else if wished >= 0.99 {
+        try device.setTorchModeOn(level: AVCaptureDevice.maxAvailableTorchLevel)
       } else {
-        let top = AVCaptureDevice.maxAvailableTorchLevel
-        let level = max(0.01, min(top, wished * top))
-        try device.setTorchModeOn(level: level)
+        try device.setTorchModeOn(level: max(0.01, wished))
       }
     } catch {
       return false
     }
-    NightExposure.continuousFocus()
+    if wantOn != lit {
+      lit = wantOn
+      NightExposure.continuousFocus()
+    }
     return true
   }
 

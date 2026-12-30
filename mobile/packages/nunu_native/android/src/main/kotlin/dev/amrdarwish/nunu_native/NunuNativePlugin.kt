@@ -61,6 +61,7 @@ class NunuNativePlugin :
         frames = null
         mic?.stop()
         mic = null
+        Torch.closed()
         PipController.listener = null
         appContext = null
     }
@@ -170,6 +171,7 @@ class NunuNativePlugin :
             "stopAnalysis" -> {
                 frames?.stop()
                 mic?.stop()
+                Torch.closed()
                 result.success(null)
             }
             "setNightProcessing" -> {

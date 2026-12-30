@@ -33,6 +33,7 @@ final class FrameProcessor: NSObject, ExternalVideoProcessingDelegate {
   private var poolWidth = 0
   private var poolHeight = 0
   private var watch: DispatchSourceTimer?
+  private var askedOpen = false
 
   init(emit: @escaping ([String: Any]) -> Void) {
     self.emit = emit
@@ -50,6 +51,7 @@ final class FrameProcessor: NSObject, ExternalVideoProcessingDelegate {
       stoppedSent = false
     }
     hasMotion = false
+    askedOpen = false
     found.addProcessing(self)
     startWatch()
     return true
@@ -122,7 +124,10 @@ final class FrameProcessor: NSObject, ExternalVideoProcessingDelegate {
       return (true, doReset, nightWanted, lastFrameAt)
     }
     if !snap.0 { return frame }
-    NightExposure.openedIfNeeded()
+    if !askedOpen {
+      askedOpen = true
+      DispatchQueue.main.async { NightExposure.opened() }
+    }
     let doReset = snap.1
     let night = snap.2
     let now = snap.3
@@ -147,8 +152,11 @@ final class FrameProcessor: NSObject, ExternalVideoProcessingDelegate {
     skipTemporalVisible = pipeline.skipTemporal
     if out === frame {
       noteUntouched()
-    } else {
+    } else if lumaDue {
       noteProcessed(out)
+    } else {
+      processedNight += 1
+      beforeSum += lastSeen
     }
     return out
   }
@@ -156,7 +164,7 @@ final class FrameProcessor: NSObject, ExternalVideoProcessingDelegate {
   private func noteUntouched() {
     untouched += 1
     if untouched == 1 || untouched % 30 == 0 {
-      NightExposure.note?("night untouched \(untouched) before \(Int(lastSeen)) after \(Int(lastMean)) median \(Int(lastMedian))")
+      NightExposure.say("night untouched \(untouched) before \(Int(lastSeen)) after \(Int(lastMean)) median \(Int(lastMedian))")
     }
   }
 
@@ -176,7 +184,7 @@ final class FrameProcessor: NSObject, ExternalVideoProcessingDelegate {
       let mean = NightExposure.dayMean(seen)
       lastSeen = seen
       lastMean = mean
-      lastMedian = Self.medianLuma(luma)
+      if lumaDue { lastMedian = Self.medianLuma(luma) }
       emit([
         "type": "luma",
         "mean": mean,

@@ -16,12 +16,20 @@ object Torch {
 
     fun set(level: Double): Boolean {
         wished = level.coerceIn(0.0, 1.0)
-        return apply(wished > 0.0)
+        val ok = apply(wished > 0.0)
+        if (!ok) wished = 0.0
+        return ok
     }
 
     fun restore(): Boolean {
         if (wished <= 0.0) return true
-        return apply(true)
+        val ok = apply(true)
+        if (!ok) wished = 0.0
+        return ok
+    }
+
+    fun closed() {
+        wished = 0.0
     }
 
     private fun apply(on: Boolean): Boolean {

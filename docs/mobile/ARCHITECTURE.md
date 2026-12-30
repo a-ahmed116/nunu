@@ -187,7 +187,7 @@ Input: mean luma of the **raw** frame (0-255), once a second. Decision in Dart, 
 Layers when on:
 
 1. **Longer exposure.** 10 fps so the camera can keep the shutter open longer.
-   - iPhone: when the camera opens, pick a 1280x720 format with the same pixel type and at least 24 fps: the highest rate up to 60, then the highest ISO. Night then sets 1/10 s frame duration, `activeMaxExposureDuration` 1/10 s within the format limit, exposure bias +2 within the device limit, far focus when supported, and low-light boost. Restore on exit. The luma `mean` is the day value `seen * min(2^-bias, dayLimit / exposure)`; `seen` is the real average.
+   - iPhone: when the camera opens, pick a 1280x720 format with the same pixel type and at least 24 fps, preferring rates up to 60: highest ISO, then the lower rate. After the format change, set both frame durations to 1/24. Night then sets 1/10 s frame duration, `activeMaxExposureDuration` 1/10 s within the format limit, exposure bias +2 within the device limit, far focus when supported, and low-light boost. Restore on exit. The luma `mean` is the day value `seen * min(2^-bias, dayLimit / exposure)`; `seen` is the real average.
    - Android: `setNightExposure` changes the running camera to 10 fps on the same track. `false` means the camera stays at 24 fps and night processing goes on.
 2. **Frame processor**, before encoding, black and white:
    - temporal smoothing on luma: `out = prev + a × (cur − prev)`, `a` = 0.25 when the difference is under 12, rising linearly to 1.0 at 40;

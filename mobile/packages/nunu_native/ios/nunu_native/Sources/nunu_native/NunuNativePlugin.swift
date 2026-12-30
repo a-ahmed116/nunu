@@ -92,6 +92,7 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
     wishedBrightness = nil
     savedBrightness = nil
     NightExposure.restoreIfNeeded()
+    NightTorch.closed()
     frames?.stop()
     mic?.stop()
     frames = nil
@@ -151,6 +152,7 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
       result(nil)
     case "stopAnalysis":
       NightExposure.restoreIfNeeded()
+      NightTorch.closed()
       frames?.stop()
       mic?.stop()
       result(nil)
