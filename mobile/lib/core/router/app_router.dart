@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../features/baby/presentation/screens/baby_gate.dart';
+import '../../features/baby/presentation/screens/baby_screen.dart';
 import '../../features/diagnostics/presentation/diagnostics_screen.dart';
 import '../../features/parent/presentation/screens/find_phone_page.dart';
 import '../../features/parent/presentation/screens/parent_placeholder_screen.dart';
@@ -99,7 +99,7 @@ GoRouter createRouter({String initialLocation = RouteNames.role}) {
       ),
       GoRoute(
         path: RouteNames.baby,
-        builder: (context, state) => const BabyGate(),
+        builder: (context, state) => BabyScreen(onBack: () => context.pop()),
       ),
       GoRoute(
         path: RouteNames.spike,

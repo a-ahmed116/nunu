@@ -16,6 +16,11 @@ import 'package:nunu/core/theme/app_theme.dart';
 import 'package:nunu/core/widgets/always_dark.dart';
 import 'package:nunu/core/widgets/camera_blocked_view.dart';
 import 'package:nunu/core/widgets/edge_rim.dart';
+import 'package:nunu/features/baby/presentation/bloc/baby_state.dart';
+import 'package:nunu/features/baby/presentation/screens/baby_dim_view.dart';
+import 'package:nunu/features/baby/presentation/screens/baby_live_view.dart';
+import 'package:nunu/features/baby/presentation/screens/baby_qr_view.dart';
+import 'package:nunu/features/baby/presentation/screens/baby_waiting_view.dart';
 import 'package:nunu/features/parent/presentation/bloc/find_phone_state.dart';
 import 'package:nunu/features/parent/presentation/screens/find_phone_view.dart';
 import 'package:nunu/features/parent/presentation/screens/scan_view.dart';
@@ -81,8 +86,20 @@ const _busyPhone = NearbyPhone(
 );
 
 late final MemoryImage _scanPreview;
+late final MemoryImage _feedPreview;
+
+const _babyPayload =
+    'nunu://join?v=1&id=nunuBabyPhone01&a=192.168.1.8&p=17432&n=Baby';
+const _babyLive = BabyState(
+  phase: BabyPhase.live,
+  watcherCount: 1,
+  timer: Duration(hours: 1, minutes: 24, seconds: 7),
+  glow: false,
+);
 
 Widget _scanImage() => Image(image: _scanPreview, fit: BoxFit.cover);
+
+Widget _feedImage() => Image(image: _feedPreview, fit: BoxFit.cover);
 
 Widget _find(FindPhoneState state) {
   return FindPhoneView(
@@ -150,15 +167,12 @@ final _pages = <_Page>[
     'RimDim': EdgeRimState.dim,
     'Live': EdgeRimState.quiet,
     'LiveCrying': EdgeRimState.crying,
-    'BabyLive': EdgeRimState.babyLive,
   }.entries)
     _Page(
       entry.key,
       () => const SizedBox.shrink(),
       rim: entry.value,
-      feed: entry.key == 'Live' ||
-          entry.key == 'LiveCrying' ||
-          entry.key == 'BabyLive',
+      feed: entry.key == 'Live' || entry.key == 'LiveCrying',
     ),
   _Page('Role', _role),
   _Page('RoleLight', _role, light: true),
@@ -212,6 +226,20 @@ final _pages = <_Page>[
     'ScanInvalid',
     () => ScanView(onBack: () {}, preview: _scanImage(), invalid: true),
   ),
+  ..._variants('BabyWaiting', () => BabyWaitingView(onBack: () {}, onQr: () {})),
+  ..._variants(
+    'BabyQr',
+    () => BabyQrView(payload: _babyPayload, onBack: () {}, onHide: () {}),
+  ),
+  ..._variants(
+    'BabyLive',
+    () => BabyLiveView(
+      state: _babyLive,
+      preview: _feedImage(),
+      onEnd: () {},
+    ),
+  ),
+  ..._variants('BabyDim', () => BabyDimView(onShowCamera: () {})),
   _Page(
     'CameraBlockedScan',
     () => CameraBlockedView(
@@ -232,6 +260,9 @@ void main() {
     await font.load();
     _scanPreview = MemoryImage(
       File('../docs/mobile/design/assets/scan.png').readAsBytesSync(),
+    );
+    _feedPreview = MemoryImage(
+      File('../docs/mobile/design/assets/feed.png').readAsBytesSync(),
     );
     Directory('build/screens').createSync(recursive: true);
   });
@@ -320,6 +351,9 @@ void main() {
         if (page.name.startsWith('Scan')) {
           await precacheImage(_scanPreview, context);
         }
+        if (page.name.startsWith('BabyLive')) {
+          await precacheImage(_feedPreview, context);
+        }
       });
       await tester.pump();
       if (!rim) await tester.pump();
@@ -396,6 +430,81 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('كيف ستستخدم هذا الهاتف؟'), findsOneWidget);
   });
+
+  testWidgets('BabyDim shifts by at most 4 points', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        locale: Locale('ar'),
+        localizationsDelegates: [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: BabyDimView(onShowCamera: _noop),
+      ),
+    );
+    final before = tester.widget<Transform>(
+      find.byKey(const Key('baby-dim-shift')),
+    );
+    await tester.pump(const Duration(minutes: 2));
+    final after = tester.widget<Transform>(
+      find.byKey(const Key('baby-dim-shift')),
+    );
+    final start = before.transform.getTranslation();
+    final end = after.transform.getTranslation();
+    final moved = Offset(end.x - start.x, end.y - start.y).distance;
+    expect(moved, greaterThan(0));
+    expect(moved, lessThanOrEqualTo(4));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('BabyQr keeps a scannable size and quiet zone', (tester) async {
+    tester.view.physicalSize = const Size(780, 1688);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final key = GlobalKey();
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(size: Size(390, 844), devicePixelRatio: 2),
+        child: MaterialApp(
+          locale: const Locale('ar'),
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: RepaintBoundary(
+            key: key,
+            child: BabyQrView(
+              payload: _babyPayload,
+              onBack: () {},
+              onHide: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    final box = tester.getRect(find.byKey(const Key('baby-qr')));
+    expect(box.width, greaterThanOrEqualTo(200));
+    expect(box.height, greaterThanOrEqualTo(200));
+
+    late ui.Image image;
+    late ByteData bytes;
+    await tester.runAsync(() async {
+      final boundary =
+          key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      image = await boundary.toImage(pixelRatio: 2);
+      bytes = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!;
+    });
+    final quiet = _quietModules(bytes, image.width, image.height, box);
+    expect(quiet, greaterThanOrEqualTo(4));
+  });
 }
 
 class _MemorySettings implements SettingsRepository {
@@ -409,3 +518,49 @@ class _MemorySettings implements SettingsRepository {
     current = settings;
   }
 }
+
+double _quietModules(ByteData bytes, int width, int height, Rect box) {
+  int channel(int x, int y, int offset) {
+    return bytes.getUint8((y * width + x) * 4 + offset);
+  }
+
+  bool cream(int x, int y) {
+    return channel(x, y, 0) > 220 &&
+        channel(x, y, 1) > 210 &&
+        channel(x, y, 2) > 190;
+  }
+
+  bool dark(int x, int y) {
+    return cream(x, y) == false &&
+        channel(x, y, 0) < 40 &&
+        channel(x, y, 1) < 40 &&
+        channel(x, y, 2) < 40;
+  }
+
+  final midY = ((box.top + box.height / 2) * 2).round();
+  final left = (box.left * 2).round();
+  final right = (box.right * 2).round();
+  var x = left;
+  while (x < right && !cream(x, midY)) {
+    x++;
+  }
+  final creamLeft = x;
+  while (x < right && cream(x, midY)) {
+    x++;
+  }
+  final moduleLeft = x;
+  var finder = 0;
+  final topY = (box.top * 2).round() + 4;
+  var y = topY;
+  while (y < midY && !dark(moduleLeft + 2, y)) {
+    y++;
+  }
+  var fx = moduleLeft;
+  while (fx < right && dark(fx, y)) {
+    finder++;
+    fx++;
+  }
+  final module = finder / 7;
+  return (moduleLeft - creamLeft) / module;
+}
+
