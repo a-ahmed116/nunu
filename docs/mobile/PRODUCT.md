@@ -59,7 +59,7 @@ Pictures are in `design/screens/`. Every name below is a file there.
 
 ### Live view (parent)
 
-**[owner]** Text on the live view is only: status, timer of the whole connection, baby phone battery percent. No phone name. Small text; the picture comes first.
+**[owner]** Text on the live view is only: status, timer of the whole connection, baby phone battery percent. No phone name. Small text; the picture comes first. The status, timer and battery sit centred at the bottom and hide with the other controls.
 
 | Status | Arabic | English | Rim |
 |---|---|---|---|
