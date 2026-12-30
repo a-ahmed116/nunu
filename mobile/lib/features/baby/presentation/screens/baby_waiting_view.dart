@@ -39,7 +39,7 @@ class BabyWaitingView extends StatelessWidget {
           children: [
             if (cameraOk) ...[
               Positioned.fill(child: VideoSurface(preview: preview)),
-              const BabyCameraScrims(),
+              const BabyCameraScrims(bottomHeight: 320),
             ],
             Positioned(
               left: 24,

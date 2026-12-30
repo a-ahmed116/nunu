@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 
 class BabyCameraScrims extends StatelessWidget {
-  const BabyCameraScrims({super.key});
+  const BabyCameraScrims({super.key, this.bottomHeight = 220});
+
+  final double bottomHeight;
 
   @override
   Widget build(BuildContext context) {
-    return const Stack(
+    return Stack(
       fit: StackFit.expand,
       children: [
-        Align(
+        const Align(
           alignment: Alignment.topCenter,
           child: SizedBox(
             height: 150,
@@ -32,9 +34,9 @@ class BabyCameraScrims extends StatelessWidget {
         Align(
           alignment: Alignment.bottomCenter,
           child: SizedBox(
-            height: 220,
+            height: bottomHeight,
             width: double.infinity,
-            child: DecoratedBox(
+            child: const DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.bottomCenter,
