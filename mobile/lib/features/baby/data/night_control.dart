@@ -42,6 +42,7 @@ class NightControl {
   void reset() {
     _generation += 1;
     decider = NightDecider(clock);
+    _watching = false;
     _applied = nightIdle;
     _wish = nightIdle;
   }
@@ -153,6 +154,7 @@ class NightControl {
 
   Future<void> close() async {
     _generation += 1;
+    _watching = false;
     _wish = nightIdle;
     await guardNativeVoid(() => native.setNightProcessing(false));
     await guardNative(() => native.setNightExposure(false));

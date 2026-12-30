@@ -32,12 +32,11 @@ class BabyLight {
 
   var _wantOn = false;
   var _wantLevel = 0.1;
-  var _appliedOnce = false;
   var _attempt = 0;
   var _doneAttempt = 0;
   Future<void>? _running;
 
-  bool get _caughtUp => _appliedOnce && _doneAttempt == _attempt;
+  bool get _caughtUp => _doneAttempt == _attempt;
 
   Future<void> prepare() async {
     try {
@@ -72,17 +71,12 @@ class BabyLight {
 
   Future<void> _run() async {
     try {
-      while (true) {
+      while (_doneAttempt != _attempt) {
+        final attempt = _attempt;
         final wantOn = _wantOn;
         final wantLevel = _wantLevel;
         await _apply(wantOn, wantLevel);
-        _appliedOnce = true;
-        _doneAttempt = _attempt;
-        if (_attempt == _doneAttempt &&
-            wantOn == _wantOn &&
-            wantLevel == _wantLevel) {
-          return;
-        }
+        _doneAttempt = attempt;
       }
     } finally {
       _running = null;

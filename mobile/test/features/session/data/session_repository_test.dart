@@ -441,13 +441,15 @@ void main() {
     expect(harness.parent.snapshot.sirenNeeded, isFalse);
   });
 
-  test('torch on is set again after the night exposure change', () async {
+  test('a night change does not restart the flash limit and sends no new torch command', () async {
     final harness = _Harness();
     addTearDown(harness.dispose);
     await harness.connect();
     await harness.parent.setTorch(true);
     await _pump(harness.clock, steps: 4);
-    expect(harness.capture.torch, isTrue);
+    expect(harness.nativeBaby.torchLevels.last, greaterThan(0));
+    expect(harness.baby.camera.torchOn, isTrue);
+    final commands = harness.nativeBaby.torchLevels.length;
     for (var i = 0; i < 8; i++) {
       harness.nativeBaby.emit(LumaMeasured(20));
       harness.clock.elapse(const Duration(seconds: 1));
@@ -456,8 +458,12 @@ void main() {
     await _waitUntil(harness.clock, () => harness.baby.snapshot.nightOn);
     await _pump(harness.clock, steps: 4);
     expect(harness.nativeBaby.exposures.where((on) => on), isNotEmpty);
-    expect(harness.capture.torch, isTrue);
+    expect(harness.nativeBaby.torchLevels.length, commands);
     expect(harness.baby.camera.torchOn, isTrue);
+    harness.clock.elapse(const Duration(seconds: 52));
+    await _pump(harness.clock, steps: 4);
+    expect(harness.baby.camera.torchOn, isFalse);
+    expect(harness.nativeBaby.torchLevels.last, 0);
   });
 
   test('status continues while the data channel stays open', () async {
@@ -765,7 +771,7 @@ void main() {
     await harness.connect();
     await harness.parent.setTorch(true);
     await _pump(harness.clock, steps: 4);
-    expect(harness.capture.torch, isTrue);
+    expect(harness.nativeBaby.torchLevels.last, greaterThan(0));
     final hold = Completer<void>();
     harness.nativeBaby.holdExposure = hold;
     for (var i = 0; i < 8; i++) {
@@ -784,7 +790,7 @@ void main() {
     harness.nativeBaby.holdExposure = null;
     await _pump(harness.clock, steps: 6);
     expect(harness.baby.camera.torchOn, isFalse);
-    expect(harness.capture.torch, isFalse);
+    expect(harness.nativeBaby.torchLevels.last, 0);
   });
 
   test('close during night apply does not turn the glow back on', () async {
