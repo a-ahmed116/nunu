@@ -8,6 +8,9 @@ import 'baby_capture.dart';
 
 const Duration torchLimit = Duration(seconds: 60);
 const Duration cameraRetryEvery = Duration(seconds: 5);
+const Duration cameraDeadAfter = Duration(seconds: 10);
+const Duration cameraDeadSlowAfter = Duration(minutes: 1);
+const Duration cameraDeadSlowEvery = Duration(seconds: 60);
 
 class BabyCamera {
   BabyCamera({
@@ -31,7 +34,11 @@ class BabyCamera {
   void Function()? onChange;
   void Function(bool on)? onTorch;
   Future<void> Function()? onReopened;
+  bool Function()? canReopen;
   var _needsRelink = false;
+  var _recovering = false;
+  Timer? _deadTimer;
+  Duration? _deadRetrySince;
 
   CapturedMedia? get current => capture.current;
 
@@ -48,8 +55,10 @@ class BabyCamera {
         return;
       }
       torchAvailable = await capture.hasTorch();
-      cameraOk = true;
-      micOk = true;
+      if (!_recovering) {
+        cameraOk = true;
+        micOk = true;
+      }
       final video = opened.videoTrackId;
       final audio = opened.audioTrackId;
       if (video != null && audio != null) {
@@ -120,6 +129,7 @@ class BabyCamera {
       cameraOk = true;
       onChange?.call();
     }
+    _clearDeadIfWell();
   }
 
   void onLoudness() {
@@ -127,22 +137,78 @@ class BabyCamera {
       micOk = true;
       onChange?.call();
     }
+    _clearDeadIfWell();
   }
 
   void onCameraStopped() {
     cameraOk = false;
     onChange?.call();
+    _noteDead();
   }
 
   void onMicStopped() {
     micOk = false;
     onChange?.call();
+    _noteDead();
+  }
+
+  void _noteDead() {
+    _deadTimer ??= clock.once(cameraDeadAfter, _onDeadDue);
+  }
+
+  void _clearDeadIfWell() {
+    if (!cameraOk || !micOk) return;
+    _recovering = false;
+    _deadRetrySince = null;
+    _deadTimer?.cancel();
+    _deadTimer = null;
+  }
+
+  void _onDeadDue() {
+    _deadTimer = null;
+    if (!_wanted || (cameraOk && micOk)) return;
+    if (canReopen?.call() != true) {
+      _deadTimer = clock.once(cameraRetryEvery, _onDeadDue);
+      return;
+    }
+    unawaited(_reopenDead());
+  }
+
+  Future<void> _reopenDead() async {
+    if (!_wanted || (cameraOk && micOk)) return;
+    _recovering = true;
+    _needsRelink = true;
+    cameraOk = false;
+    micOk = false;
+    _opening = null;
+    await capture.close();
+    await guardNativeVoid(native.stopAnalysis);
+    final now = clock.uptime();
+    _deadRetrySince ??= now;
+    final wait = now - _deadRetrySince! < cameraDeadSlowAfter
+        ? cameraRetryEvery
+        : cameraDeadSlowEvery;
+    _retry?.cancel();
+    _retry = clock.once(wait, () {
+      if (!_wanted) return;
+      _opening = null;
+      unawaited(() async {
+        await ensureOpen();
+        if (_wanted && (!cameraOk || !micOk)) {
+          _deadTimer ??= clock.once(wait, _onDeadDue);
+        }
+      }());
+    });
   }
 
   Future<void> close() async {
     _wanted = false;
     _retry?.cancel();
     _retry = null;
+    _deadTimer?.cancel();
+    _deadTimer = null;
+    _recovering = false;
+    _deadRetrySince = null;
     _torchTimer?.cancel();
     _torchTimer = null;
     _setTorchOn(false);

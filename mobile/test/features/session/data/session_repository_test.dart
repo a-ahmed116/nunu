@@ -810,6 +810,61 @@ void main() {
     expect(harness.nativeBaby.brightness.last, isNull);
   });
 
+  test('a stopped camera does not reopen when no parent is live', () async {
+    final harness = _Harness();
+    addTearDown(harness.dispose);
+    await harness.connect();
+    await harness.dropFromServer();
+    await _pump(harness.clock, steps: 4);
+    final opens = harness.capture.opens;
+    harness.nativeBaby.emit(CameraFramesStopped());
+    harness.clock.elapse(const Duration(seconds: 20));
+    await _pump(harness.clock, steps: 6);
+    expect(harness.capture.opens, opens);
+  });
+
+  test('a stopped camera reopens after 10 s when a parent has been live',
+      () async {
+    final harness = _Harness();
+    addTearDown(harness.dispose);
+    await harness.connect();
+    harness.clock.elapse(const Duration(seconds: 5));
+    await _pump(harness.clock, steps: 2);
+    final opens = harness.capture.opens;
+    harness.nativeBaby.emit(CameraFramesStopped());
+    harness.clock.elapse(const Duration(seconds: 10));
+    await _pump(harness.clock, steps: 4);
+    harness.clock.elapse(const Duration(seconds: 5));
+    await _waitUntil(
+      harness.clock,
+      () => harness.capture.opens > opens && harness.capture.current != null,
+    );
+    expect(harness.capture.opens, greaterThan(opens));
+  });
+
+  test('a dead camera raises one siren across reopen attempts', () async {
+    final harness = _Harness();
+    addTearDown(harness.dispose);
+    await harness.connect();
+    harness.clock.elapse(const Duration(seconds: 5));
+    await _pump(harness.clock, steps: 2);
+    harness.nativeBaby.emit(CameraFramesStopped());
+    for (var i = 0; i < 30; i++) {
+      harness.clock.elapse(const Duration(seconds: 1));
+      await _pump(harness.clock, steps: 2);
+      // ignore: avoid_print
+      print(
+        't=$i sirens=${harness.nativeParent.plays.where((play) => play == NunuSound.siren).length} '
+        'faults=${harness.parent.snapshot.faults} link=${harness.parent.snapshot.link} '
+        'opens=${harness.capture.opens} cam=${harness.baby.camera.cameraOk}',
+      );
+    }
+    expect(
+      harness.nativeParent.plays.where((play) => play == NunuSound.siren),
+      hasLength(1),
+    );
+  });
+
   test('a live parent sees a stopped camera after 5 s', () async {
     final harness = _Harness();
     addTearDown(harness.dispose);
