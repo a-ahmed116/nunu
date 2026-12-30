@@ -23,7 +23,7 @@ android {
         }
         getByName("androidTest") {
             java.srcDirs("src/androidTest/kotlin")
-            assets.srcDirs("src/androidTest/assets", "../../check_audio")
+            assets.directories.add("../check_audio")
         }
     }
 
