@@ -10,14 +10,25 @@ String buildJoinPayload({
   required int port,
   required String name,
 }) {
-  final query = {
-    'v': '1',
-    'id': id,
-    'a': addresses.join(','),
-    'p': '$port',
-    'n': trimDiscoveryName(name),
-  };
-  return Uri(scheme: 'nunu', host: 'join', queryParameters: query).toString();
+  var shortened = trimDiscoveryName(name);
+  while (true) {
+    final payload = Uri(
+      scheme: 'nunu',
+      host: 'join',
+      queryParameters: {
+        'v': '1',
+        'id': id,
+        'a': addresses.join(','),
+        'p': '$port',
+        'n': shortened,
+      },
+    ).toString();
+    if (payload.length < joinPayloadMaxChars || shortened.isEmpty) {
+      return payload;
+    }
+    final runes = shortened.runes.toList()..removeLast();
+    shortened = String.fromCharCodes(runes);
+  }
 }
 
 JoinTarget? parseJoinPayload(String raw) {

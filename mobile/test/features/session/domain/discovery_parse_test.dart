@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nunu/features/session/domain/discovery_fault.dart';
+import 'package:nunu/features/session/domain/discovery_id.dart';
 import 'package:nunu/features/session/domain/join_payload.dart';
 import 'package:nunu/features/session/domain/nearby_phone.dart';
 import 'package:nunu/features/session/domain/txt_record.dart';
@@ -89,7 +90,37 @@ void main() {
   });
 
   test('policy denial is recognised', () {
-    expect(isPolicyDenial(Exception('kDNSServiceErr_PolicyDenied -65570')), isTrue);
+    expect(isPolicyDenial(Exception('kDNSServiceErr_PolicyDenied')), isTrue);
+    expect(isPolicyDenial(Exception('error -65570')), isTrue);
+    expect(isPolicyDenial(Exception('local network policy')), isFalse);
     expect(isPolicyDenial(Exception('timeout')), isFalse);
+  });
+
+  test('a long Arabic name with four addresses still parses', () {
+    const addresses = [
+      '192.168.1.20',
+      '192.168.1.21',
+      '10.0.0.2',
+      '172.16.0.3',
+    ];
+    final raw = buildJoinPayload(
+      id: validId,
+      addresses: addresses,
+      port: 54321,
+      name: 'ن' * 40,
+    );
+    expect(raw.length < joinPayloadMaxChars, isTrue);
+    final target = parseJoinPayload(raw);
+    expect(target, isNotNull);
+    expect(target!.id, validId);
+    expect(target.addresses, addresses);
+    expect(target.port, 54321);
+  });
+
+  test('trimDiscoveryName cuts by runes', () {
+    final emoji = '😀' * 41;
+    final trimmed = trimDiscoveryName(emoji);
+    expect(trimmed.runes.length, 40);
+    expect(trimmed, '😀' * 40);
   });
 }

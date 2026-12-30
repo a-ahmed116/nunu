@@ -19,22 +19,32 @@ import '../domain/txt_record.dart';
 const String nunuServiceType = '_nunu._tcp';
 
 class DiscoveryRepositoryImpl implements DiscoveryRepository {
+  DiscoveryRepositoryImpl({
+    Future<bool> Function()? localNetworkDenied,
+  }) : localNetworkDenied = localNetworkDenied ?? _neverDenied;
+
+  final Future<bool> Function() localNetworkDenied;
+
   BonsoirBroadcast? _broadcast;
   BonsoirDiscovery? _discovery;
   StreamSubscription<BonsoirDiscoveryEvent>? _discoverySub;
   StreamSubscription<BonsoirBroadcastEvent>? _broadcastSub;
   final _phones = StreamController<List<NearbyPhone>>.broadcast();
-  final _faults = StreamController<DiscoveryFault>.broadcast();
+  final _faults = StreamController<DiscoveryFault?>.broadcast();
   final Map<String, NearbyPhone> _found = {};
   final Map<String, String> _serviceIds = {};
+  Timer? _denyTimer;
   String? selfId;
   DiscoveryFault? _fault;
+  bool _discovering = false;
+
+  static Future<bool> _neverDenied() async => false;
 
   @override
   Stream<List<NearbyPhone>> get phones => _phones.stream;
 
   @override
-  Stream<DiscoveryFault> get faults => _faults.stream;
+  Stream<DiscoveryFault?> get faults => _faults.stream;
 
   @override
   List<NearbyPhone> get current => _found.values.toList();
@@ -93,12 +103,12 @@ class DiscoveryRepositoryImpl implements DiscoveryRepository {
     );
     final broadcast = BonsoirBroadcast(service: service, printLogs: false);
     _broadcast = broadcast;
-    await broadcast.initialize();
-    _broadcastSub = broadcast.eventStream?.listen(
-      (_) {},
-      onError: _onError,
-    );
     try {
+      await broadcast.initialize();
+      _broadcastSub = broadcast.eventStream?.listen(
+        (_) {},
+        onError: _onError,
+      );
       await broadcast.start();
     } catch (error) {
       _onError(error);
@@ -108,35 +118,48 @@ class DiscoveryRepositoryImpl implements DiscoveryRepository {
   @override
   Future<void> startDiscovery() async {
     await stopDiscovery();
-    _fault = null;
+    _discovering = true;
     final discovery = BonsoirDiscovery(type: nunuServiceType, printLogs: false);
     _discovery = discovery;
-    await discovery.initialize();
-    _discoverySub = discovery.eventStream?.listen(
-      _onDiscovery,
-      onError: _onError,
-    );
     try {
+      await discovery.initialize();
+      _discoverySub = discovery.eventStream?.listen(
+        _onDiscovery,
+        onError: _onError,
+      );
       await discovery.start();
     } catch (error) {
       _onError(error);
     }
+    _scheduleDenyProbe(const Duration(seconds: 3));
   }
 
   @override
   Future<void> stopBroadcast() async {
     await _broadcastSub?.cancel();
     _broadcastSub = null;
-    await _broadcast?.stop();
+    final broadcast = _broadcast;
     _broadcast = null;
+    if (broadcast == null) return;
+    try {
+      await broadcast.stop();
+    } catch (_) {}
   }
 
   @override
   Future<void> stopDiscovery() async {
+    _discovering = false;
+    _denyTimer?.cancel();
+    _denyTimer = null;
     await _discoverySub?.cancel();
     _discoverySub = null;
-    await _discovery?.stop();
+    final discovery = _discovery;
     _discovery = null;
+    if (discovery != null) {
+      try {
+        await discovery.stop();
+      } catch (_) {}
+    }
     _found.clear();
     _serviceIds.clear();
     if (!_phones.isClosed) _phones.add(const []);
@@ -186,7 +209,7 @@ class DiscoveryRepositoryImpl implements DiscoveryRepository {
   void _onDiscovery(BonsoirDiscoveryEvent event) {
     final discovery = _discovery;
     if (event is BonsoirDiscoveryServiceFoundEvent && discovery != null) {
-      event.service.resolve(discovery.serviceResolver);
+      unawaited(_resolve(event.service, discovery));
       return;
     }
     if (event is BonsoirDiscoveryServiceResolvedEvent ||
@@ -203,6 +226,15 @@ class DiscoveryRepositoryImpl implements DiscoveryRepository {
       if (id != null) _found.remove(id);
       _phones.add(current);
     }
+  }
+
+  Future<void> _resolve(
+    BonsoirService service,
+    BonsoirDiscovery discovery,
+  ) async {
+    try {
+      await service.resolve(discovery.serviceResolver);
+    } catch (_) {}
   }
 
   void _takeService(BonsoirService service) {
@@ -222,7 +254,44 @@ class DiscoveryRepositoryImpl implements DiscoveryRepository {
 
   void _onError(Object error) {
     if (!isPolicyDenial(error)) return;
-    _fault = DiscoveryFault.policyDenied;
-    if (!_faults.isClosed) _faults.add(DiscoveryFault.policyDenied);
+    _setFault(DiscoveryFault.policyDenied);
+  }
+
+  void _scheduleDenyProbe(Duration delay) {
+    _denyTimer?.cancel();
+    if (!_discovering) return;
+    _denyTimer = Timer(delay, () {
+      unawaited(_probeDenied());
+    });
+  }
+
+  Future<void> _probeDenied() async {
+    if (!_discovering) return;
+    if (_found.isNotEmpty) {
+      _scheduleDenyProbe(const Duration(seconds: 5));
+      return;
+    }
+    var denied = false;
+    try {
+      denied = await localNetworkDenied();
+    } catch (_) {}
+    if (!_discovering) return;
+    if (denied) {
+      _setFault(DiscoveryFault.policyDenied);
+      _scheduleDenyProbe(const Duration(seconds: 5));
+      return;
+    }
+    if (_fault != null) {
+      _setFault(null);
+      await startDiscovery();
+      return;
+    }
+    _scheduleDenyProbe(const Duration(seconds: 5));
+  }
+
+  void _setFault(DiscoveryFault? fault) {
+    if (_fault == fault) return;
+    _fault = fault;
+    if (!_faults.isClosed) _faults.add(fault);
   }
 }

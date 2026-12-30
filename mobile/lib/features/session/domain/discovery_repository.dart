@@ -4,7 +4,7 @@ import 'nearby_phone.dart';
 
 abstract interface class DiscoveryRepository {
   Stream<List<NearbyPhone>> get phones;
-  Stream<DiscoveryFault> get faults;
+  Stream<DiscoveryFault?> get faults;
   List<NearbyPhone> get current;
   DiscoveryFault? get fault;
 
