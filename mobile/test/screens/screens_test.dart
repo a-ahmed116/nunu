@@ -96,6 +96,12 @@ const _babyLive = BabyState(
   timer: Duration(hours: 1, minutes: 24, seconds: 7),
   glow: false,
 );
+const _babyDim = BabyState(
+  phase: BabyPhase.dim,
+  watcherCount: 1,
+  timer: Duration(hours: 1, minutes: 24, seconds: 7),
+  glow: false,
+);
 
 Widget _scanImage() => Image(image: _scanPreview, fit: BoxFit.cover);
 
@@ -229,7 +235,7 @@ final _pages = <_Page>[
   ..._variants('BabyWaiting', () => BabyWaitingView(onBack: () {}, onQr: () {})),
   ..._variants(
     'BabyQr',
-    () => BabyQrView(payload: _babyPayload, onBack: () {}, onHide: () {}),
+    () => BabyQrView(qr: _babyPayload, onBack: () {}, onHide: () {}),
   ),
   ..._variants(
     'BabyLive',
@@ -237,9 +243,28 @@ final _pages = <_Page>[
       state: _babyLive,
       preview: _feedImage(),
       onEnd: () {},
+      onTap: () {},
     ),
   ),
-  ..._variants('BabyDim', () => BabyDimView(onShowCamera: () {})),
+  _Page(
+    'BabyLiveGlow',
+    () => BabyLiveView(
+      state: _babyLive.copyWith(glow: true),
+      onEnd: () {},
+      onTap: () {},
+    ),
+  ),
+  ..._variants(
+    'BabyDim',
+    () => BabyDimView(state: _babyDim, onShowCamera: () {}),
+  ),
+  _Page(
+    'BabyDimGlow',
+    () => BabyDimView(
+      state: _babyDim.copyWith(glow: true),
+      onShowCamera: () {},
+    ),
+  ),
   _Page(
     'CameraBlockedScan',
     () => CameraBlockedView(
@@ -433,31 +458,50 @@ void main() {
 
   testWidgets('BabyDim shifts by at most 4 points', (tester) async {
     await tester.pumpWidget(
-      const MaterialApp(
-        locale: Locale('ar'),
-        localizationsDelegates: [
+      MaterialApp(
+        locale: const Locale('ar'),
+        localizationsDelegates: const [
           AppLocalizations.delegate,
           GlobalMaterialLocalizations.delegate,
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
         ],
         supportedLocales: AppLocalizations.supportedLocales,
-        home: BabyDimView(onShowCamera: _noop),
+        home: BabyDimView(
+          state: _babyDim.copyWith(dimX: 4, dimY: -4),
+          onShowCamera: _noop,
+        ),
       ),
     );
-    final before = tester.widget<Transform>(
+    final shift = tester.widget<Transform>(
       find.byKey(const Key('baby-dim-shift')),
     );
-    await tester.pump(const Duration(minutes: 2));
-    final after = tester.widget<Transform>(
-      find.byKey(const Key('baby-dim-shift')),
+    final moved = shift.transform.getTranslation();
+    expect(moved.x, 4);
+    expect(moved.y, -4);
+  });
+
+  testWidgets('BabyLive tap reaches the callback', (tester) async {
+    var taps = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('ar'),
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: BabyLiveView(
+          state: _babyLive,
+          onEnd: _noop,
+          onTap: () => taps++,
+        ),
+      ),
     );
-    final start = before.transform.getTranslation();
-    final end = after.transform.getTranslation();
-    final moved = Offset(end.x - start.x, end.y - start.y).distance;
-    expect(moved, greaterThan(0));
-    expect(moved, lessThanOrEqualTo(4));
-    await tester.pumpWidget(const SizedBox());
+    await tester.tap(find.text('متصل'));
+    expect(taps, 1);
   });
 
   testWidgets('BabyQr keeps a scannable size and quiet zone', (tester) async {
@@ -481,7 +525,7 @@ void main() {
           home: RepaintBoundary(
             key: key,
             child: BabyQrView(
-              payload: _babyPayload,
+              qr: _babyPayload,
               onBack: () {},
               onHide: () {},
             ),
