@@ -95,7 +95,8 @@ class LiveStatusRow extends StatelessWidget {
         ? const TextScaler.linear(1.15)
         : MediaQuery.textScalerOf(context);
     final word = switch (state.status) {
-      LiveStatus.quiet => l10n.quiet,
+      LiveStatus.quiet =>
+        state.pictureShown ? l10n.quiet : l10n.connecting,
       LiveStatus.crying => l10n.crying,
       LiveStatus.reconnecting => l10n.reconnecting,
       LiveStatus.lost => l10n.lost,

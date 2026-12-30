@@ -30,6 +30,7 @@ LiveState _lost(LiveOverlay overlay) => LiveState(
   lastPictureTime: DateTime(2026),
   inWindow: false,
   ended: null,
+  pictureShown: true,
 );
 
 void main() {
