@@ -117,7 +117,7 @@ class EdgeRimPainter extends CustomPainter {
           corner: radius,
         );
       case EdgeRimState.pipQuiet:
-        _quiet(canvas, size, t, sound, bars: false, stroke: 3, lineInset: 3);
+        _quiet(canvas, size, t, sound, bars: false, stroke: 3, lineInset: 1.5);
       case EdgeRimState.pipCrying:
         _plain(
           canvas,
@@ -168,7 +168,7 @@ class EdgeRimPainter extends CustomPainter {
     required double lineInset,
   }) {
     canvas.drawPath(
-      cache.path(lineInset, lineInset == 7.5 ? radius - 1.5 : radius),
+      cache.path(lineInset, radius - 1.5),
       Paint()
         ..color = AppColors.mintDark.withValues(alpha: bars ? 0.85 : 1)
         ..style = PaintingStyle.stroke

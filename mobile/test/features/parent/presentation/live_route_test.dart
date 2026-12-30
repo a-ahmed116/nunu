@@ -11,7 +11,7 @@ import 'package:nunu/core/time/clock.dart';
 import 'package:nunu/features/parent/domain/parent_session_repository.dart';
 import 'package:nunu/features/parent/presentation/bloc/live_bloc.dart';
 import 'package:nunu/features/parent/presentation/screens/live_page.dart';
-import 'package:nunu/features/parent/presentation/screens/live_temp_view.dart';
+import 'package:nunu/features/parent/presentation/screens/live_view.dart';
 import 'package:nunu/features/role/presentation/screens/role_view.dart';
 import 'package:nunu/features/session/domain/discovery_repository.dart';
 import 'package:nunu/features/session/domain/link_state.dart';
@@ -84,7 +84,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 20));
     expect(session.alarmStops, 1);
 
-    final bloc = tester.element(find.byType(LiveTempView)).read<LiveBloc>();
+    final bloc = tester.element(find.byType(LiveView)).read<LiveBloc>();
     session.push(
       phase: ParentPhase.ended,
       link: LinkState.live,

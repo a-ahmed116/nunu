@@ -22,8 +22,11 @@ import 'package:nunu/features/baby/presentation/screens/baby_live_view.dart';
 import 'package:nunu/features/baby/presentation/screens/baby_qr_view.dart';
 import 'package:nunu/features/baby/presentation/screens/baby_waiting_view.dart';
 import 'package:nunu/features/parent/presentation/bloc/find_phone_state.dart';
+import 'package:nunu/features/parent/presentation/bloc/live_state.dart';
 import 'package:nunu/features/parent/presentation/screens/find_phone_view.dart';
+import 'package:nunu/features/parent/presentation/screens/live_view.dart';
 import 'package:nunu/features/parent/presentation/screens/scan_view.dart';
+import 'package:nunu/features/session/domain/torch_state.dart';
 import 'package:nunu/features/privacy/presentation/screens/privacy_view.dart';
 import 'package:nunu/features/role/presentation/screens/role_view.dart';
 import 'package:nunu/features/session/domain/nearby_phone.dart';
@@ -92,6 +95,12 @@ const _babyPayload =
     'nunu://join?v=1&id=nunuBabyPhone01&a=192.168.1.8&p=17432&n=Baby';
 const _babyLive = BabyState(
   phase: BabyPhase.live,
+  watcherCount: 1,
+  timer: Duration(hours: 1, minutes: 24, seconds: 7),
+  glow: false,
+);
+const _babyDim = BabyState(
+  phase: BabyPhase.dim,
   watcherCount: 1,
   timer: Duration(hours: 1, minutes: 24, seconds: 7),
   glow: false,
@@ -174,6 +183,86 @@ final _pages = <_Page>[
       rim: entry.value,
       feed: entry.key == 'Live' || entry.key == 'LiveCrying',
     ),
+  _Page('Live', () => _live(_quiet), feed: true),
+  _Page('LiveClean', () => _live(_quiet.copyWith(controlsVisible: false)), feed: true),
+  _Page(
+    'LiveLost',
+    () => _live(
+      _quiet.copyWith(
+        status: LiveStatus.lost,
+        alarmOn: true,
+        lastPictureTime: DateTime(2026, 12, 30, 21, 38),
+      ),
+    ),
+    feed: true,
+  ),
+  _Page(
+    'LiveCameraStopped',
+    () => _live(
+      _quiet.copyWith(status: LiveStatus.cameraStopped, alarmOn: true),
+    ),
+    feed: true,
+  ),
+  _Page(
+    'LiveMicrophoneStopped',
+    () => _live(
+      _quiet.copyWith(status: LiveStatus.microphoneStopped, alarmOn: true),
+    ),
+    feed: true,
+  ),
+  _Page(
+    'LiveReconnecting',
+    () => _live(_quiet.copyWith(status: LiveStatus.reconnecting)),
+    feed: true,
+  ),
+  _Page(
+    'LiveCrying',
+    () => _live(_quiet.copyWith(status: LiveStatus.crying, unseenEvents: true)),
+    feed: true,
+  ),
+  _Page(
+    'LiveCleanCrying',
+    () => _live(
+      _quiet.copyWith(status: LiveStatus.crying, controlsVisible: false),
+    ),
+    feed: true,
+  ),
+  _Page(
+    'LiveBattery',
+    () => _live(_quiet.copyWith(battery: 14, batteryLow: true)),
+    feed: true,
+  ),
+  _Page(
+    'LiveNightOff',
+    () => _live(_quiet.copyWith(nightOn: false), roomDim: true),
+    feed: true,
+  ),
+  _Page('Live-en', () => _live(_quiet), locale: const Locale('en'), feed: true),
+  _Page('Live-200', () => _live(_quiet), textScale: 2, feed: true),
+  _Page(
+    'LiveLost-en',
+    () => _live(
+      _quiet.copyWith(
+        status: LiveStatus.lost,
+        alarmOn: true,
+        lastPictureTime: DateTime(2026, 12, 30, 21, 38),
+      ),
+    ),
+    locale: const Locale('en'),
+    feed: true,
+  ),
+  _Page(
+    'LiveLost-200',
+    () => _live(
+      _quiet.copyWith(
+        status: LiveStatus.lost,
+        alarmOn: true,
+        lastPictureTime: DateTime(2026, 12, 30, 21, 38),
+      ),
+    ),
+    textScale: 2,
+    feed: true,
+  ),
   _Page('Role', _role),
   _Page('RoleLight', _role, light: true),
   _Page('RoleEnglish', _role, locale: const Locale('en')),
@@ -229,7 +318,7 @@ final _pages = <_Page>[
   ..._variants('BabyWaiting', () => BabyWaitingView(onBack: () {}, onQr: () {})),
   ..._variants(
     'BabyQr',
-    () => BabyQrView(payload: _babyPayload, onBack: () {}, onHide: () {}),
+    () => BabyQrView(qr: _babyPayload, onBack: () {}, onHide: () {}),
   ),
   ..._variants(
     'BabyLive',
@@ -237,9 +326,28 @@ final _pages = <_Page>[
       state: _babyLive,
       preview: _feedImage(),
       onEnd: () {},
+      onTap: () {},
     ),
   ),
-  ..._variants('BabyDim', () => BabyDimView(onShowCamera: () {})),
+  _Page(
+    'BabyLiveGlow',
+    () => BabyLiveView(
+      state: _babyLive.copyWith(glow: true),
+      onEnd: () {},
+      onTap: () {},
+    ),
+  ),
+  ..._variants(
+    'BabyDim',
+    () => BabyDimView(state: _babyDim, onShowCamera: () {}),
+  ),
+  _Page(
+    'BabyDimGlow',
+    () => BabyDimView(
+      state: _babyDim.copyWith(glow: true),
+      onShowCamera: () {},
+    ),
+  ),
   _Page(
     'CameraBlockedScan',
     () => CameraBlockedView(
@@ -433,31 +541,50 @@ void main() {
 
   testWidgets('BabyDim shifts by at most 4 points', (tester) async {
     await tester.pumpWidget(
-      const MaterialApp(
-        locale: Locale('ar'),
-        localizationsDelegates: [
+      MaterialApp(
+        locale: const Locale('ar'),
+        localizationsDelegates: const [
           AppLocalizations.delegate,
           GlobalMaterialLocalizations.delegate,
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
         ],
         supportedLocales: AppLocalizations.supportedLocales,
-        home: BabyDimView(onShowCamera: _noop),
+        home: BabyDimView(
+          state: _babyDim.copyWith(dimX: 4, dimY: -4),
+          onShowCamera: _noop,
+        ),
       ),
     );
-    final before = tester.widget<Transform>(
+    final shift = tester.widget<Transform>(
       find.byKey(const Key('baby-dim-shift')),
     );
-    await tester.pump(const Duration(minutes: 2));
-    final after = tester.widget<Transform>(
-      find.byKey(const Key('baby-dim-shift')),
+    final moved = shift.transform.getTranslation();
+    expect(moved.x, 4);
+    expect(moved.y, -4);
+  });
+
+  testWidgets('BabyLive tap reaches the callback', (tester) async {
+    var taps = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('ar'),
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: BabyLiveView(
+          state: _babyLive,
+          onEnd: _noop,
+          onTap: () => taps++,
+        ),
+      ),
     );
-    final start = before.transform.getTranslation();
-    final end = after.transform.getTranslation();
-    final moved = Offset(end.x - start.x, end.y - start.y).distance;
-    expect(moved, greaterThan(0));
-    expect(moved, lessThanOrEqualTo(4));
-    await tester.pumpWidget(const SizedBox());
+    await tester.tap(find.text('متصل'));
+    expect(taps, 1);
   });
 
   testWidgets('BabyQr keeps a scannable size and quiet zone', (tester) async {
@@ -481,7 +608,7 @@ void main() {
           home: RepaintBoundary(
             key: key,
             child: BabyQrView(
-              payload: _babyPayload,
+              qr: _babyPayload,
               onBack: () {},
               onHide: () {},
             ),
@@ -564,5 +691,50 @@ double _quietModules(ByteData bytes, int width, int height, Rect box) {
   }
   final module = finder / 7;
   return (moduleLeft - creamLeft) / module;
+}
+
+final _liveLevel = ValueNotifier<double>(0.35);
+
+const _quiet = LiveState(
+  status: LiveStatus.quiet,
+  timer: Duration(hours: 1, minutes: 24, seconds: 7),
+  battery: 78,
+  batteryLow: false,
+  soundOn: true,
+  torch: TorchState.off,
+  nightOn: true,
+  controlsVisible: true,
+  unseenEvents: false,
+  log: LiveLog(minutes: [], events: []),
+  overlay: LiveOverlay.none,
+  alarmOn: false,
+  lastPictureTime: null,
+  inWindow: false,
+  ended: null,
+);
+
+Widget _live(LiveState state, {bool roomDim = false}) {
+  final video = Image(image: _feedPreview, fit: BoxFit.cover);
+  return LiveView(
+    state: state,
+    level: _liveLevel,
+    video: roomDim
+        ? Stack(
+            fit: StackFit.expand,
+            children: [
+              video,
+              const ColoredBox(color: Color(0xB8000000)),
+            ],
+          )
+        : video,
+    onPictureTap: () {},
+    onSound: () {},
+    onFlash: () {},
+    onNight: () {},
+    onSheet: () {},
+    onClose: () {},
+    onStopAlarm: () {},
+    onSheetClose: () {},
+  );
 }
 

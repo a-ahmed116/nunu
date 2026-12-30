@@ -9,13 +9,18 @@ import 'package:nunu_native/nunu_native.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/time/clock.dart';
+import '../../../../core/widgets/always_dark.dart';
+import '../../../../core/widgets/video_surface.dart';
 import '../../../../core/widgets/watch_screen.dart';
 import '../../../settings/presentation/bloc/settings_cubit.dart';
 import '../../domain/parent_session_repository.dart';
 import '../bloc/live_bloc.dart';
 import '../bloc/live_event.dart';
 import '../bloc/live_state.dart';
-import 'live_temp_view.dart';
+import '../widgets/live_end_sheet.dart';
+import '../widgets/live_log_sheet.dart';
+import '../widgets/live_pip_content.dart';
+import 'live_view.dart';
 
 class LivePage extends StatefulWidget {
   const LivePage({super.key});
@@ -28,6 +33,8 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
   late final LiveBloc _bloc;
   StreamSubscription<NativeEvent>? _native;
   StreamSubscription<ParentSessionSnapshot>? _session;
+  Timer? _logClock;
+  var _now = DateTime.now();
   var _inWindow = false;
   var _attached = false;
   var _left = false;
@@ -36,12 +43,15 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
 
   ParentSessionRepository get _sessionRepo => getIt<ParentSessionRepository>();
 
+  Clock get _clock => getIt<Clock>();
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _now = _clock.now();
     _sessionRepo.setAppInFront(true);
-    _bloc = LiveBloc(session: _sessionRepo, clock: getIt<Clock>())
+    _bloc = LiveBloc(session: _sessionRepo, clock: _clock)
       ..add(const LiveEvent.started());
     _native = getIt<NunuNative>().events.listen((event) {
       if (event is PipChanged && mounted) {
@@ -113,6 +123,19 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
     unawaited(_syncWindow());
   }
 
+  void _syncLogClock(LiveOverlay overlay) {
+    if (overlay == LiveOverlay.sheet) {
+      _now = _clock.now();
+      _logClock ??= _clock.periodic(const Duration(minutes: 1), () {
+        if (!mounted) return;
+        setState(() => _now = _clock.now());
+      });
+      return;
+    }
+    _logClock?.cancel();
+    _logClock = null;
+  }
+
   void _leave(LiveState state) {
     if (_left || state.ended == null) return;
     _left = true;
@@ -120,9 +143,33 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
     context.go(user ? RouteNames.role : RouteNames.parent);
   }
 
+  Widget _video() {
+    return VideoSurface(
+      stream: _sessionRepo.snapshot.remoteStream,
+      onSize: _onSize,
+    );
+  }
+
+  Widget? _sheet(LiveState state) {
+    return switch (state.overlay) {
+      LiveOverlay.sheet => LiveLogSheet(
+        log: state.log,
+        now: _now,
+        onClose: () => _bloc.add(const LiveEvent.keepWatching()),
+        onSettings: () => context.push(RouteNames.settings),
+      ),
+      LiveOverlay.confirm => LiveEndSheet(
+        onConfirm: () => _bloc.add(const LiveEvent.endConfirmed()),
+        onKeep: () => _bloc.add(const LiveEvent.keepWatching()),
+      ),
+      LiveOverlay.none => null,
+    };
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _logClock?.cancel();
     unawaited(_native?.cancel());
     unawaited(_session?.cancel());
     unawaited(getIt<NunuNative>().detachPip());
@@ -134,39 +181,51 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     return WatchScreen(
       child: BlocProvider.value(
-      value: _bloc,
-      child: BlocConsumer<LiveBloc, LiveState>(
-        listener: (context, state) => _leave(state),
-        builder: (context, state) {
-          return PopScope(
-            canPop: false,
-            onPopInvokedWithResult: (didPop, _) {
-              if (didPop) return;
-              if (state.overlay == LiveOverlay.confirm) {
-                _bloc.add(const LiveEvent.keepWatching());
-              } else {
-                _bloc.add(const LiveEvent.endPressed());
-              }
-            },
-            child: LiveTempView(
-              state: state,
-              video: _sessionRepo.snapshot.remoteStream,
-              inWindow: _inWindow,
-              onSize: _onSize,
-              onEnd: () {
-                if (state.overlay == LiveOverlay.confirm) {
-                  _bloc.add(const LiveEvent.endConfirmed());
+        value: _bloc,
+        child: BlocConsumer<LiveBloc, LiveState>(
+          listener: (context, state) {
+            _leave(state);
+            _syncLogClock(state.overlay);
+          },
+          builder: (context, state) {
+            return PopScope(
+              canPop: false,
+              onPopInvokedWithResult: (didPop, _) {
+                if (didPop) return;
+                if (state.overlay != LiveOverlay.none) {
+                  _bloc.add(const LiveEvent.keepWatching());
                 } else {
                   _bloc.add(const LiveEvent.endPressed());
                 }
               },
-              onStopAlarm: () => _bloc.add(const LiveEvent.alarmStopped()),
-              onKeep: () => _bloc.add(const LiveEvent.keepWatching()),
-            ),
-          );
-        },
+              child: _inWindow
+                  ? AlwaysDark(
+                      child: LivePipContent(
+                        status: state.status,
+                        video: _video(),
+                      ),
+                    )
+                  : LiveView(
+                      state: state,
+                      level: _sessionRepo.level,
+                      video: _video(),
+                      onPictureTap: () =>
+                          _bloc.add(const LiveEvent.pictureTapped()),
+                      onSound: () => _bloc.add(const LiveEvent.soundToggled()),
+                      onFlash: () => _bloc.add(const LiveEvent.flashToggled()),
+                      onNight: () => _bloc.add(const LiveEvent.nightToggled()),
+                      onSheet: () => _bloc.add(const LiveEvent.sheetOpened()),
+                      onClose: () => _bloc.add(const LiveEvent.endPressed()),
+                      onStopAlarm: () =>
+                          _bloc.add(const LiveEvent.alarmStopped()),
+                      onSheetClose: () =>
+                          _bloc.add(const LiveEvent.keepWatching()),
+                      sheet: _sheet(state),
+                    ),
+            );
+          },
+        ),
       ),
-    ),
     );
   }
 }

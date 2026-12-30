@@ -68,7 +68,6 @@ class _BabyPageState extends State<BabyPage> with WidgetsBindingObserver {
                   state.phase != BabyPhase.dim,
               child: BabyView(
                 state: state,
-                payload: state.qr,
                 preview: state.phase == BabyPhase.live
                     ? VideoSurface(stream: session.previewStream)
                     : null,
@@ -76,6 +75,7 @@ class _BabyPageState extends State<BabyPage> with WidgetsBindingObserver {
                 onQr: () => _bloc.add(const BabyEvent.qrShown()),
                 onHideQr: () => _bloc.add(const BabyEvent.qrHidden()),
                 onEnd: () => _bloc.add(const BabyEvent.endPressed()),
+                onTap: () => _bloc.add(const BabyEvent.tapped()),
                 onShowCamera: () => _bloc.add(const BabyEvent.tapped()),
                 onOpenSettings: () => getIt<NunuNative>().openAppSettings(),
                 onRetry: () => _bloc.add(const BabyEvent.started()),

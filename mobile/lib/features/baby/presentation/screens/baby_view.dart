@@ -11,11 +11,11 @@ class BabyView extends StatelessWidget {
   const BabyView({
     super.key,
     required this.state,
-    required this.payload,
     required this.onBack,
     required this.onQr,
     required this.onHideQr,
     required this.onEnd,
+    required this.onTap,
     required this.onShowCamera,
     required this.onOpenSettings,
     required this.onRetry,
@@ -23,12 +23,12 @@ class BabyView extends StatelessWidget {
   });
 
   final BabyState state;
-  final String payload;
   final Widget? preview;
   final VoidCallback onBack;
   final VoidCallback onQr;
   final VoidCallback onHideQr;
   final VoidCallback onEnd;
+  final VoidCallback onTap;
   final VoidCallback onShowCamera;
   final VoidCallback onOpenSettings;
   final VoidCallback onRetry;
@@ -38,7 +38,7 @@ class BabyView extends StatelessWidget {
     return switch (state.phase) {
       BabyPhase.waiting => BabyWaitingView(onBack: onBack, onQr: onQr),
       BabyPhase.qr => BabyQrView(
-        payload: payload,
+        qr: state.qr,
         onBack: onBack,
         onHide: onHideQr,
       ),
@@ -46,8 +46,9 @@ class BabyView extends StatelessWidget {
         state: state,
         preview: preview,
         onEnd: onEnd,
+        onTap: onTap,
       ),
-      BabyPhase.dim => BabyDimView(onShowCamera: onShowCamera),
+      BabyPhase.dim => BabyDimView(state: state, onShowCamera: onShowCamera),
       BabyPhase.blocked => CameraBlockedView(
         kind: CameraBlockedKind.camera,
         onBack: onBack,

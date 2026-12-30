@@ -1,8 +1,10 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
-import '../../../session/domain/night_event.dart';
 import '../../../session/domain/torch_state.dart';
+import '../../domain/live_log.dart';
 import '../../domain/parent_session_repository.dart';
+
+export '../../domain/live_log.dart';
 
 part 'live_state.freezed.dart';
 
@@ -16,22 +18,6 @@ enum LiveStatus {
 }
 
 enum LiveOverlay { none, sheet, confirm }
-
-@freezed
-abstract class NightMinute with _$NightMinute {
-  const factory NightMinute({
-    required DateTime minute,
-    required double peak,
-  }) = _NightMinute;
-}
-
-@freezed
-abstract class LiveLog with _$LiveLog {
-  const factory LiveLog({
-    required List<NightMinute> minutes,
-    required List<NightEvent> events,
-  }) = _LiveLog;
-}
 
 @freezed
 abstract class LiveState with _$LiveState {
