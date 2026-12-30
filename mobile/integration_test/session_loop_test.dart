@@ -228,9 +228,7 @@ void main() {
     babyBloc.add(const BabyEvent.endPressed());
     await _waitUntil(
       tester,
-      () =>
-          liveBloc.state.ended != null &&
-          parentSession.snapshot.phase == ParentPhase.ended,
+      () => liveBloc.state.ended == ParentEndReason.babyEnd,
       const Duration(seconds: 20),
       onTimeout: () {
         debugPrint(
