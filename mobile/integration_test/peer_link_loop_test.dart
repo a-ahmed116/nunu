@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
@@ -73,12 +75,23 @@ void main() {
       alerts: _NoAlerts(),
     );
 
+    var printing = true;
     addTearDown(() async {
+      printing = false;
       await parent.end();
       await baby.end();
       await babyDiscovery.dispose();
       await parentDiscovery.dispose();
     });
+    unawaited(() async {
+      while (printing) {
+        final media = parentMedia.isEmpty ? null : parentMedia.last;
+        final frames = await _inboundCount(media == null ? null : _pc(media), 'video');
+        final audio = await _inboundCount(media == null ? null : _pc(media), 'audio');
+        debugPrint('frames $frames audio $audio');
+        await Future<void>.delayed(const Duration(seconds: 2));
+      }
+    }());
 
     final connectStarted = DateTime.now();
     await baby.start();
@@ -117,8 +130,27 @@ void main() {
       await _inboundCount(_pc(parentMedia.last), 'audio'),
       greaterThan(audioBefore),
     );
+    await Future<void>.delayed(const Duration(seconds: 3));
+    final framesAfterSwap =
+        await _inboundCount(_pc(parentMedia.last), 'video');
+    final audioAfterSwap =
+        await _inboundCount(_pc(parentMedia.last), 'audio');
+    await Future<void>.delayed(const Duration(seconds: 2));
+    expect(
+      await _inboundCount(_pc(parentMedia.last), 'video'),
+      greaterThan(framesAfterSwap),
+    );
+    expect(
+      await _inboundCount(_pc(parentMedia.last), 'audio'),
+      greaterThan(audioAfterSwap),
+    );
 
     await _drop(sockets);
+    await _waitUntil(
+      tester,
+      () => parent.connection.client?.isOpen != true,
+      const Duration(seconds: 10),
+    );
     final resumeStarted = DateTime.now();
     await _waitUntil(
       tester,
@@ -133,14 +165,15 @@ void main() {
     );
     final framesResume =
         await _inboundCount(_pc(parentMedia.last), 'video');
-    await Future<void>.delayed(const Duration(seconds: 2));
-    expect(
-      await _inboundCount(_pc(parentMedia.last), 'video'),
-      greaterThan(framesResume),
-    );
+    await _waitFrames(tester, parentMedia.last, framesResume);
 
     await babyMedia.last.channel?.close();
     await _drop(sockets);
+    await _waitUntil(
+      tester,
+      () => parent.connection.client?.isOpen != true,
+      const Duration(seconds: 10),
+    );
     final channelStarted = DateTime.now();
     await _waitUntil(
       tester,
@@ -156,11 +189,7 @@ void main() {
     );
     final framesChannel =
         await _inboundCount(_pc(parentMedia.last), 'video');
-    await Future<void>.delayed(const Duration(seconds: 2));
-    expect(
-      await _inboundCount(_pc(parentMedia.last), 'video'),
-      greaterThan(framesChannel),
-    );
+    await _waitFrames(tester, parentMedia.last, framesChannel);
     expect(server, isNotNull);
   });
 }
@@ -181,6 +210,20 @@ Future<void> _drop(List<SessionClientHandle> sockets) async {
       await handle.socket.close();
     } catch (_) {}
   }
+}
+
+Future<void> _waitFrames(
+  WidgetTester tester,
+  WebrtcPeerMedia media,
+  int before,
+) async {
+  final deadline = DateTime.now().add(const Duration(seconds: 20));
+  while (DateTime.now().isBefore(deadline)) {
+    if (await _inboundCount(_pc(media), 'video') > before) return;
+    await tester.pump(const Duration(milliseconds: 100));
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+  }
+  fail('timeout');
 }
 
 Future<int> _inboundCount(RTCPeerConnection? pc, String kind) async {

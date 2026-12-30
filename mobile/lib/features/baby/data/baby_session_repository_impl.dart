@@ -383,10 +383,13 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
   Future<void> _relinkParents() async {
     final stream = capture.current?.stream;
     for (final parent in List<BabyParent>.from(_parents.values)) {
-      if (parent.handle == null) continue;
+      if (parent.handle == null) {
+        await parent.closeLink();
+        continue;
+      }
       await parent.openLink(stream);
     }
-    if (night.state.nightOn) night.retryTrack();
+    night.forgetNightTrack();
   }
 
   Future<void> _replaceVideo(CapturedMedia media) async {

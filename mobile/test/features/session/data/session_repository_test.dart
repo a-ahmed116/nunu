@@ -10,6 +10,7 @@ import 'package:nunu/features/session/data/session_server.dart';
 import 'package:nunu/features/session/domain/lan_address.dart';
 import 'package:nunu/features/session/domain/link_state.dart';
 import 'package:nunu/features/session/domain/nearby_phone.dart';
+import 'package:nunu/features/session/domain/session_message.dart';
 import 'package:nunu/features/settings/domain/app_settings.dart';
 import 'package:nunu_native/nunu_native.dart';
 
@@ -40,9 +41,12 @@ Future<void> _waitUntil(
 }
 
 class _Harness {
-  _Harness({Duration captureDelay = Duration.zero}) {
+  _Harness({
+    Duration captureDelay = Duration.zero,
+    Duration parentOpenDelay = Duration.zero,
+  }) {
     clock = FakeClock();
-    pairing = MediaPairing();
+    pairing = MediaPairing(parentOpenDelay: parentOpenDelay);
     nativeBaby = FakeNative();
     nativeParent = FakeNative();
     capture = FakeCapture(openDelay: captureDelay);
@@ -404,8 +408,11 @@ void main() {
     }
     await _waitUntil(harness.clock, () => harness.baby.snapshot.nightOn);
     await _waitUntil(harness.clock, () => harness.capture.videoSwaps >= 1);
+    await _pump(harness.clock, steps: 4);
     expect(audio!.stopped, isFalse);
     expect(harness.capture.audioTrack, same(audio));
+    expect(harness.capture.videoTrack?.stopped, isFalse);
+    expect(harness.capture.current?.videoTrack, same(harness.capture.videoTrack));
   });
 
   test('night apply does not overlap itself', () async {
@@ -525,6 +532,91 @@ void main() {
           harness.pairing.parents.length == harness.pairing.babies.length,
     );
     expect(harness.pairing.parents.length, harness.pairing.babies.length);
+  });
+
+  test('a failed night swap still turns the glow on and does not swap again',
+      () async {
+    final harness = _Harness();
+    addTearDown(harness.dispose);
+    harness.capture.swapFails = true;
+    await harness.connect();
+    for (var i = 0; i < 12; i++) {
+      harness.nativeBaby.emit(LumaMeasured(10));
+      harness.clock.elapse(const Duration(seconds: 1));
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    await _waitUntil(harness.clock, () => harness.baby.snapshot.nightOn);
+    await _pump(harness.clock, steps: 8);
+    expect(harness.nativeBaby.brightness, contains(0.35));
+    for (var i = 0; i < 60; i++) {
+      harness.nativeBaby.emit(LumaMeasured(10));
+      harness.clock.elapse(const Duration(seconds: 1));
+      await _pump(harness.clock, steps: 2);
+    }
+    expect(harness.capture.videoSwaps, 1);
+  });
+
+  test('a held parent gets the new stream after the camera reopens', () async {
+    final harness = _Harness();
+    addTearDown(harness.dispose);
+    await harness.connect();
+    harness.capture.swapFails = true;
+    await harness.dropFromServer();
+    await _pump(harness.clock, steps: 2);
+    await _waitUntil(
+      harness.clock,
+      () => harness.baby.snapshot.watching == 0,
+    );
+    for (var i = 0; i < 80; i++) {
+      if (harness.capture.opens >= 2 && harness.capture.current != null) {
+        break;
+      }
+      harness.nativeBaby.emit(LumaMeasured(10));
+      harness.clock.elapse(const Duration(milliseconds: 200));
+      await harness.dropFromServer();
+      await _pump(harness.clock, steps: 2);
+    }
+    expect(harness.capture.opens, greaterThanOrEqualTo(2));
+    expect(harness.baby.snapshot.watching, 0);
+    final stream = harness.capture.current!.stream;
+    expect(harness.pairing.babies.last.localStream, isNot(stream));
+    harness.clock.elapse(const Duration(seconds: 2));
+    await _waitUntil(
+      harness.clock,
+      () =>
+          harness.parent.snapshot.link == LinkState.live &&
+          harness.parent.connection.client?.isOpen == true &&
+          harness.pairing.babies.isNotEmpty &&
+          harness.pairing.babies.last.localStream == stream,
+    );
+    expect(harness.pairing.babies.last.localStream, stream);
+  });
+
+  test('end during the opening leaves no open media', () async {
+    final harness = _Harness(
+      parentOpenDelay: const Duration(milliseconds: 80),
+    );
+    addTearDown(harness.dispose);
+    await harness.baby.start();
+    await harness.parent.startFind();
+    final connecting = harness.parent.connect(harness.phone);
+    await _waitUntil(
+      harness.clock,
+      () => harness.pairing.parents.isNotEmpty && harness.sockets.isNotEmpty,
+    );
+    await harness.server.send(
+      harness.sockets.last,
+      const SessionMessage.offer(sdp: 'v=0 second host', restart: false),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await harness.parent.end();
+    await connecting;
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(harness.pairing.parents, isNotEmpty);
+    expect(
+      harness.pairing.parents.every((media) => media.closed),
+      isTrue,
+    );
   });
 
   test('a parent that lost its peer takes the baby offer on a new peer', () async {

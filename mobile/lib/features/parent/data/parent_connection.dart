@@ -100,38 +100,56 @@ class ParentConnection {
   }
 
   Future<void> _openPeer() async {
-    try {
-      await _link?.close();
-      await _channelSub?.cancel();
-      await _openSub?.cancel();
-      final media = mediaFactory();
-      this.media = media;
-      final created = PeerLink(
-        media: media,
-        clock: clock,
-        baby: false,
-        onAnswer: (sdp) {
-          client?.send(SessionMessage.answer(sdp: sdp));
-        },
-        onLink: (state) {
-          linkState = state;
-          if (state == LinkState.live) {
-            everLive = true;
-            _connectTimeout?.cancel();
-          }
-          onLink?.call(state);
-        },
-      );
-      _link = created;
-      _channelSub = media.channelMessages.listen((text) => onControl?.call(text));
-      _openSub = media.channelOpenChanges.listen((open) {
-        if (open) onChannelOpen?.call();
-      });
-      await _remoteSub?.cancel();
-      _remoteSub = media.remoteStreamChanges.listen((_) => onRemote?.call());
-      await created.start();
-      if (media.channelOpen) onChannelOpen?.call();
-    } catch (_) {}
+    final gen = _generation;
+    await _link?.close();
+    if (gen != _generation) return;
+    await _channelSub?.cancel();
+    if (gen != _generation) return;
+    await _openSub?.cancel();
+    if (gen != _generation) return;
+    final media = mediaFactory();
+    this.media = media;
+    final created = PeerLink(
+      media: media,
+      clock: clock,
+      baby: false,
+      onAnswer: (sdp) {
+        client?.send(SessionMessage.answer(sdp: sdp));
+      },
+      onLink: (state) {
+        linkState = state;
+        if (state == LinkState.live) {
+          everLive = true;
+          _connectTimeout?.cancel();
+        }
+        onLink?.call(state);
+      },
+    );
+    _link = created;
+    _channelSub = media.channelMessages.listen((text) => onControl?.call(text));
+    _openSub = media.channelOpenChanges.listen((open) {
+      if (open) onChannelOpen?.call();
+    });
+    await _remoteSub?.cancel();
+    if (gen != _generation) {
+      await _dropLatePeer(created, media);
+      return;
+    }
+    _remoteSub = media.remoteStreamChanges.listen((_) => onRemote?.call());
+    await created.start();
+    if (gen != _generation) {
+      await _dropLatePeer(created, media);
+      return;
+    }
+    if (media.channelOpen) onChannelOpen?.call();
+  }
+
+  Future<void> _dropLatePeer(PeerLink created, PeerMedia media) async {
+    await created.close();
+    if (identical(_link, created)) {
+      _link = null;
+      if (identical(this.media, media)) this.media = null;
+    }
   }
 
   Future<void> handleOffer(String sdp, {required bool restart}) async {
@@ -140,8 +158,10 @@ class ParentConnection {
     _handlingOffers = true;
     try {
       while (_offers.isNotEmpty) {
+        final gen = _generation;
         final next = _offers.removeAt(0);
         if (!next.restart) await _openPeer();
+        if (gen != _generation) return;
         final current = _link;
         if (current == null) continue;
         await current.handleOffer(next.sdp);
@@ -186,6 +206,7 @@ class ParentConnection {
 
   Future<void> close() async {
     _generation += 1;
+    _offers.clear();
     _connectTimeout?.cancel();
     _reconnectWait?.cancel();
     _connectTimeout = null;

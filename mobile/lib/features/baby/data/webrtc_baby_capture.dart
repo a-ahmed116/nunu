@@ -64,7 +64,7 @@ class WebrtcBabyCapture implements BabyCapture {
     final stream = _replacedVideo;
     _replacedTrack = null;
     _replacedVideo = null;
-    await _releaseStreams([_sendStream, stream], stopTracks: [track]);
+    await _releaseStreams([stream], stopTracks: [track]);
   }
 
   Future<void> _openVideo(int fps, {required bool fallback}) async {

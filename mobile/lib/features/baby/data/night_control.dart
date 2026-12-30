@@ -45,11 +45,8 @@ class NightControl {
 
   void setTorch(bool on) => decider.setTorch(on);
 
-  void retryTrack() {
-    if (!_appliedNight) return;
+  void forgetNightTrack() {
     _nightTrack = false;
-    _appliedNight = false;
-    _queue();
   }
 
   void onLuma(int mean) {
@@ -77,32 +74,8 @@ class NightControl {
         final glow = _wishGlow;
         await guardNativeVoid(() => native.setNightProcessing(night));
         final exposure = await guardNative(() => native.setNightExposure(night));
-        if (night && exposure == false && !_nightTrack) {
-          if (!camera.cameraOk) {
-            _appliedNight = night;
-            _appliedGlow = glow;
-            break;
-          }
-          final ok = await camera.swapVideo(fps: 10);
-          if (!ok) {
-            _appliedNight = night;
-            _appliedGlow = glow;
-            break;
-          }
-          _nightTrack = true;
-        } else if (!night && _nightTrack) {
-          if (!camera.cameraOk) {
-            _appliedNight = night;
-            _appliedGlow = glow;
-            break;
-          }
-          final ok = await camera.swapVideo(fps: 24);
-          if (!ok) {
-            _appliedNight = night;
-            _appliedGlow = glow;
-            break;
-          }
-          _nightTrack = false;
+        if (night != _appliedNight) {
+          await _swapForNight(night, exposure == false);
         }
         await guardNativeVoid(
           () => native.setScreenBrightness(glow ? 0.35 : null),
@@ -115,6 +88,16 @@ class NightControl {
     } finally {
       _applying = false;
       onChange?.call();
+    }
+  }
+
+  Future<void> _swapForNight(bool night, bool software) async {
+    if (night && software && !_nightTrack && camera.cameraOk) {
+      if (await camera.swapVideo(fps: 10)) _nightTrack = true;
+      return;
+    }
+    if (!night && _nightTrack && camera.cameraOk) {
+      if (await camera.swapVideo(fps: 24)) _nightTrack = false;
     }
   }
 

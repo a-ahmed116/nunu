@@ -86,8 +86,12 @@ class FakeNative implements NunuNative {
   @override
   Future<void> setKeepScreenOn(bool enabled) async {}
 
+  final brightness = <double?>[];
+
   @override
-  Future<void> setScreenBrightness(double? value) async {}
+  Future<void> setScreenBrightness(double? value) async {
+    brightness.add(value);
+  }
 
   @override
   Future<void> watchBattery(bool enabled) async {}
@@ -107,6 +111,7 @@ class FakeCapture implements BabyCapture {
   var opens = 0;
   var failOpens = 0;
   var nightFpsFails = false;
+  var swapFails = false;
   var videoSwaps = 0;
   CaptureTrack? _replacedVideo;
   CaptureTrack? audioTrack;
@@ -146,6 +151,7 @@ class FakeCapture implements BabyCapture {
   Future<CapturedMedia> swapVideo({required int fps}) async {
     videoSwaps += 1;
     await _delay();
+    if (swapFails) throw StateError('swap');
     _replacedVideo = videoTrack;
     videoTrack = CaptureTrack('video-swap-$videoSwaps');
     final fallback = fps == 10 && nightFpsFails;
@@ -270,7 +276,9 @@ class FakeAlerts implements ParentAlerts {
 }
 
 class LinkedMedia implements PeerMedia {
-  LinkedMedia();
+  LinkedMedia({this.openDelay = Duration.zero});
+
+  final Duration openDelay;
 
   LinkedMedia? peer;
   final _ice = StreamController<PeerIce>.broadcast();
@@ -281,6 +289,7 @@ class LinkedMedia implements PeerMedia {
   String _sdp = 'v=0';
   var muteRemote = false;
   var hadOffer = false;
+  var closed = false;
   Object? localStream;
 
   @override
@@ -324,7 +333,11 @@ class LinkedMedia implements PeerMedia {
   Future<void> openBaby() async {}
 
   @override
-  Future<void> openParent() async {}
+  Future<void> openParent() async {
+    if (openDelay > Duration.zero) {
+      await Future<void>.delayed(openDelay);
+    }
+  }
 
   @override
   Future<String?> makeOffer({required bool restart}) async {
@@ -378,6 +391,7 @@ class LinkedMedia implements PeerMedia {
   @override
   Future<void> close() async {
     _closed = true;
+    closed = true;
     _channelOpen = false;
     if (!_ice.isClosed) await _ice.close();
     if (!_channel.isClosed) await _channel.close();
@@ -386,6 +400,9 @@ class LinkedMedia implements PeerMedia {
 }
 
 class MediaPairing {
+  MediaPairing({this.parentOpenDelay = Duration.zero});
+
+  final Duration parentOpenDelay;
   final babies = <LinkedMedia>[];
   final parents = <LinkedMedia>[];
 
@@ -397,7 +414,7 @@ class MediaPairing {
   }
 
   LinkedMedia parent() {
-    final media = LinkedMedia();
+    final media = LinkedMedia(openDelay: parentOpenDelay);
     parents.add(media);
     _pair();
     return media;
