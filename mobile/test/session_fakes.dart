@@ -49,11 +49,6 @@ class FakeNative implements NunuNative {
   Future<void> stopService() async {}
 
   @override
-  Future<void> moveAnalysisToVideoTrack(String videoTrackId) async {
-    throw UnimplementedError('analysis');
-  }
-
-  @override
   Future<void> stopAnalysis() async {}
 
   @override
