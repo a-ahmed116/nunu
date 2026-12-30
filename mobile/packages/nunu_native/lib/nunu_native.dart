@@ -67,8 +67,6 @@ abstract interface class NunuNative {
   Future<bool> attachPip({
     required String remoteTrackId,
     required bool autoEnter,
-    required int width,
-    required int height,
   });
   Future<void> setPipAutoEnter(bool enabled);
   Future<void> setPipRim(PipRim rim);
@@ -117,14 +115,10 @@ class MethodChannelNunuNative implements NunuNative {
   Future<bool> attachPip({
     required String remoteTrackId,
     required bool autoEnter,
-    required int width,
-    required int height,
   }) async {
     return await _methods.invokeMethod<bool>('attachPip', {
           'remoteTrackId': remoteTrackId,
           'autoEnter': autoEnter,
-          'width': width,
-          'height': height,
         }) ??
         false;
   }

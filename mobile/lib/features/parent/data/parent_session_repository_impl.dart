@@ -215,15 +215,11 @@ class ParentSessionRepositoryImpl implements ParentSessionRepository {
   Future<void> attachWindow({
     required String remoteTrackId,
     required bool autoEnter,
-    required int width,
-    required int height,
   }) async {
     await guardNative(
       () => native.attachPip(
         remoteTrackId: remoteTrackId,
         autoEnter: autoEnter,
-        width: width,
-        height: height,
       ),
     );
   }

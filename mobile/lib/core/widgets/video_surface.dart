@@ -11,14 +11,12 @@ class VideoSurface extends StatefulWidget {
     this.stream,
     this.preview,
     this.mirror = false,
-    this.onSize,
     this.onFirstFrame,
   });
 
   final Object? stream;
   final Widget? preview;
   final bool mirror;
-  final void Function(int width, int height)? onSize;
   final VoidCallback? onFirstFrame;
 
   @override
@@ -44,7 +42,6 @@ class _VideoSurfaceState extends State<VideoSurface> {
     final renderer = RTCVideoRenderer();
     _renderer = renderer;
     await renderer.initialize();
-    renderer.onResize = _onResize;
     renderer.onFirstFrameRendered = _onFirstFrame;
     if (!mounted) {
       await renderer.dispose();
@@ -52,19 +49,10 @@ class _VideoSurfaceState extends State<VideoSurface> {
     }
     renderer.srcObject = _media;
     setState(() => _ready = true);
-    _onResize();
   }
 
   void _onFirstFrame() {
     widget.onFirstFrame?.call();
-  }
-
-  void _onResize() {
-    final renderer = _renderer;
-    if (renderer == null) return;
-    final width = renderer.videoWidth;
-    final height = renderer.videoHeight;
-    if (width > 0 && height > 0) widget.onSize?.call(width, height);
   }
 
   @override
@@ -83,7 +71,6 @@ class _VideoSurfaceState extends State<VideoSurface> {
   void dispose() {
     final renderer = _renderer;
     if (renderer != null) {
-      renderer.onResize = null;
       renderer.onFirstFrameRendered = null;
       unawaited(renderer.dispose());
     }

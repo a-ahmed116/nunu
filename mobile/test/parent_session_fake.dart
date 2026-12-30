@@ -121,8 +121,6 @@ class FakeParentSession implements ParentSessionRepository {
   Future<void> attachWindow({
     required String remoteTrackId,
     required bool autoEnter,
-    required int width,
-    required int height,
   }) async {}
 
   @override

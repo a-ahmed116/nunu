@@ -26,8 +26,6 @@ class FakeNative implements NunuNative {
   Future<bool> attachPip({
     required String remoteTrackId,
     required bool autoEnter,
-    required int width,
-    required int height,
   }) async => false;
 
   @override

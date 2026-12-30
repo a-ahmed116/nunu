@@ -61,8 +61,6 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
       let args = call.arguments as? [String: Any] ?? [:]
       let trackId = args["remoteTrackId"] as? String ?? ""
       let autoEnter = args["autoEnter"] as? Bool ?? false
-      let width = args["width"] as? Int ?? 9
-      let height = args["height"] as? Int ?? 16
       guard let source = Self.sourceView() else {
         result(false)
         return
@@ -70,8 +68,7 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
       let ok = pip.attach(
         trackId: trackId,
         sourceView: source,
-        autoEnter: autoEnter,
-        size: CGSize(width: width, height: height)
+        autoEnter: autoEnter
       )
       result(ok)
     case "setPipAutoEnter":

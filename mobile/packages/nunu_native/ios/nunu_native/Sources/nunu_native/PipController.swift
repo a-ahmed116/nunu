@@ -56,7 +56,7 @@ final class PipController: NSObject, AVPictureInPictureControllerDelegate {
         AVPictureInPictureController.isPictureInPictureSupported()
     }
 
-    func attach(trackId: String, sourceView: UIView, autoEnter: Bool, size: CGSize) -> Bool {
+    func attach(trackId: String, sourceView: UIView, autoEnter: Bool) -> Bool {
         detach()
         guard Self.isSupported,
               let remote = FlutterWebRTCPlugin.sharedSingleton()?.remoteTrack(forId: trackId) as? RTCVideoTrack
@@ -66,7 +66,7 @@ final class PipController: NSObject, AVPictureInPictureControllerDelegate {
         view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         contentController.view.addSubview(view)
         contentController.view.backgroundColor = .black
-        contentController.preferredContentSize = size
+        contentController.preferredContentSize = CGSize(width: 1080, height: 1920)
         let forwarder = PipFrameForwarder(view: view)
         remote.add(forwarder)
 

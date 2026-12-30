@@ -40,8 +40,6 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
   var _inWindow = false;
   var _attached = false;
   var _left = false;
-  int? _width;
-  int? _height;
 
   ParentSessionRepository get _sessionRepo => getIt<ParentSessionRepository>();
 
@@ -85,13 +83,9 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
       }
       return;
     }
-    final width = _width ?? 16;
-    final height = _height ?? 9;
     await _sessionRepo.attachWindow(
       remoteTrackId: trackId,
       autoEnter: true,
-      width: width,
-      height: height,
     );
     _attached = true;
   }
@@ -117,13 +111,6 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
     final tracks = stream.getVideoTracks();
     if (tracks.isEmpty) return null;
     return tracks.first.id;
-  }
-
-  void _onSize(int width, int height) {
-    if (_width == width && _height == height) return;
-    _width = width;
-    _height = height;
-    unawaited(_syncWindow());
   }
 
   void _syncLogClock(LiveOverlay overlay) {
@@ -159,7 +146,6 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
     return VideoSurface(
       key: _videoKey,
       stream: _sessionRepo.snapshot.remoteStream,
-      onSize: _onSize,
       onFirstFrame: () => _bloc.add(const LiveEvent.firstFrame()),
     );
   }

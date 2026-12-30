@@ -95,8 +95,6 @@ abstract interface class ParentSessionRepository {
   Future<void> attachWindow({
     required String remoteTrackId,
     required bool autoEnter,
-    required int width,
-    required int height,
   });
   Future<void> setWindowRimLost(bool lost);
   void setAppInFront(bool inFront);

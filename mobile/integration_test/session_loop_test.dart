@@ -287,14 +287,10 @@ class _TestNative implements NunuNative {
   Future<bool> attachPip({
     required String remoteTrackId,
     required bool autoEnter,
-    required int width,
-    required int height,
   }) {
     return inner.attachPip(
       remoteTrackId: remoteTrackId,
       autoEnter: autoEnter,
-      width: width,
-      height: height,
     );
   }
 

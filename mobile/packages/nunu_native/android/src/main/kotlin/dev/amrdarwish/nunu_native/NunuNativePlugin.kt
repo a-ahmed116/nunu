@@ -116,9 +116,7 @@ class NunuNativePlugin :
                     return
                 }
                 val autoEnter = call.argument<Boolean>("autoEnter") ?: false
-                val width = call.argument<Int>("width") ?: 9
-                val height = call.argument<Int>("height") ?: 16
-                PipController.configure(current, autoEnter, width, height)
+                PipController.configure(current, autoEnter)
                 result.success(PipController.isSupported(current))
             }
             "setPipAutoEnter" -> {
