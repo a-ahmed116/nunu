@@ -31,6 +31,34 @@ abstract final class AppColors {
   static const Color black = Color(0xFF000000);
   static const Color white = Color(0xFFFFFFFF);
   static const Color dimGround = Color(0xFF000000);
+  static const Color transparent = Color(0x00000000);
+  static const Color glassFill = Color(0xB20B1210);
+  static const Color glassBorder = Color(0x59FFFFFF);
+  static const Color closeFill = Color(0x66000000);
+  static const Color closeBorder = Color(0x2EFFFFFF);
+  static const Color cameraFill = Color(0x8C000000);
+  static const Color cameraBorder = Color(0x4DFFFFFF);
+  static const Color cameraIcon = Color(0xD1FFFFFF);
+  static const Color sheetBorder = Color(0x1AFFFFFF);
+  static const Color handle = Color(0x8CFFFFFF);
+  static const Color outlineDark = Color(0x57F4EFE6);
+  static const Color outlineLight = Color(0x5714201C);
+  static const Color roleBorderDark = Color(0x24F4EFE6);
+  static const Color roleBorderLight = Color(0x2414201C);
+  static const Color softDark = Color(0xB8F4EFE6);
+  static const Color creamWait = Color(0x3DF4EFE6);
+  static const Color foundLine = Color(0x4DF4EFE6);
+  static const Color searchLine = Color(0x29F4EFE6);
+  static const Color dimRim = Color(0x1FFFFFFF);
+  static const Color white82 = Color(0xD1FFFFFF);
+  static const Color white86 = Color(0xDBFFFFFF);
+  static const Color white68 = Color(0xADFFFFFF);
+  static const Color white65 = Color(0xA6FFFFFF);
+  static const Color white72 = Color(0xB8FFFFFF);
+  static const Color reconnectTrack = Color(0x80F4EFE6);
+  static const Color endOutline = Color(0x8CF4EFE6);
+  static const Color mint45 = Color(0x737FCDB0);
+  static const Color mint85 = Color(0xD97FCDB0);
 
   static Color ground(Brightness brightness) =>
       brightness == Brightness.dark ? groundDark : groundLight;
@@ -48,6 +76,10 @@ abstract final class AppColors {
       brightness == Brightness.dark ? hairlineDark : hairlineLight;
   static Color track(Brightness brightness) =>
       brightness == Brightness.dark ? trackDark : trackLight;
+  static Color outline(Brightness brightness) =>
+      brightness == Brightness.dark ? outlineDark : outlineLight;
+  static Color roleBorder(Brightness brightness) =>
+      brightness == Brightness.dark ? roleBorderDark : roleBorderLight;
   static Color mint(Brightness brightness) =>
       brightness == Brightness.dark ? mintDark : mintLight;
   static Color amber(Brightness brightness) =>

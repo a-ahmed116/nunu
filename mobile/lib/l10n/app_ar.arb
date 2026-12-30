@@ -2,6 +2,8 @@
   "@@locale": "ar",
   "appName": "نونو",
   "languageName": "English",
+  "languageArabic": "العربية",
+  "languageEnglish": "English",
   "roleTitle": "كيف ستستخدم هذا الهاتف؟",
   "parentPhone": "هاتف الوالدين",
   "parentPhoneLine": "شاهد واسمع طفلك",
