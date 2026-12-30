@@ -119,9 +119,17 @@ final class MicSession {
         return
       }
       let wanted = CMTime(seconds: 0.975, preferredTimescale: 1000)
-      let constraint = request.windowDurationConstraint
-      if constraint.contains(wanted) {
-        request.windowDuration = wanted
+      switch request.windowDurationConstraint {
+      case .durationRange(let range):
+        if CMTimeRangeContainsTime(range, time: wanted) {
+          request.windowDuration = wanted
+        }
+      case .enumeratedDurations(let durations):
+        if durations.contains(where: { CMTimeCompare($0, wanted) == 0 }) {
+          request.windowDuration = wanted
+        }
+      @unknown default:
+        break
       }
       request.overlapFactor = 0.5
       let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false)!
