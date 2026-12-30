@@ -118,7 +118,7 @@ The Flutter template uses scenes. To find the source view for the floating windo
 
 ## Icon and splash
 
-Icon source: `design/assets/icon.png` does not exist yet. Phase 2A creates it: ground `#070B0A`, a mint `#7FCDB0` rounded frame (the rim) with five sound bars at its bottom centre, 1024×1024, no text. Generate with `flutter_launcher_icons` (adaptive foreground for Android, no alpha for iPhone). Splash: plain `#070B0A`.
+Launcher icon source: `mobile/assets/images/icon.png` is the 1024×1024 RGB app icon, and `mobile/assets/images/icon_foreground.png` is its transparent adaptive foreground. Both show a sleeping baby's face with two sound arcs on each side, in cream and mint on `#070B0A`, from `design/logo/nunu-icon.svg` and `design/logo/nunu-mark.svg`. Run `flutter_launcher_icons` separately to generate launcher files. Splash: plain `#070B0A`.
 
 ## Repository
 

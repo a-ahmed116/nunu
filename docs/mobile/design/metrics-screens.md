@@ -35,7 +35,7 @@ Dark only, on connect and baby screens: soft text ink 72%, control outline ink 3
 ## 3. Role (Role, RoleLight, RoleEnglish)
 | Part | Metrics |
 |---|---|
-| Top bar | margins 24, y56, h48, gap 8. Wordmark 22/700/40 at start. At end: language pill h48, radius 24, padding 18, 15/500; settings 48 circle (icon 22). Both: card fill, 1pt hairline |
+| Top bar | margins 24, y56, h48, gap 8. Nunu sleeping baby's face with two sound arcs on each side, 36 high at start. At end: language pill h48, radius 24, padding 18, 15/500; settings 48 circle (icon 22). Both: card fill, 1pt hairline |
 | Title | 28/700/40, start aligned, margins 24, top 120, two lines; max width 290 (English 270) |
 | Cards | 342x284, radius 24, x24, y216 (parent) and y516 (baby), fill = ground, 1pt border (ink 14%). Whole card is one tap target |
 | Art | 267x234 at card x37.5 y-16 (clipped). Dark: role-parent.png, role-baby.png. Light: role-parent-light.png, role-baby-light.png. No wash over the picture |
