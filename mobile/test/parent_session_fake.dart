@@ -5,6 +5,7 @@ import 'package:nunu/features/parent/domain/parent_session_repository.dart';
 import 'package:nunu/features/session/domain/fault_kind.dart';
 import 'package:nunu/features/session/domain/link_state.dart';
 import 'package:nunu/features/session/domain/nearby_phone.dart';
+import 'package:nunu/features/session/domain/night_event.dart';
 import 'package:nunu/features/session/domain/torch_state.dart';
 
 class FakeParentSession implements ParentSessionRepository {
@@ -33,6 +34,7 @@ class FakeParentSession implements ParentSessionRepository {
     List<FaultKind> faults = const [],
     bool siren = false,
     ParentEndReason? reason,
+    List<NightEvent> events = const [],
   }) {
     _snapshot = ParentSessionSnapshot(
       phase: phase,
@@ -48,7 +50,7 @@ class FakeParentSession implements ParentSessionRepository {
       nightAuto: true,
       soundOn: true,
       timer: const Duration(seconds: 3),
-      events: const [],
+      events: events,
       minutes: const [],
       sessionId: 's',
       remoteStream: 'stream',

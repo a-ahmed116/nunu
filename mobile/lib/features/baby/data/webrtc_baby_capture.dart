@@ -5,19 +5,15 @@ import 'baby_capture.dart';
 class WebrtcBabyCapture implements BabyCapture {
   MediaStream? _audioStream;
   MediaStream? _videoStream;
-  MediaStream? _replacedVideo;
-  MediaStreamTrack? _replacedTrack;
   MediaStream? _sendStream;
   CapturedMedia? _current;
-  var _fps = 24;
 
   @override
   CapturedMedia? get current => _current;
 
   @override
-  Future<CapturedMedia> open({int fps = 24}) async {
+  Future<CapturedMedia> open() async {
     await close();
-    _fps = fps;
     final audio = await navigator.mediaDevices.getUserMedia({
       'audio': {
         'echoCancellation': false,
@@ -31,75 +27,32 @@ class WebrtcBabyCapture implements BabyCapture {
       _sendStream = await createLocalMediaStream('nunu-baby');
       final audioTrack = _audioTrack(audio);
       if (audioTrack != null) await _sendStream!.addTrack(audioTrack);
-      await _openVideo(fps, fallback: false);
+      final video = await navigator.mediaDevices.getUserMedia({
+        'audio': false,
+        'video': {
+          'facingMode': 'environment',
+          'width': 1280,
+          'height': 720,
+          'frameRate': 24,
+        },
+      });
+      final videoTrack = video.getVideoTracks().isEmpty
+          ? null
+          : video.getVideoTracks().first;
+      if (videoTrack != null) await _sendStream!.addTrack(videoTrack);
+      _videoStream = video;
+      _current = CapturedMedia(
+        stream: _sendStream,
+        videoTrackId: videoTrack?.id,
+        audioTrackId: audioTrack?.id,
+        videoTrack: videoTrack,
+        audioTrack: audioTrack,
+      );
     } catch (_) {
       await close();
       rethrow;
     }
     return _current!;
-  }
-
-  @override
-  Future<CapturedMedia> swapVideo({required int fps}) async {
-    _replacedVideo = _videoStream;
-    _replacedTrack =
-        _videoStream?.getVideoTracks().isEmpty ?? true
-            ? null
-            : _videoStream!.getVideoTracks().first;
-    try {
-      await _openVideo(fps, fallback: false);
-    } catch (_) {
-      try {
-        await _openVideo(_fps, fallback: true);
-      } catch (_) {
-        rethrow;
-      }
-    }
-    return _current!;
-  }
-
-  @override
-  Future<void> stopReplacedVideo() async {
-    final track = _replacedTrack;
-    final stream = _replacedVideo;
-    _replacedTrack = null;
-    _replacedVideo = null;
-    await _releaseStreams([stream], stopTracks: [track]);
-  }
-
-  Future<void> _openVideo(int fps, {required bool fallback}) async {
-    final video = await navigator.mediaDevices.getUserMedia({
-      'audio': false,
-      'video': {
-        'facingMode': 'environment',
-        'width': 1280,
-        'height': 720,
-        'frameRate': fps,
-      },
-    });
-    final videoTrack =
-        video.getVideoTracks().isEmpty ? null : video.getVideoTracks().first;
-    final send = _sendStream;
-    if (send != null) {
-      final old = List<MediaStreamTrack>.from(send.getVideoTracks());
-      for (final track in old) {
-        try {
-          await send.removeTrack(track);
-        } catch (_) {}
-      }
-      if (videoTrack != null) await send.addTrack(videoTrack);
-    }
-    _videoStream = video;
-    if (!fallback) _fps = fps;
-    _current = CapturedMedia(
-      stream: send ?? video,
-      videoTrackId: videoTrack?.id,
-      audioTrackId: _audioTrack(_audioStream)?.id,
-      videoTrack: videoTrack,
-      audioTrack: _audioTrack(_audioStream),
-      fps: fallback ? _fps : fps,
-      usedFallback: fallback,
-    );
   }
 
   MediaStreamTrack? _audioTrack(MediaStream? audio) {
@@ -133,22 +86,16 @@ class WebrtcBabyCapture implements BabyCapture {
   @override
   Future<void> close() async {
     final video = _videoStream;
-    final replaced = _replacedVideo;
     final audio = _audioStream;
     final send = _sendStream;
     _videoStream = null;
-    _replacedVideo = null;
-    _replacedTrack = null;
     _audioStream = null;
     _sendStream = null;
     _current = null;
-    await _releaseStreams([send, video, replaced, audio]);
+    await _releaseStreams([send, video, audio]);
   }
 
-  Future<void> _releaseStreams(
-    List<MediaStream?> streams, {
-    List<MediaStreamTrack?> stopTracks = const [],
-  }) async {
+  Future<void> _releaseStreams(List<MediaStream?> streams) async {
     final tracks = <MediaStreamTrack>[];
     for (final stream in streams) {
       if (stream == null) continue;
@@ -165,8 +112,7 @@ class WebrtcBabyCapture implements BabyCapture {
         await stream.dispose();
       } catch (_) {}
     }
-    for (final track in [...tracks, ...stopTracks]) {
-      if (track == null) continue;
+    for (final track in tracks) {
       try {
         await track.stop();
       } catch (_) {}

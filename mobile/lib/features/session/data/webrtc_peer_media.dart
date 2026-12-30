@@ -158,20 +158,6 @@ class WebrtcPeerMedia implements PeerMedia {
   }
 
   @override
-  Future<void> replaceVideoTrack(Object track, Object stream) async {
-    final pc = _pc;
-    if (pc == null || track is! MediaStreamTrack || stream is! MediaStream) {
-      return;
-    }
-    final senders = await pc.getSenders();
-    for (final sender in senders) {
-      if (sender.track?.kind == 'video') {
-        await sender.replaceTrack(track);
-      }
-    }
-  }
-
-  @override
   Future<void> close() async {
     await channel?.close();
     channel = null;

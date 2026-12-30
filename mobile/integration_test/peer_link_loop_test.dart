@@ -120,7 +120,7 @@ void main() {
         await _inboundCount(_pc(parentMedia.last), 'video');
     final audioBefore =
         await _inboundCount(_pc(parentMedia.last), 'audio');
-    expect(await baby.camera.swapVideo(fps: 10), isTrue);
+    await nativeBaby.setNightExposure(true);
     await Future<void>.delayed(const Duration(seconds: 2));
     expect(
       await _inboundCount(_pc(parentMedia.last), 'video'),

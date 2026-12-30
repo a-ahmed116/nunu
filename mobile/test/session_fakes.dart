@@ -28,8 +28,7 @@ class FakeNative implements NunuNative {
     required bool autoEnter,
     required int width,
     required int height,
-  }) async =>
-      false;
+  }) async => false;
 
   @override
   Future<void> setPipAutoEnter(bool enabled) async {}
@@ -50,14 +49,6 @@ class FakeNative implements NunuNative {
   Future<void> stopService() async {}
 
   @override
-  Future<void> startAnalysis({
-    required String videoTrackId,
-    required String audioTrackId,
-  }) async {
-    throw UnimplementedError('analysis');
-  }
-
-  @override
   Future<void> moveAnalysisToVideoTrack(String videoTrackId) async {
     throw UnimplementedError('analysis');
   }
@@ -70,8 +61,25 @@ class FakeNative implements NunuNative {
     throw UnimplementedError('night');
   }
 
+  final exposures = <bool>[];
+  var exposureOk = false;
+  var analysisStarts = 0;
+  void Function()? onExposure;
+
   @override
-  Future<bool> setNightExposure(bool enabled) async => false;
+  Future<void> startAnalysis({
+    required String videoTrackId,
+    required String audioTrackId,
+  }) async {
+    analysisStarts += 1;
+  }
+
+  @override
+  Future<bool> setNightExposure(bool enabled) async {
+    exposures.add(enabled);
+    onExposure?.call();
+    return exposureOk;
+  }
 
   @override
   Future<void> play(NunuSound sound) async {
@@ -113,13 +121,8 @@ class FakeCapture implements BabyCapture {
   var torch = false;
   var opens = 0;
   var failOpens = 0;
-  var nightFpsFails = false;
-  var swapFails = false;
-  var videoSwaps = 0;
-  CaptureTrack? _replacedVideo;
   CaptureTrack? audioTrack;
   CaptureTrack? videoTrack;
-  final stoppedTracks = <String>[];
 
   @override
   CapturedMedia? get current => _current;
@@ -131,7 +134,7 @@ class FakeCapture implements BabyCapture {
   }
 
   @override
-  Future<CapturedMedia> open({int fps = 24}) async {
+  Future<CapturedMedia> open() async {
     opens += 1;
     await _delay();
     if (failOpens > 0) {
@@ -151,35 +154,6 @@ class FakeCapture implements BabyCapture {
   }
 
   @override
-  Future<CapturedMedia> swapVideo({required int fps}) async {
-    videoSwaps += 1;
-    await _delay();
-    if (swapFails) throw StateError('swap');
-    _replacedVideo = videoTrack;
-    videoTrack = CaptureTrack('video-swap-$videoSwaps');
-    final fallback = fps == 10 && nightFpsFails;
-    _current = CapturedMedia(
-      stream: 'stream-video-$videoSwaps',
-      videoTrackId: videoTrack!.id,
-      audioTrackId: audioTrack?.id,
-      videoTrack: videoTrack,
-      audioTrack: audioTrack,
-      fps: fallback ? 24 : fps,
-      usedFallback: fallback,
-    );
-    return _current!;
-  }
-
-  @override
-  Future<void> stopReplacedVideo() async {
-    final old = _replacedVideo;
-    _replacedVideo = null;
-    if (old == null) return;
-    old.stopped = true;
-    stoppedTracks.add(old.id);
-  }
-
-  @override
   Future<bool> hasTorch() async => true;
 
   @override
@@ -194,7 +168,6 @@ class FakeCapture implements BabyCapture {
     videoTrack?.stopped = true;
     _current = null;
     torch = false;
-    opens = opens;
   }
 }
 
@@ -262,8 +235,7 @@ class FakeDiscovery implements DiscoveryRepository {
     required List<String> addresses,
     required int port,
     required String name,
-  }) =>
-      'nunu://join?v=1&id=$id&a=${addresses.join(',')}&p=$port&n=$name';
+  }) => 'nunu://join?v=1&id=$id&a=${addresses.join(',')}&p=$port&n=$name';
 
   @override
   Future<void> dispose() async {
@@ -400,12 +372,6 @@ class LinkedMedia implements PeerMedia {
   }
 
   @override
-  Future<void> replaceVideoTrack(Object track, Object stream) async {
-    lastVideo = track;
-  }
-
-  Object? lastVideo;
-
   @override
   Future<void> setRemoteAudioEnabled(bool enabled) async {
     muteRemote = !enabled;
@@ -455,8 +421,9 @@ class MediaPairing {
   }
 
   void _pair() {
-    final count =
-        babies.length < parents.length ? babies.length : parents.length;
+    final count = babies.length < parents.length
+        ? babies.length
+        : parents.length;
     for (var i = 0; i < count; i++) {
       babies[i].peer = parents[i];
       parents[i].peer = babies[i];

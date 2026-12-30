@@ -334,8 +334,6 @@ class FakePeerMedia implements PeerMedia {
   Future<void> sendChannel(String text) async {}
 
   @override
-  Future<void> replaceVideoTrack(Object track, Object stream) async {}
-
   @override
   Future<void> setRemoteAudioEnabled(bool enabled) async {}
 

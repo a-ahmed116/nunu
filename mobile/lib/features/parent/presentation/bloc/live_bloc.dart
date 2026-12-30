@@ -117,9 +117,10 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
         state.status == LiveStatus.microphoneStopped;
     final lastId = _lastEventId(snap);
     var unseen = state.unseenEvents;
-    if (lastId != null &&
-        lastId != _seenEventId &&
-        state.overlay != LiveOverlay.sheet) {
+    if (state.overlay == LiveOverlay.sheet) {
+      _seenEventId = lastId;
+      unseen = false;
+    } else if (lastId != null && lastId != _seenEventId) {
       unseen = true;
     }
     emit(

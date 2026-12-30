@@ -4,8 +4,10 @@ import 'package:nunu/features/parent/domain/parent_session_repository.dart';
 import 'package:nunu/features/parent/presentation/bloc/live_bloc.dart';
 import 'package:nunu/features/parent/presentation/bloc/live_event.dart';
 import 'package:nunu/features/parent/presentation/bloc/live_state.dart';
+import 'package:nunu/features/session/domain/event_kind.dart';
 import 'package:nunu/features/session/domain/fault_kind.dart';
 import 'package:nunu/features/session/domain/link_state.dart';
+import 'package:nunu/features/session/domain/night_event.dart';
 
 import '../../../../fake_clock.dart';
 import '../../../../parent_session_fake.dart';
@@ -75,6 +77,37 @@ void main() {
     );
     await Future<void>.delayed(const Duration(milliseconds: 5));
     expect(bloc.state, isNot(before));
+    await bloc.close();
+  });
+
+  test('an event seen on the sheet does not light the dot after close', () async {
+    final bloc = LiveBloc(session: session, clock: clock);
+    session.push(phase: ParentPhase.live, link: LinkState.live);
+    bloc.add(const LiveEvent.started());
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    bloc.add(const LiveEvent.sheetOpened());
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    final event = NightEvent(
+      id: 1,
+      kind: EventKind.cry,
+      at: DateTime.utc(2026, 1, 1),
+    );
+    session.push(
+      phase: ParentPhase.live,
+      link: LinkState.live,
+      events: [event],
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    expect(bloc.state.unseenEvents, isFalse);
+    bloc.add(const LiveEvent.keepWatching());
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    session.push(
+      phase: ParentPhase.live,
+      link: LinkState.live,
+      events: [event],
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    expect(bloc.state.unseenEvents, isFalse);
     await bloc.close();
   });
 
