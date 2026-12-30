@@ -28,6 +28,7 @@ class BabyPage extends StatefulWidget {
 class _BabyPageState extends State<BabyPage> with WidgetsBindingObserver {
   late final BabyBloc _bloc;
   var _asking = false;
+  final _previewKey = GlobalKey();
 
   @override
   void initState() {
@@ -116,8 +117,14 @@ class _BabyPageState extends State<BabyPage> with WidgetsBindingObserver {
               },
               child: BabyView(
                 state: state,
-                preview: state.phase == BabyPhase.live
-                    ? VideoSurface(stream: session.previewStream)
+                preview:
+                    state.phase == BabyPhase.waiting ||
+                        state.phase == BabyPhase.qr ||
+                        state.phase == BabyPhase.live
+                    ? VideoSurface(
+                        key: _previewKey,
+                        stream: session.previewStream,
+                      )
                     : null,
                 onBack: () => _back(state.phase),
                 onQr: () => _bloc.add(const BabyEvent.qrShown()),

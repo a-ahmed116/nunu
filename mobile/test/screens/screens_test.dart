@@ -185,7 +185,11 @@ final _pages = <_Page>[
       feed: entry.key == 'Live' || entry.key == 'LiveCrying',
     ),
   _Page('Live', () => _live(_quiet), feed: true),
-  _Page('LiveClean', () => _live(_quiet.copyWith(controlsVisible: false)), feed: true),
+  _Page(
+    'LiveClean',
+    () => _live(_quiet.copyWith(controlsVisible: false)),
+    feed: true,
+  ),
   _Page(
     'LiveLost',
     () => _live(
@@ -199,9 +203,8 @@ final _pages = <_Page>[
   ),
   _Page(
     'LiveCameraStopped',
-    () => _live(
-      _quiet.copyWith(status: LiveStatus.cameraStopped, alarmOn: true),
-    ),
+    () =>
+        _live(_quiet.copyWith(status: LiveStatus.cameraStopped, alarmOn: true)),
     feed: true,
   ),
   _Page(
@@ -302,12 +305,20 @@ final _pages = <_Page>[
     locale: const Locale('en'),
   ),
   ..._variants('Privacy', () => PrivacyView(onBack: () {})).skip(1),
-  ..._variants('Nearby', () => _find(const FindPhoneState.nearby(phones: [_iphone]))),
+  ..._variants(
+    'Nearby',
+    () => _find(const FindPhoneState.nearby(phones: [_iphone])),
+  ),
   ..._variants(
     'NearbyMany',
     () => _find(const FindPhoneState.nearby(phones: [_iphone, _galaxy])),
   ),
   ..._variants('Searching', () => _find(const FindPhoneState.searching())),
+  _Page(
+    'Searching-pad0',
+    () => _find(const FindPhoneState.searching()),
+    topInset: 0,
+  ),
   ..._variants(
     'Unreachable',
     () => _find(const FindPhoneState.unreachable(phone: _iphone)),
@@ -322,7 +333,10 @@ final _pages = <_Page>[
       onRetry: () {},
     ),
   ),
-  _Page('NearbyBusy', () => _find(const FindPhoneState.nearby(phones: [_busyPhone]))),
+  _Page(
+    'NearbyBusy',
+    () => _find(const FindPhoneState.nearby(phones: [_busyPhone])),
+  ),
   _Page(
     'NearbyConnecting',
     () => _find(const FindPhoneState.connecting(phone: _iphone)),
@@ -332,10 +346,23 @@ final _pages = <_Page>[
     'ScanInvalid',
     () => ScanView(onBack: () {}, preview: _scanImage(), invalid: true),
   ),
-  ..._variants('BabyWaiting', () => BabyWaitingView(onBack: () {}, onQr: () {})),
+  ..._variants(
+    'BabyWaiting',
+    () => BabyWaitingView(onBack: () {}, onQr: () {}, preview: _feedImage()),
+  ),
+  _Page(
+    'BabyWaiting-pad0',
+    () => BabyWaitingView(onBack: () {}, onQr: () {}, preview: _feedImage()),
+    topInset: 0,
+  ),
   ..._variants(
     'BabyQr',
-    () => BabyQrView(qr: _babyPayload, onBack: () {}, onHide: () {}),
+    () => BabyQrView(
+      qr: _babyPayload,
+      onBack: () {},
+      onHide: () {},
+      preview: _feedImage(),
+    ),
   ),
   ..._variants(
     'BabyLive',
@@ -368,10 +395,8 @@ final _pages = <_Page>[
   ),
   _Page(
     'BabyDimGlow',
-    () => BabyDimView(
-      state: _babyDim.copyWith(glow: true),
-      onShowCamera: () {},
-    ),
+    () =>
+        BabyDimView(state: _babyDim.copyWith(glow: true), onShowCamera: () {}),
   ),
   _Page(
     'BabyDimLamp',
@@ -452,10 +477,7 @@ void main() {
             size: size,
             devicePixelRatio: dpr,
             textScaler: TextScaler.linear(page.textScale),
-            padding: EdgeInsets.only(
-              top: rim ? 47 : page.topInset,
-              bottom: 34,
-            ),
+            padding: EdgeInsets.only(top: rim ? 47 : page.topInset, bottom: 34),
             disableAnimations: true,
           ),
           child: MaterialApp(
@@ -491,7 +513,9 @@ void main() {
         if (page.name.startsWith('Scan')) {
           await precacheImage(_scanPreview, context);
         }
-        if (page.name.startsWith('BabyLive')) {
+        if (page.name.startsWith('BabyLive') ||
+            page.name.startsWith('BabyWaiting') ||
+            page.name.startsWith('BabyQr')) {
           await precacheImage(_feedPreview, context);
         }
       });
@@ -608,11 +632,7 @@ void main() {
           GlobalCupertinoLocalizations.delegate,
         ],
         supportedLocales: AppLocalizations.supportedLocales,
-        home: BabyLiveView(
-          state: _babyLive,
-          onEnd: _noop,
-          onTap: () => taps++,
-        ),
+        home: BabyLiveView(state: _babyLive, onEnd: _noop, onTap: () => taps++),
       ),
     );
     await tester.tap(find.text('متصل'));
@@ -639,11 +659,7 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           home: RepaintBoundary(
             key: key,
-            child: BabyQrView(
-              qr: _babyPayload,
-              onBack: () {},
-              onHide: () {},
-            ),
+            child: BabyQrView(qr: _babyPayload, onBack: () {}, onHide: () {}),
           ),
         ),
       ),
@@ -771,4 +787,3 @@ Widget _live(LiveState state, {bool roomDim = false}) {
     onSheetClose: () {},
   );
 }
-

@@ -3,12 +3,10 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
-import '../l10n/generated/app_localizations.dart';
 import '../theme/app_colors.dart';
 import 'always_dark.dart';
 import 'edge_rim.dart';
-import 'nunu_icons.dart';
-import 'round_icon_button.dart';
+import 'page_back_button.dart';
 
 class ConnectPage extends StatelessWidget {
   const ConnectPage({
@@ -28,8 +26,6 @@ class ConnectPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final rtl = Directionality.of(context) == TextDirection.rtl;
     return AlwaysDark(
       child: Material(
         color: AppColors.groundDark,
@@ -47,7 +43,12 @@ class ConnectPage extends StatelessWidget {
                       Expanded(
                         child: Padding(
                           padding: EdgeInsets.only(
-                            top: constraints.maxHeight * 158 / 844,
+                            top: math.max(
+                              constraints.maxHeight * 158 / 844,
+                              PageBackButton.topOf(context) +
+                                  PageBackButton.size +
+                                  16,
+                            ),
                             bottom: 16,
                           ),
                           child: headline,
@@ -75,16 +76,7 @@ class ConnectPage extends StatelessWidget {
                   ),
                 ),
                 EdgeRim(state: rim),
-                PositionedDirectional(
-                  top: math.max(0, MediaQuery.paddingOf(context).top - 3),
-                  start: 26,
-                  child: RoundIconButton(
-                    glyph: rtl ? NunuGlyph.arrowRight : NunuGlyph.arrowLeft,
-                    semanticLabel: l10n.back,
-                    onPressed: onBack,
-                    sortKey: const OrdinalSortKey(0),
-                  ),
-                ),
+                PageBackButton(onPressed: onBack),
               ],
             );
           },
