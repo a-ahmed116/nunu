@@ -69,6 +69,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
       night.setLamp(camera.lampBrightness);
       night.setTorch(camera.torchOn);
       _broadcastStatus();
+      emit();
     };
     night.onChange = () {
       _broadcastStatus();
@@ -193,6 +194,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
       _broadcastLevel,
     );
     _cryTimer = clock.periodic(cryTickEvery, _tickCries);
+    unawaited(camera.ensureOpen());
     emit();
   }
 
@@ -273,6 +275,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
   }
 
   bool _canReopenDead() {
+    if (parents.all.isEmpty) return true;
     final now = clock.uptime();
     for (final parent in parents.all) {
       final since = parent.liveSince;
@@ -412,10 +415,11 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
       running: _running,
       watching: parents.connected.length,
       held: parents.length - parents.connected.length,
-      glow: night.state.glowOn,
+      glow: parents.connected.isNotEmpty && night.state.glowOn,
       nightOn: night.state.nightOn,
       torchOn: camera.torchOn,
       lamp: camera.lampOn,
+      cameraOk: camera.cameraOk,
       port: _port,
       babyId: _babyId,
       qr: _qr,

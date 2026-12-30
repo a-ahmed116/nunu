@@ -334,7 +334,7 @@ void main() {
     expect(harness.baby.snapshot.watching, 0);
     harness.clock.elapse(const Duration(minutes: 10));
     await _pump(harness.clock, steps: 4);
-    expect(harness.capture.current, isNull);
+    expect(harness.capture.current, isNotNull);
   });
 
   test('declined full after live is a fault with siren', () async {

@@ -85,6 +85,7 @@ class BabyParents {
     );
     _parents[sessionId] = parent;
     camera.setWatching(isNotEmpty);
+    night.setWatching(isNotEmpty);
     await camera.ensureOpen();
     if (!running() || !contains(sessionId)) return;
     if (handle.left) {
@@ -119,6 +120,7 @@ class BabyParents {
       unawaited(drop(sessionId));
     });
     camera.setWatching(isNotEmpty);
+    night.setWatching(isNotEmpty);
     onChanged();
   }
 
@@ -127,10 +129,7 @@ class BabyParents {
     if (parent == null) return;
     await parent.close();
     camera.setWatching(isNotEmpty);
-    if (isEmpty) {
-      await camera.close();
-      await night.close();
-    }
+    night.setWatching(isNotEmpty);
     await onBusy();
     onChanged();
   }

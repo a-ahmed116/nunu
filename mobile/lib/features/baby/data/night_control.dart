@@ -47,6 +47,7 @@ class NightControl {
   }
 
   var _generation = 0;
+  var _watching = false;
   var _applying = false;
   var _applied = nightIdle;
   var _wish = nightIdle;
@@ -58,6 +59,11 @@ class NightControl {
 
   void setManualNight(bool on) {
     decider.setManualNight(on);
+    _queue();
+  }
+
+  void setWatching(bool watching) {
+    _watching = watching;
     _queue();
   }
 
@@ -92,7 +98,7 @@ class NightControl {
   void _queue() {
     _wish = (
       night: decider.state.nightOn,
-      glow: decider.state.glowOn,
+      glow: _watching && decider.state.glowOn,
       dimmed: _wish.dimmed,
       lamp: _wish.lamp,
     );
@@ -123,7 +129,7 @@ class NightControl {
         _applied = wish;
         _wish = (
           night: decider.state.nightOn,
-          glow: decider.state.glowOn,
+          glow: _watching && decider.state.glowOn,
           dimmed: _wish.dimmed,
           lamp: _wish.lamp,
         );
