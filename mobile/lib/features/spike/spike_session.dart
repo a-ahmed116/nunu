@@ -49,6 +49,11 @@ class SpikeSession extends ChangeNotifier {
   bool _pipAttached = false;
   Completer<void>? _videoSizeWait;
 
+  int get serverPort => _server?.port ?? 0;
+  String? get sessionId => _session;
+  String get parentId => _parentId;
+  SessionClient? get sessionClient => _client;
+
   Future<void> startBaby() async {
     await stop();
     peer = SpikePeer();

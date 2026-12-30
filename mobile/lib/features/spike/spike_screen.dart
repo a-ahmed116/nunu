@@ -8,7 +8,11 @@ import '../../core/l10n/generated/app_localizations.dart';
 import '../../core/router/route_names.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
+import '../session/data/lan_discovery.dart';
+import '../session/domain/nearby_phone.dart';
 import 'spike_session.dart';
+
+const bool nunuAutoloop = bool.fromEnvironment('NUNU_AUTOLOOP');
 
 class SpikeScreen extends StatefulWidget {
   const SpikeScreen({super.key});
@@ -19,16 +23,43 @@ class SpikeScreen extends StatefulWidget {
 
 class _SpikeScreenState extends State<SpikeScreen> {
   late final SpikeSession session = getIt<SpikeSession>();
+  SpikeSession? _baby;
 
   @override
   void initState() {
     super.initState();
     session.addListener(_onSession);
+    if (nunuAutoloop) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _runAutoloop();
+      });
+    }
+  }
+
+  Future<void> _runAutoloop() async {
+    final baby = SpikeSession(getIt<NunuNative>());
+    _baby = baby;
+    await baby.startBaby();
+    if (baby.serverPort == 0) return;
+    await session.startParent();
+    session.setCycleRim(true);
+    final addresses = await localLanAddresses();
+    if (addresses.isEmpty) return;
+    await session.connectTo(
+      NearbyPhone(
+        id: 'autoloop-baby-id',
+        name: 'autoloop',
+        busy: false,
+        addresses: addresses,
+        port: baby.serverPort,
+      ),
+    );
   }
 
   @override
   void dispose() {
     session.removeListener(_onSession);
+    _baby?.stop();
     super.dispose();
   }
 
