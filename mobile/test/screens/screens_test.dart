@@ -197,6 +197,54 @@ final _pages = <_Page>[
     () => _live(_quiet.copyWith(status: LiveStatus.reconnecting)),
     feed: true,
   ),
+  _Page(
+    'LiveCrying',
+    () => _live(_quiet.copyWith(status: LiveStatus.crying, unseenEvents: true)),
+    feed: true,
+  ),
+  _Page(
+    'LiveCleanCrying',
+    () => _live(
+      _quiet.copyWith(status: LiveStatus.crying, controlsVisible: false),
+    ),
+    feed: true,
+  ),
+  _Page(
+    'LiveBattery',
+    () => _live(_quiet.copyWith(battery: 14, batteryLow: true)),
+    feed: true,
+  ),
+  _Page(
+    'LiveNightOff',
+    () => _live(_quiet.copyWith(nightOn: false), roomDim: true),
+    feed: true,
+  ),
+  _Page('Live-en', () => _live(_quiet), locale: const Locale('en'), feed: true),
+  _Page('Live-200', () => _live(_quiet), textScale: 2, feed: true),
+  _Page(
+    'LiveLost-en',
+    () => _live(
+      _quiet.copyWith(
+        status: LiveStatus.lost,
+        alarmOn: true,
+        lastPictureTime: DateTime(2026, 12, 30, 21, 38),
+      ),
+    ),
+    locale: const Locale('en'),
+    feed: true,
+  ),
+  _Page(
+    'LiveLost-200',
+    () => _live(
+      _quiet.copyWith(
+        status: LiveStatus.lost,
+        alarmOn: true,
+        lastPictureTime: DateTime(2026, 12, 30, 21, 38),
+      ),
+    ),
+    textScale: 2,
+    feed: true,
+  ),
   _Page('Role', _role),
   _Page('RoleLight', _role, light: true),
   _Page('RoleEnglish', _role, locale: const Locale('en')),
@@ -541,7 +589,7 @@ const _quiet = LiveState(
   ended: null,
 );
 
-Widget _live(LiveState state) {
+Widget _live(LiveState state, {bool roomDim = false}) {
   return LiveView(
     state: state,
     level: _liveLevel,
@@ -553,6 +601,7 @@ Widget _live(LiveState state) {
     onSheet: () {},
     onClose: () {},
     onStopAlarm: () {},
+    roomDim: roomDim,
   );
 }
 

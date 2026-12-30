@@ -45,10 +45,17 @@ class LiveView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    final scaler = scale > 1.3
+        ? const TextScaler.linear(1.3)
+        : MediaQuery.textScalerOf(context);
     return AlwaysDark(
-      child: Material(
-        color: AppColors.black,
-        child: _LiveScreen(view: this),
+      child: MediaQuery(
+        data: MediaQuery.of(context).copyWith(textScaler: scaler),
+        child: Material(
+          color: AppColors.black,
+          child: _LiveScreen(view: this),
+        ),
       ),
     );
   }
