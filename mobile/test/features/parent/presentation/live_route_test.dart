@@ -13,6 +13,8 @@ import 'package:nunu/features/parent/domain/parent_session_repository.dart';
 import 'package:nunu/features/parent/presentation/bloc/live_bloc.dart';
 import 'package:nunu/features/parent/presentation/screens/live_page.dart';
 import 'package:nunu/features/parent/presentation/screens/live_view.dart';
+import 'package:nunu/features/parent/presentation/bloc/live_event.dart';
+import 'package:nunu/features/parent/presentation/widgets/live_end_sheet.dart';
 import 'package:nunu/features/parent/presentation/widgets/live_pip_content.dart';
 import 'package:nunu/features/role/presentation/screens/role_view.dart';
 import 'package:nunu/features/settings/presentation/screens/settings_view.dart';
@@ -193,6 +195,105 @@ void main() {
     expect(identical(before, after), isTrue);
 
     final bloc = tester.element(find.byType(LivePipContent)).read<LiveBloc>();
+    await tester.runAsync(() => bloc.close());
+  });
+
+  testWidgets('siren while the end question is open shows the stop button', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(780, 2000);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    session.push(phase: ParentPhase.live, link: LinkState.live);
+    final router = createRouter(initialLocation: RouteNames.parentLive);
+    await tester.pumpWidget(
+      BlocProvider.value(
+        value: getIt<SettingsCubit>(),
+        child: MaterialApp.router(
+          locale: const Locale('ar'),
+          theme: AppTheme.dark(),
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          routerConfig: router,
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+
+    tester.element(find.byType(LiveView)).read<LiveBloc>().add(
+      const LiveEvent.endPressed(),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(LiveEndSheet), findsOneWidget);
+
+    session.push(phase: ParentPhase.live, link: LinkState.lost, siren: true);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('إيقاف الإنذار'), findsOneWidget);
+    expect(find.byType(LiveEndSheet), findsNothing);
+    expect(find.text('إنهاء المراقبة؟'), findsNothing);
+
+    final bloc = tester.element(find.byType(LiveView)).read<LiveBloc>();
+    await tester.runAsync(() => bloc.close());
+  });
+
+  testWidgets('after stop alarm the end question opens during a fault', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(780, 2000);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    session.push(phase: ParentPhase.live, link: LinkState.live);
+    final router = createRouter(initialLocation: RouteNames.parentLive);
+    await tester.pumpWidget(
+      BlocProvider.value(
+        value: getIt<SettingsCubit>(),
+        child: MaterialApp.router(
+          locale: const Locale('ar'),
+          theme: AppTheme.dark(),
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          routerConfig: router,
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+
+    session.push(phase: ParentPhase.live, link: LinkState.lost, siren: true);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+    await tester.tap(find.text('إيقاف الإنذار'));
+    await tester.pump();
+    session.push(phase: ParentPhase.live, link: LinkState.lost, siren: false);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(find.text('إيقاف الإنذار'), findsNothing);
+
+    await tester.tap(find.bySemanticsLabel('إغلاق'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(LiveEndSheet), findsOneWidget);
+    expect(find.text('إنهاء المراقبة؟'), findsOneWidget);
+    expect(find.text('إيقاف الإنذار'), findsNothing);
+
+    final bloc = tester.element(find.byType(LiveView)).read<LiveBloc>();
     await tester.runAsync(() => bloc.close());
   });
 }
