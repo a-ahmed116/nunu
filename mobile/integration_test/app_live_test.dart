@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:nunu/app.dart';
 import 'package:nunu/core/di/injection.dart';
@@ -169,9 +168,8 @@ void main() {
       _step('sound off and on');
 
       if (parent.snapshot.torch == TorchState.none) {
-        final flash = tester.widgetList<dynamic>(find.bySemanticsLabel('Flashlight'));
         expect(parent.snapshot.torch, TorchState.none);
-        _step('flash dimmed torch=${parent.snapshot.torch} widgets=${flash.length}');
+        _step('flash dimmed torch=${parent.snapshot.torch}');
       } else {
         final flashWas = parent.snapshot.torch;
         await _tapSemantics(tester, 'Flashlight', 'الفلاش');
