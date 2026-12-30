@@ -10,19 +10,18 @@ import 'baby_state.dart';
 const Duration babyDimAfter = Duration(seconds: 30);
 const Duration babyShiftEvery = Duration(minutes: 2);
 const Duration babyStartRetry = Duration(seconds: 3);
+const _shifts = [(0, 0), (4, 0), (0, 4), (-4, 0), (0, -4)];
 
 class BabyBloc extends Bloc<BabyEvent, BabyState> {
-  BabyBloc({
-    required this.session,
-    required this.clock,
-  }) : super(
-          const BabyState(
-            phase: BabyPhase.waiting,
-            watcherCount: 0,
-            timer: Duration.zero,
-            glow: false,
-          ),
-        ) {
+  BabyBloc({required this.session, required this.clock})
+    : super(
+        const BabyState(
+          phase: BabyPhase.waiting,
+          watcherCount: 0,
+          timer: Duration.zero,
+          glow: false,
+        ),
+      ) {
     on<BabyStarted>(_onStarted);
     on<BabyQrShown>(_onQrShown);
     on<BabyQrHidden>(_onQrHidden);
@@ -145,14 +144,14 @@ class BabyBloc extends Bloc<BabyEvent, BabyState> {
             : clock.uptime() - _liveSince!,
         glow: snap.glow,
         qr: snap.qr,
-        dimX: phase == BabyPhase.dim ? _shiftX() : 0,
-        dimY: phase == BabyPhase.dim ? _shiftY() : 0,
+        dimX: phase == BabyPhase.dim ? _shifts[_shiftStep].$1 : 0,
+        dimY: phase == BabyPhase.dim ? _shifts[_shiftStep].$2 : 0,
       ),
     );
   }
 
   BabyPhase _phase(BabySessionSnapshot snap, bool watching) {
-    if (snap.startFault == 'media') return BabyPhase.blocked;
+    if (snap.startFault == BabyStartFault.media) return BabyPhase.blocked;
     if (watching) return _dimmed ? BabyPhase.dim : BabyPhase.live;
     if (_qr && snap.running) return BabyPhase.qr;
     return BabyPhase.waiting;
@@ -168,20 +167,11 @@ class BabyBloc extends Bloc<BabyEvent, BabyState> {
 
   void _armShift() {
     _shift?.cancel();
-    _shift = clock.periodic(babyShiftEvery, () => add(const BabyEvent.shiftDue()));
+    _shift = clock.periodic(
+      babyShiftEvery,
+      () => add(const BabyEvent.shiftDue()),
+    );
   }
-
-  int _shiftX() => switch (_shiftStep) {
-        1 => 4,
-        3 => -4,
-        _ => 0,
-      };
-
-  int _shiftY() => switch (_shiftStep) {
-        2 => 4,
-        4 => -4,
-        _ => 0,
-      };
 
   void _stopLiveTimers() {
     _dim?.cancel();

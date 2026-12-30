@@ -9,6 +9,7 @@ import '../../session/domain/discovery_repository.dart';
 import '../../session/domain/peer_media_factory.dart';
 import '../../session/domain/peer_message.dart';
 import '../../session/domain/session_message.dart';
+import '../../session/domain/torch_state.dart';
 import '../domain/baby_session_repository.dart';
 import '../domain/cry_judge.dart';
 import '../domain/scene_quiet.dart';
@@ -35,11 +36,11 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     required this.cryPlatform,
     SessionServerFactory? serverFactory,
     MediaAllowed? mediaAllowed,
-  })  : serverFactory =
-            serverFactory ?? ((name) => SessionServer(deviceName: name)),
-        mediaAllowed = mediaAllowed ?? _alwaysAllowed,
-        _scene = SceneQuiet(clock),
-        camera = BabyCamera(clock: clock, capture: capture, native: native) {
+  }) : serverFactory =
+           serverFactory ?? ((name) => SessionServer(deviceName: name)),
+       mediaAllowed = mediaAllowed ?? _alwaysAllowed,
+       _scene = SceneQuiet(clock),
+       camera = BabyCamera(clock: clock, capture: capture, native: native) {
     babyEvents = BabyEvents(clock: clock, scene: _scene);
     night = NightControl(clock: clock, native: native, camera: camera);
     parents = BabyParents(
@@ -52,15 +53,10 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
       serverOf: () => _server,
       streamOf: () => capture.current?.stream,
       running: () => _running,
-      batteryOf: () => _battery,
-      chargingOf: () => _charging,
-      autoNightOf: () => _autoNight,
-      onAutoNight: (value) => _autoNight = value,
-      onTorch: _setTorch,
       onChanged: emit,
       onBusy: _setBusy,
-      cameraOk: _cameraOk,
-      micOk: _micOk,
+      onCommand: _onCommand,
+      buildStatus: _buildStatus,
     );
     camera.onVideoSwapped = _replaceVideo;
     camera.onReopened = _relinkParents;
@@ -106,7 +102,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
   String _name = 'Nunu';
   String _qr = '';
   int _port = 0;
-  String? _startFault;
+  BabyStartFault? _startFault;
   bool? _busyNow;
 
   static Future<bool> _alwaysAllowed() async => true;
@@ -122,7 +118,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     if (_running) return;
     final generation = ++_generation;
     if (!await mediaAllowed()) {
-      _startFault = 'media';
+      _startFault = BabyStartFault.media;
       emit();
       return;
     }
@@ -134,7 +130,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     try {
       await _startBody(generation);
     } catch (_) {
-      _startFault = 'start';
+      _startFault = BabyStartFault.start;
       _running = false;
       await _releaseAll();
       emit();
@@ -180,8 +176,10 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     );
     if (!await _stillStarting(generation)) return;
     _statusTimer = clock.periodic(statusEvery, _broadcastStatus);
-    _levelTimer =
-        clock.periodic(const Duration(milliseconds: 200), _broadcastLevel);
+    _levelTimer = clock.periodic(
+      const Duration(milliseconds: 200),
+      _broadcastLevel,
+    );
     _cryTimer = clock.periodic(cryTickEvery, _tickCries);
     emit();
   }
@@ -264,6 +262,33 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     if (camera.micOk) return true;
     if (capture.current == null) return false;
     return !_settled(parent);
+  }
+
+  PeerMessage _buildStatus(BabyParent parent, bool crying) =>
+      PeerMessage.status(
+        battery: _battery,
+        charging: _charging,
+        camera: _cameraOk(parent),
+        mic: _micOk(parent),
+        torch: !camera.torchAvailable
+            ? TorchState.none
+            : (camera.torchOn ? TorchState.on : TorchState.off),
+        night: night.state.nightOn,
+        nightAuto: _autoNight,
+        crying: crying,
+      );
+
+  void _onCommand(BabyParent parent, PeerMessage message) {
+    if (message is SettingsMessage) {
+      parent.cry.sensitivity = message.cry;
+      parent.motion.sensitivity = message.move;
+      _autoNight = message.autoNight;
+      night.setAutoNight(message.autoNight);
+    } else if (message is TorchMessage) {
+      unawaited(_setTorch(message.on));
+    } else if (message is NightMessage) {
+      night.setManualNight(message.on);
+    }
   }
 
   Future<void> _refreshQr() async {

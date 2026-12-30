@@ -4,7 +4,6 @@ import '../../../core/time/clock.dart';
 import '../../session/data/session_server.dart';
 import '../../session/domain/peer_media_factory.dart';
 import '../../session/domain/peer_message.dart';
-import '../../session/domain/torch_state.dart';
 import '../domain/cry_judge.dart';
 import '../domain/scene_quiet.dart';
 import 'baby_camera.dart';
@@ -22,15 +21,10 @@ class BabyParents {
     required this.serverOf,
     required this.streamOf,
     required this.running,
-    required this.batteryOf,
-    required this.chargingOf,
-    required this.autoNightOf,
-    required this.onAutoNight,
-    required this.onTorch,
     required this.onChanged,
     required this.onBusy,
-    required this.cameraOk,
-    required this.micOk,
+    required this.onCommand,
+    required this.buildStatus,
   });
 
   final Clock clock;
@@ -42,15 +36,10 @@ class BabyParents {
   final SessionServer? Function() serverOf;
   final Object? Function() streamOf;
   final bool Function() running;
-  final double? Function() batteryOf;
-  final bool Function() chargingOf;
-  final bool Function() autoNightOf;
-  final void Function(bool value) onAutoNight;
-  final Future<void> Function(bool on) onTorch;
   final void Function() onChanged;
   final Future<void> Function() onBusy;
-  final bool Function(BabyParent parent) cameraOk;
-  final bool Function(BabyParent parent) micOk;
+  final void Function(BabyParent parent, PeerMessage message) onCommand;
+  final PeerMessage Function(BabyParent parent, bool crying) buildStatus;
 
   final _parents = <String, BabyParent>{};
 
@@ -91,19 +80,8 @@ class BabyParents {
       sendSignal: (client, message) async {
         await serverOf()?.send(client, message);
       },
-      onCommand: (command) => _onCommand(_parents[sessionId]!, command),
-      buildStatus: (crying) => PeerMessage.status(
-        battery: batteryOf(),
-        charging: chargingOf(),
-        camera: cameraOk(created),
-        mic: micOk(created),
-        torch: !camera.torchAvailable
-            ? TorchState.none
-            : (camera.torchOn ? TorchState.on : TorchState.off),
-        night: night.state.nightOn,
-        nightAuto: autoNightOf(),
-        crying: crying,
-      ),
+      onCommand: (command) => onCommand(_parents[sessionId]!, command),
+      buildStatus: (crying) => buildStatus(created, crying),
     );
     _parents[sessionId] = parent;
     camera.setWatching(isNotEmpty);
@@ -162,18 +140,5 @@ class BabyParents {
       await parent.close();
     }
     _parents.clear();
-  }
-
-  void _onCommand(BabyParent parent, PeerMessage message) {
-    if (message is SettingsMessage) {
-      parent.cry.sensitivity = message.cry;
-      parent.motion.sensitivity = message.move;
-      onAutoNight(message.autoNight);
-      night.setAutoNight(message.autoNight);
-    } else if (message is TorchMessage) {
-      unawaited(onTorch(message.on));
-    } else if (message is NightMessage) {
-      night.setManualNight(message.on);
-    }
   }
 }

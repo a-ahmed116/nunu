@@ -1,7 +1,4 @@
-import 'dart:async';
-
 import 'package:bloc_test/bloc_test.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nunu/features/parent/domain/parent_session_repository.dart';
 import 'package:nunu/features/parent/presentation/bloc/find_phone_bloc.dart';
@@ -9,9 +6,9 @@ import 'package:nunu/features/parent/presentation/bloc/find_phone_event.dart';
 import 'package:nunu/features/parent/presentation/bloc/find_phone_state.dart';
 import 'package:nunu/features/session/domain/discovery_fault.dart';
 import 'package:nunu/features/session/domain/join_target.dart';
-import 'package:nunu/features/session/domain/link_state.dart';
 import 'package:nunu/features/session/domain/nearby_phone.dart';
 
+import '../../../../parent_session_fake.dart';
 import '../../../../session_fakes.dart';
 
 const _phone = NearbyPhone(
@@ -23,11 +20,11 @@ const _phone = NearbyPhone(
 );
 
 void main() {
-  late _FakeSession session;
+  late FakeParentSession session;
   late FakeDiscovery discovery;
 
   setUp(() {
-    session = _FakeSession();
+    session = FakeParentSession();
     discovery = FakeDiscovery();
   });
 
@@ -146,105 +143,4 @@ void main() {
       const FindPhoneState.connecting(phone: _phone),
     ],
   );
-}
-
-class _FakeSession implements ParentSessionRepository {
-  final _snapshots = StreamController<ParentSessionSnapshot>.broadcast();
-  final phonesNow = StreamController<List<NearbyPhone>>.broadcast();
-  ParentSessionSnapshot _snapshot = ParentSessionSnapshot.idle;
-  var failConnect = false;
-  ParentEndReason? failReason;
-  var ended = 0;
-  var finds = 0;
-  var connects = 0;
-  final _level = ValueNotifier<double>(0);
-
-  void setPhase(ParentPhase phase, {ParentEndReason? reason}) {
-    _snapshot = ParentSessionSnapshot(
-      phase: phase,
-      link: phase == ParentPhase.live ? LinkState.live : LinkState.connecting,
-      endReason: reason,
-      faults: const [],
-      sirenNeeded: false,
-      crying: false,
-      battery: null,
-      charging: false,
-      torch: _snapshot.torch,
-      nightOn: false,
-      nightAuto: true,
-      soundOn: true,
-      timer: Duration.zero,
-      events: const [],
-      minutes: const [],
-      sessionId: null,
-      remoteStream: null,
-    );
-    _snapshots.add(_snapshot);
-  }
-
-  @override
-  Stream<ParentSessionSnapshot> get snapshots => _snapshots.stream;
-
-  @override
-  ParentSessionSnapshot get snapshot => _snapshot;
-
-  @override
-  ValueListenable<double> get level => _level;
-
-  @override
-  Stream<List<NearbyPhone>> get phones => phonesNow.stream;
-
-  @override
-  Future<void> startFind() async {
-    finds += 1;
-  }
-
-  @override
-  Future<void> stopFind() async {}
-
-  @override
-  Future<void> connect(NearbyPhone phone) async {
-    connects += 1;
-    if (failReason != null) {
-      setPhase(ParentPhase.ended, reason: failReason);
-      return;
-    }
-    setPhase(failConnect ? ParentPhase.unreachable : ParentPhase.connecting);
-  }
-
-  @override
-  Future<void> setTorch(bool on) async {}
-
-  @override
-  Future<void> setNight(bool on) async {}
-
-  @override
-  Future<void> setSound(bool on) async {}
-
-  @override
-  Future<void> applySettings() async {}
-
-  @override
-  Future<void> stopAlarm() async {}
-
-  @override
-  Future<void> attachWindow({
-    required String remoteTrackId,
-    required bool autoEnter,
-    required int width,
-    required int height,
-  }) async {}
-
-  @override
-  Future<void> setWindowRimLost(bool lost) async {}
-
-  @override
-  void setAppInFront(bool inFront) {}
-
-  @override
-  Future<void> end() async {
-    ended += 1;
-    if (!_snapshots.isClosed) await _snapshots.close();
-    if (!phonesNow.isClosed) await phonesNow.close();
-  }
 }

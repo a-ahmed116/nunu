@@ -11,10 +11,7 @@ import 'live_event.dart';
 import 'live_state.dart';
 
 class LiveBloc extends Bloc<LiveEvent, LiveState> {
-  LiveBloc({
-    required this.session,
-    required this.clock,
-  }) : super(_blank()) {
+  LiveBloc({required this.session, required this.clock}) : super(_blank()) {
     on<LiveStarted>(_onStarted);
     on<LivePictureTapped>(_onPicture);
     on<LiveSoundToggled>(_onSound);
@@ -31,30 +28,25 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
   final ParentSessionRepository session;
   final Clock clock;
   StreamSubscription<ParentSessionSnapshot>? _snapshots;
-  var _controlsVisible = true;
-  var _overlay = LiveOverlay.none;
-  var _unseen = false;
   int? _seenEventId;
-  DateTime? _lastPicture;
-  var _faultActive = false;
 
   static LiveState _blank() => const LiveState(
-        status: LiveStatus.quiet,
-        timer: Duration.zero,
-        battery: null,
-        batteryLow: false,
-        soundOn: true,
-        torch: TorchState.none,
-        nightOn: false,
-        controlsVisible: true,
-        unseenEvents: false,
-        log: LiveLog(minutes: [], events: []),
-        overlay: LiveOverlay.none,
-        alarmOn: false,
-        lastPictureTime: null,
-        inWindow: false,
-        ended: null,
-      );
+    status: LiveStatus.quiet,
+    timer: Duration.zero,
+    battery: null,
+    batteryLow: false,
+    soundOn: true,
+    torch: TorchState.none,
+    nightOn: false,
+    controlsVisible: true,
+    unseenEvents: false,
+    log: LiveLog(minutes: [], events: []),
+    overlay: LiveOverlay.none,
+    alarmOn: false,
+    lastPictureTime: null,
+    inWindow: false,
+    ended: null,
+  );
 
   Future<void> _onStarted(LiveStarted event, Emitter<LiveState> emit) async {
     await _snapshots?.cancel();
@@ -66,8 +58,7 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
 
   void _onPicture(LivePictureTapped event, Emitter<LiveState> emit) {
     if (state.alarmOn) return;
-    _controlsVisible = !_controlsVisible;
-    emit(state.copyWith(controlsVisible: _controlsVisible));
+    emit(state.copyWith(controlsVisible: !state.controlsVisible));
   }
 
   Future<void> _onSound(LiveSoundToggled event, Emitter<LiveState> emit) async {
@@ -84,34 +75,27 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
   }
 
   void _onSheet(LiveSheetOpened event, Emitter<LiveState> emit) {
-    _overlay = LiveOverlay.sheet;
-    _unseen = false;
     _seenEventId = _lastEventId(session.snapshot);
-    emit(state.copyWith(overlay: _overlay, unseenEvents: false));
+    emit(state.copyWith(overlay: LiveOverlay.sheet, unseenEvents: false));
   }
 
   void _onEndPressed(LiveEndPressed event, Emitter<LiveState> emit) {
-    _overlay = LiveOverlay.confirm;
-    emit(state.copyWith(overlay: _overlay));
+    emit(state.copyWith(overlay: LiveOverlay.confirm));
   }
 
   Future<void> _onEndConfirmed(
     LiveEndConfirmed event,
     Emitter<LiveState> emit,
   ) async {
-    _overlay = LiveOverlay.none;
+    emit(state.copyWith(overlay: LiveOverlay.none));
     await session.end();
   }
 
   void _onKeep(LiveKeepWatching event, Emitter<LiveState> emit) {
-    _overlay = LiveOverlay.none;
-    emit(state.copyWith(overlay: _overlay));
+    emit(state.copyWith(overlay: LiveOverlay.none));
   }
 
-  Future<void> _onAlarm(
-    LiveAlarmStopped event,
-    Emitter<LiveState> emit,
-  ) async {
+  Future<void> _onAlarm(LiveAlarmStopped event, Emitter<LiveState> emit) async {
     await session.stopAlarm();
   }
 
@@ -120,38 +104,36 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
   }
 
   void _apply(ParentSessionSnapshot snap, Emitter<LiveState> emit) {
-    if (snap.link == LinkState.live &&
-        !snap.faults.contains(FaultKind.camera)) {
-      _lastPicture = clock.now();
-    }
-    final lastId = _lastEventId(snap);
-    if (lastId != null &&
-        lastId != _seenEventId &&
-        _overlay != LiveOverlay.sheet) {
-      _unseen = true;
-    }
     final status = _status(snap);
-    final faultNow = snap.sirenNeeded ||
+    final faultNow =
+        snap.sirenNeeded ||
         status == LiveStatus.lost ||
         status == LiveStatus.cameraStopped ||
         status == LiveStatus.microphoneStopped;
-    if (faultNow && !_faultActive) {
-      _controlsVisible = true;
+    final faultWas =
+        state.alarmOn ||
+        state.status == LiveStatus.lost ||
+        state.status == LiveStatus.cameraStopped ||
+        state.status == LiveStatus.microphoneStopped;
+    final lastId = _lastEventId(snap);
+    var unseen = state.unseenEvents;
+    if (lastId != null &&
+        lastId != _seenEventId &&
+        state.overlay != LiveOverlay.sheet) {
+      unseen = true;
     }
-    _faultActive = faultNow;
     emit(
       LiveState(
         status: status,
         timer: snap.timer,
         battery: snap.battery == null ? null : snap.battery! * 100,
-        batteryLow: snap.battery != null &&
-            snap.battery! <= 0.2 &&
-            !snap.charging,
+        batteryLow:
+            snap.battery != null && snap.battery! <= 0.2 && !snap.charging,
         soundOn: snap.soundOn,
         torch: snap.torch,
         nightOn: snap.nightOn,
-        controlsVisible: _controlsVisible,
-        unseenEvents: _unseen,
+        controlsVisible: faultNow && !faultWas ? true : state.controlsVisible,
+        unseenEvents: unseen,
         log: LiveLog(
           minutes: [
             for (final minute in snap.minutes)
@@ -159,9 +141,13 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
           ],
           events: snap.events,
         ),
-        overlay: _overlay,
+        overlay: state.overlay,
         alarmOn: snap.sirenNeeded,
-        lastPictureTime: _lastPicture,
+        lastPictureTime:
+            snap.link == LinkState.live &&
+                !snap.faults.contains(FaultKind.camera)
+            ? clock.now()
+            : state.lastPictureTime,
         inWindow: false,
         ended: snap.phase == ParentPhase.ended ? snap.endReason : null,
       ),

@@ -1,3 +1,5 @@
+enum BabyStartFault { media, start }
+
 class BabySessionSnapshot {
   const BabySessionSnapshot({
     required this.running,
@@ -21,7 +23,7 @@ class BabySessionSnapshot {
   final int port;
   final String babyId;
   final String qr;
-  final String? startFault;
+  final BabyStartFault? startFault;
 
   static const idle = BabySessionSnapshot(
     running: false,

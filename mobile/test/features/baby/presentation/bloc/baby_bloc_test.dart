@@ -38,7 +38,7 @@ void main() {
     'media refusal shows blocked',
     build: () => BabyBloc(session: session, clock: clock),
     act: (bloc) async {
-      session.fault = 'media';
+      session.fault = BabyStartFault.media;
       bloc.add(const BabyEvent.started());
     },
     expect: () => [
@@ -98,7 +98,7 @@ void main() {
 class _FakeBaby implements BabySessionRepository {
   final _snapshots = StreamController<BabySessionSnapshot>.broadcast();
   BabySessionSnapshot _snapshot = BabySessionSnapshot.idle;
-  String? fault;
+  BabyStartFault? fault;
   var ended = 0;
   var starts = 0;
   var failStarts = 0;
