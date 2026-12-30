@@ -25,10 +25,23 @@ func loadMono16(_ path: String) -> [Int16] {
   return out
 }
 
-func pcmBuffer(_ samples: ArraySlice<Int16>, rate: Double) -> AVAudioPCMBuffer {
-  let format = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: rate, channels: 1, interleaved: true)!
-  let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count))!
-  buffer.frameLength = AVAudioFrameCount(samples.count)
+func upsampleStereo48(_ mono16: [Int16]) -> [Int16] {
+  var out = [Int16]()
+  out.reserveCapacity(mono16.count * 6)
+  for sample in mono16 {
+    for _ in 0..<3 {
+      out.append(sample)
+      out.append(sample)
+    }
+  }
+  return out
+}
+
+func pcmBuffer(_ samples: ArraySlice<Int16>, rate: Double, channels: AVAudioChannelCount) -> AVAudioPCMBuffer {
+  let format = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: rate, channels: channels, interleaved: true)!
+  let frames = samples.count / Int(channels)
+  let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames))!
+  buffer.frameLength = AVAudioFrameCount(frames)
   var i = 0
   for sample in samples {
     buffer.int16ChannelData![0][i] = sample
@@ -37,8 +50,9 @@ func pcmBuffer(_ samples: ArraySlice<Int16>, rate: Double) -> AVAudioPCMBuffer {
   return buffer
 }
 
-func scores(for path: String) -> [Double] {
-  let samples = loadMono16(path)
+func scores(for path: String, rate: Double, channels: Int) -> [Double] {
+  let mono = loadMono16(path)
+  let samples = rate == 48000 ? upsampleStereo48(mono) : mono
   var found: [Double] = []
   let lock = NSLock()
   let session = MicSession { event in
@@ -51,11 +65,12 @@ func scores(for path: String) -> [Double] {
   }
   session.start()
   Thread.sleep(forTimeInterval: 0.4)
-  let chunk = 160
+  let chunkFrames = Int(rate / 100)
+  let chunk = chunkFrames * channels
   var offset = 0
   while offset < samples.count {
     let end = min(offset + chunk, samples.count)
-    session.offer(pcmBuffer(samples[offset..<end], rate: 16000))
+    session.offer(pcmBuffer(samples[offset..<end], rate: rate, channels: AVAudioChannelCount(channels)))
     offset = end
     Thread.sleep(forTimeInterval: 0.01)
   }
@@ -66,22 +81,25 @@ func scores(for path: String) -> [Double] {
   return found
 }
 
+func check(_ title: String, cry: [Double], speech: [Double]) {
+  if cry.isEmpty { fail("no \(title) cry scores") }
+  if speech.isEmpty { fail("no \(title) speech scores") }
+  let cryMax = cry.max() ?? 0
+  let speechMax = speech.max() ?? 0
+  print("\(title) cry scores: \(cry)")
+  print("\(title) speech scores: \(speech)")
+  print("\(title) cry max \(cryMax) speech max \(speechMax)")
+  if cryMax < 0.40 { fail("\(title) cry max \(cryMax) below 0.40") }
+  if speechMax >= 0.40 { fail("\(title) speech max \(speechMax) not below 0.40") }
+}
+
 @main
 enum NunuCryCheck {
   static func main() {
     let args = CommandLine.arguments
     if args.count < 3 { fail("usage: nunu_cry_check cry.wav speech.wav") }
-    let cry = scores(for: args[1])
-    let other = scores(for: args[2])
-    if cry.isEmpty { fail("no cry scores") }
-    if other.isEmpty { fail("no speech scores") }
-    let cryMax = cry.max() ?? 0
-    let otherMax = other.max() ?? 0
-    print("cry scores: \(cry)")
-    print("speech scores: \(other)")
-    print("cry max \(cryMax) speech max \(otherMax)")
-    if cryMax < 0.40 { fail("cry max \(cryMax) below 0.40") }
-    if otherMax >= 0.40 { fail("speech max \(otherMax) not below 0.40") }
+    check("16 kHz", cry: scores(for: args[1], rate: 16000, channels: 1), speech: scores(for: args[2], rate: 16000, channels: 1))
+    check("48 kHz stereo", cry: scores(for: args[1], rate: 48000, channels: 2), speech: scores(for: args[2], rate: 48000, channels: 2))
     print("soundanalysis cry above threshold, speech below")
   }
 }
