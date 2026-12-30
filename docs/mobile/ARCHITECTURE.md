@@ -188,7 +188,7 @@ Layers when on:
 
 1. **Longer exposure.** 10 fps so the camera can keep the shutter open longer.
    - iPhone: `lockForConfiguration`, set `activeVideoMinFrameDuration` and `activeVideoMaxFrameDuration` to 1/10 s when the active format allows it, and `automaticallyEnablesLowLightBoostWhenAvailable` when supported. Restore on exit. The plugin sets frame duration only when capture starts, so later changes hold. **checked**
-   - Android: `flutter_webrtc` has no public way to change the frame rate of a running camera. **checked** Open a new video track at 10 fps, `replaceTrack` on every sender, attach the processor to the new track, then stop the old one. If the phone refuses two camera users at once, stop the old track first; the short gap must not raise a camera fault.
+   - Android: `setNightExposure` changes the running camera to 10 fps on the same track. `false` means the camera stays at 24 fps and night processing goes on.
 2. **Frame processor**, before encoding, black and white:
    - temporal smoothing on luma: `out = prev + a × (cur − prev)`, `a` = 0.25 when the difference is under 12, rising linearly to 1.0 at 40;
    - levels: black point = 2nd percentile, gain = clamp(90 / mean, 1, 6) changing by at most 5% a frame, then gamma 1/1.4;
@@ -278,7 +278,6 @@ abstract interface class NunuNative {
   Future<void> stopService();
 
   Future<void> startAnalysis({required String videoTrackId, required String audioTrackId});
-  Future<void> moveAnalysisToVideoTrack(String videoTrackId);
   Future<void> stopAnalysis();
   Future<void> setNightProcessing(bool enabled);
   Future<bool> setNightExposure(bool enabled);
@@ -293,7 +292,7 @@ abstract interface class NunuNative {
 }
 ```
 
-`setNightExposure` returns false on Android, which tells the Dart side to use the new-track way. `setScreenBrightness(null)` returns control to the system. Both screen calls must be undone when `/baby` or Live closes, also after an error.
+`setNightExposure(true)` changes the running camera to 10 fps on the same track. `setNightExposure(false)` leaves the camera at 24 fps and night processing goes on. `setScreenBrightness(null)` returns control to the system. Both screen calls must be undone when `/baby` or Live closes, also after an error.
 
 Torch uses `flutter_webrtc` directly: `track.hasTorch()`, `track.setTorch(bool)`.
 
