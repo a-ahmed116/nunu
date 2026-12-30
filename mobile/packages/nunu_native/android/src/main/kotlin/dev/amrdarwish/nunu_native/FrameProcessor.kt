@@ -8,7 +8,6 @@ import com.cloudwebrtc.webrtc.video.LocalVideoTrack
 import org.webrtc.JavaI420Buffer
 import org.webrtc.VideoFrame
 import java.nio.ByteBuffer
-import java.util.concurrent.atomic.AtomicBoolean
 
 class FrameProcessor(
     private val emitEvent: (Map<String, Any?>) -> Unit,
@@ -19,23 +18,24 @@ class FrameProcessor(
 
     private val main = Handler(Looper.getMainLooper())
     private val pipeline = NightPipeline()
-    private val busy = AtomicBoolean(false)
     private val motion = IntArray(AnalysisNumbers.MOTION_PIXELS)
     private val prevMotion = IntArray(AnalysisNumbers.MOTION_PIXELS)
     private var yCopy = ByteArray(0)
     private var yOut = ByteArray(0)
-    private var chroma = ByteArray(0)
+    private var chromaRow = ByteArray(0)
     private var hasMotion = false
     private var lastLumaAt = 0L
     private var lastMotionAt = 0L
     @Volatile private var lastFrameAt = 0L
-    @Volatile private var night = false
+    @Volatile private var nightWanted = false
+    @Volatile private var resetNight = false
     @Volatile private var running = false
     @Volatile private var stoppedSent = false
     @Volatile var skipTemporalVisible: Boolean = false
         private set
+    @Volatile var frameErrors: Int = 0
+        private set
     private var track: LocalVideoTrack? = null
-    private var trackId: String? = null
     private val watch = object : Runnable {
         override fun run() {
             if (!running) return
@@ -50,50 +50,46 @@ class FrameProcessor(
         }
     }
 
-    fun start(videoTrackId: String) {
-        stop()
-        val found = localVideoTrack(videoTrackId) ?: return
+    fun start(videoTrackId: String): Boolean {
+        val found = localVideoTrack(videoTrackId) ?: return false
+        detach()
         track = found
-        trackId = videoTrackId
         running = true
         lastFrameAt = SystemClock.elapsedRealtime()
         stoppedSent = false
+        hasMotion = false
         found.addProcessor(this)
         main.removeCallbacks(watch)
         main.postDelayed(watch, 500)
+        return true
     }
 
-    fun moveTo(videoTrackId: String) {
+    fun moveTo(videoTrackId: String): Boolean {
+        val found = localVideoTrack(videoTrackId) ?: return false
         val current = track
         if (current != null) {
             current.removeProcessor(this)
         }
-        val found = localVideoTrack(videoTrackId) ?: return
         track = found
-        trackId = videoTrackId
         running = true
         lastFrameAt = SystemClock.elapsedRealtime()
         stoppedSent = false
+        hasMotion = false
         found.addProcessor(this)
+        return true
     }
 
     fun setNight(enabled: Boolean) {
-        night = enabled
-        if (!enabled) {
-            waitIdle()
-            pipeline.reset()
-            skipTemporalVisible = false
-        }
+        nightWanted = enabled
+        if (!enabled) resetNight = true
     }
 
     fun stop() {
         running = false
-        night = false
+        nightWanted = false
+        resetNight = false
         main.removeCallbacks(watch)
-        track?.removeProcessor(this)
-        track = null
-        trackId = null
-        waitIdle()
+        detach()
         pipeline.reset()
         hasMotion = false
         skipTemporalVisible = false
@@ -102,41 +98,61 @@ class FrameProcessor(
     }
 
     override fun onFrame(frame: VideoFrame): VideoFrame {
-        if (!running) return frame
-        lastFrameAt = SystemClock.elapsedRealtime()
-        stoppedSent = false
-        if (!busy.compareAndSet(false, true)) return frame
-        try {
-            val src = frame.buffer.toI420() ?: return frame
-            try {
-                val width = src.width
-                val height = src.height
-                val chromaWidth = (width + 1) / 2
-                val chromaHeight = (height + 1) / 2
-                ensure(width, height, src.strideY, src.strideU, chromaHeight)
-                copyY(src.dataY, src.strideY, width, height, yCopy)
-                measure(width, height)
-                if (!night) return frame
-                val started = SystemClock.elapsedRealtime()
-                pipeline.process(yCopy, width, height, width, yOut, width)
-                pipeline.noteDuration(SystemClock.elapsedRealtime() - started)
-                skipTemporalVisible = pipeline.skipTemporal
-                val dst = JavaI420Buffer.allocate(width, height)
-                writeY(yOut, width, height, dst.dataY, dst.strideY)
-                fillChroma(dst.dataU, dst.strideU, chromaWidth, chromaHeight)
-                fillChroma(dst.dataV, dst.strideV, chromaWidth, chromaHeight)
-                return VideoFrame(dst, frame.rotation, frame.timestampNs)
-            } finally {
-                src.release()
-            }
-        } finally {
-            busy.set(false)
+        return try {
+            processFrame(frame)
+        } catch (_: Throwable) {
+            frameErrors += 1
+            emit(mapOf("type" to "frameError", "count" to frameErrors))
+            frame
         }
     }
 
-    private fun measure(width: Int, height: Int) {
+    private fun processFrame(frame: VideoFrame): VideoFrame {
+        if (!running) return frame
+        lastFrameAt = SystemClock.elapsedRealtime()
+        stoppedSent = false
+        if (resetNight) {
+            pipeline.reset()
+            skipTemporalVisible = false
+            resetNight = false
+        }
+        val night = nightWanted
         val now = SystemClock.elapsedRealtime()
-        if (now - lastLumaAt >= AnalysisNumbers.LUMA_INTERVAL_MS) {
+        val lumaDue = now - lastLumaAt >= AnalysisNumbers.LUMA_INTERVAL_MS
+        val motionDue = now - lastMotionAt >= AnalysisNumbers.MOTION_INTERVAL_MS
+        if (!night && !lumaDue && !motionDue) return frame
+        val src = frame.buffer.toI420() ?: return frame
+        try {
+            val width = src.width
+            val height = src.height
+            val chromaWidth = (width + 1) / 2
+            val chromaHeight = (height + 1) / 2
+            ensure(width, height, chromaWidth)
+            copyY(src.dataY, src.strideY, width, height, yCopy)
+            measure(width, height, now, lumaDue, motionDue)
+            if (!night) return frame
+            val started = SystemClock.elapsedRealtime()
+            pipeline.process(yCopy, width, height, width, yOut, width)
+            pipeline.noteDuration(SystemClock.elapsedRealtime() - started)
+            skipTemporalVisible = pipeline.skipTemporal
+            val dst = JavaI420Buffer.allocate(width, height)
+            writeY(yOut, width, height, dst.dataY, dst.strideY)
+            fillChroma(dst.dataU, dst.strideU, chromaWidth, chromaHeight)
+            fillChroma(dst.dataV, dst.strideV, chromaWidth, chromaHeight)
+            return VideoFrame(dst, frame.rotation, frame.timestampNs)
+        } finally {
+            src.release()
+        }
+    }
+
+    private fun measure(
+        width: Int,
+        height: Int,
+        now: Long,
+        lumaDue: Boolean,
+        motionDue: Boolean,
+    ) {
+        if (lumaDue) {
             lastLumaAt = now
             val mean = FrameMath.meanLuma(yCopy, width, height, width)
             emit(
@@ -144,10 +160,11 @@ class FrameProcessor(
                     "type" to "luma",
                     "mean" to mean,
                     "skipTemporal" to skipTemporalVisible,
+                    "frameErrors" to frameErrors,
                 ),
             )
         }
-        if (now - lastMotionAt >= AnalysisNumbers.MOTION_INTERVAL_MS) {
+        if (motionDue) {
             lastMotionAt = now
             FrameMath.downscaleGray(yCopy, width, height, width, motion)
             if (hasMotion) {
@@ -159,25 +176,18 @@ class FrameProcessor(
         }
     }
 
-    private fun ensure(width: Int, height: Int, strideY: Int, strideU: Int, chromaHeight: Int) {
+    private fun ensure(width: Int, height: Int, chromaWidth: Int) {
         val ySize = width * height
         if (yCopy.size != ySize) yCopy = ByteArray(ySize)
         if (yOut.size != ySize) yOut = ByteArray(ySize)
-        val chromaSize = strideU * chromaHeight
-        if (chroma.size != chromaSize) {
-            chroma = ByteArray(chromaSize)
-            chroma.fill(AnalysisNumbers.CHROMA_NEUTRAL.toByte())
-        }
-        if (strideY < width) {
-            throw IllegalStateException("stride")
+        if (chromaRow.size != chromaWidth) {
+            chromaRow = ByteArray(chromaWidth) { AnalysisNumbers.CHROMA_NEUTRAL.toByte() }
         }
     }
 
-    private fun waitIdle() {
-        val started = SystemClock.elapsedRealtime()
-        while (busy.get() && SystemClock.elapsedRealtime() - started < 200) {
-            Thread.sleep(2)
-        }
+    private fun detach() {
+        track?.removeProcessor(this)
+        track = null
     }
 
     companion object {
@@ -224,13 +234,22 @@ class FrameProcessor(
             stride: Int,
             width: Int,
             height: Int,
+            row: ByteArray,
         ) {
             val view = dst.duplicate()
-            val row = ByteArray(width) { AnalysisNumbers.CHROMA_NEUTRAL.toByte() }
             for (y in 0 until height) {
                 view.position(y * stride)
-                view.put(row)
+                view.put(row, 0, width)
             }
         }
+    }
+
+    private fun fillChroma(
+        dst: ByteBuffer,
+        stride: Int,
+        width: Int,
+        height: Int,
+    ) {
+        fillChroma(dst, stride, width, height, chromaRow)
     }
 }

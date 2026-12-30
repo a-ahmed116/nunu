@@ -27,8 +27,9 @@ final class BatteryChanged extends NativeEvent {
 }
 
 final class LumaMeasured extends NativeEvent {
-  LumaMeasured(this.mean);
+  LumaMeasured(this.mean, {this.skipTemporal});
   final double mean;
+  final bool? skipTemporal;
 }
 
 final class MotionMeasured extends NativeEvent {
@@ -238,7 +239,12 @@ class MethodChannelNunuNative implements NunuNative {
           level: map['level'] is num ? (map['level'] as num).toDouble() : null,
           charging: map['charging'] == true,
         ),
-      'luma' => LumaMeasured((map['mean'] as num?)?.toDouble() ?? 0),
+      'luma' => LumaMeasured(
+          (map['mean'] as num?)?.toDouble() ?? 0,
+          skipTemporal: map['skipTemporal'] is bool
+              ? map['skipTemporal'] as bool
+              : null,
+        ),
       'motion' => MotionMeasured((map['share'] as num?)?.toDouble() ?? 0),
       'loudness' => LoudnessMeasured((map['level'] as num?)?.toDouble() ?? 0),
       'cry' => CryMeasured((map['score'] as num?)?.toDouble() ?? 0),

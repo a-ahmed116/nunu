@@ -146,12 +146,18 @@ class NunuNativePlugin :
             }
             "startAnalysis" -> {
                 val videoTrackId = call.argument<String>("videoTrackId").orEmpty()
-                processor().start(videoTrackId)
+                if (!processor().start(videoTrackId)) {
+                    result.error("no_track", "local video track missing", null)
+                    return
+                }
                 result.success(null)
             }
             "moveAnalysisToVideoTrack" -> {
                 val videoTrackId = call.argument<String>("videoTrackId").orEmpty()
-                processor().moveTo(videoTrackId)
+                if (!processor().moveTo(videoTrackId)) {
+                    result.error("no_track", "local video track missing", null)
+                    return
+                }
                 result.success(null)
             }
             "stopAnalysis" -> {
