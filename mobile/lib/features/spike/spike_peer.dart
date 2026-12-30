@@ -161,11 +161,14 @@ class SpikePeer {
           _setLink(LinkState.live);
         }
       } else if (state == RTCIceConnectionState.RTCIceConnectionStateFailed) {
+        _iceConnected = false;
         _setLink(LinkState.reconnecting);
       } else if (state ==
           RTCIceConnectionState.RTCIceConnectionStateDisconnected) {
+        _iceConnected = false;
         Future<void>.delayed(const Duration(seconds: 2), () {
           if (_closed) return;
+          if (_iceConnected) return;
           if (linkState == LinkState.live) {
             _setLink(LinkState.reconnecting);
           }
@@ -248,10 +251,11 @@ class SpikePeer {
   }
 
   void _maybeGoLive() {
-    if (!_waitForRemoteVideo || _liveSent || !_iceConnected) return;
+    if (!_waitForRemoteVideo || !_iceConnected) return;
     if (remoteVideoTrackId == null) return;
-    _liveSent = true;
     _setLink(LinkState.live);
+    if (_liveSent) return;
+    _liveSent = true;
     onLive?.call();
   }
 }
