@@ -20,7 +20,7 @@ class NunuMark extends StatelessWidget {
       label: semanticLabel,
       child: ExcludeSemantics(
         child: SizedBox(
-          width: height * 670 / 410,
+          width: height * 634 / 604,
           height: height,
           child: CustomPaint(
             painter: _NunuMarkPainter(
@@ -49,8 +49,11 @@ class _NunuMarkPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
-    canvas.scale(size.width / 670, size.height / 410);
-    canvas.translate(-177, -299);
+    canvas.scale(size.width / 634, size.height / 604);
+    canvas.translate(-195, -210);
+    canvas.translate(512, 512);
+    canvas.scale(0.9, 0.9);
+    canvas.translate(-516, -520);
 
     Paint stroke(Color color, double width) => Paint()
       ..color = color
@@ -64,69 +67,83 @@ class _NunuMarkPainter extends CustomPainter {
       double radius,
       Paint paint, {
       required bool clockwise,
+      required bool largeArc,
     }) {
       final path = Path()
         ..moveTo(from.dx, from.dy)
-        ..arcToPoint(to, radius: Radius.circular(radius), clockwise: clockwise);
+        ..arcToPoint(
+          to,
+          radius: Radius.circular(radius),
+          clockwise: clockwise,
+          largeArc: largeArc,
+        );
       canvas.drawPath(path, paint);
     }
 
-    canvas.drawCircle(const Offset(512, 512), 165, Paint()..color = ink);
+    final moon = Path()
+      ..moveTo(828.3, 553.6)
+      ..arcToPoint(
+        const Offset(523.9, 190.9),
+        radius: const Radius.circular(330),
+        clockwise: true,
+        largeArc: true,
+      )
+      ..arcToPoint(
+        const Offset(828.3, 553.6),
+        radius: const Radius.circular(272),
+        clockwise: false,
+        largeArc: true,
+      )
+      ..close();
+    canvas.drawPath(moon, Paint()..color = ink);
+    canvas.drawPath(moon, stroke(ink, 10)..strokeJoin = StrokeJoin.round);
+    canvas.drawCircle(const Offset(566, 474), 156, Paint()..color = ink);
     strokeArc(
-      const Offset(411.35, 525.2),
-      const Offset(480.65, 525.2),
-      34.65,
-      stroke(ground, 18.975),
+      const Offset(470.8, 486.5),
+      const Offset(536.4, 486.5),
+      32.8,
+      stroke(ground, 17.9),
       clockwise: false,
+      largeArc: false,
     );
     strokeArc(
-      const Offset(543.35, 525.2),
-      const Offset(612.65, 525.2),
-      34.65,
-      stroke(ground, 18.975),
+      const Offset(595.6, 486.5),
+      const Offset(661.2, 486.5),
+      32.8,
+      stroke(ground, 17.9),
       clockwise: false,
+      largeArc: false,
     );
     strokeArc(
-      const Offset(495.5, 589.55),
-      const Offset(528.5, 589.55),
-      16.5,
-      stroke(ground, 17.0775),
+      const Offset(550.4, 547.3),
+      const Offset(581.6, 547.3),
+      15.6,
+      stroke(ground, 16.1),
       clockwise: false,
+      largeArc: false,
     );
 
     final curl = Path()
-      ..moveTo(512, 409.7)
-      ..cubicTo(462.5, 388.25, 475.7, 300.8, 525.2, 310.7)
-      ..cubicTo(558.2, 317.3, 551.6, 355.25, 523.55, 351.95);
-    canvas.drawPath(curl, stroke(ink, 20.8725));
-    final soundPaint = stroke(mint, 40);
+      ..moveTo(566, 377.3)
+      ..cubicTo(519.2, 357, 531.7, 274.3, 578.5, 283.7)
+      ..cubicTo(609.7, 289.9, 603.4, 325.8, 576.9, 322.7);
+    canvas.drawPath(curl, stroke(ink, 19.7));
+    final soundPaint = stroke(mint, 34);
     strokeArc(
-      const Offset(706.8238295504348, 380.5896676843745),
-      const Offset(706.8238295504348, 643.4103323156255),
-      235,
+      const Offset(700.2, 298.2),
+      const Offset(783.9, 477.6),
+      218,
       soundPaint,
       clockwise: true,
+      largeArc: false,
     );
     strokeArc(
-      const Offset(317.17617044956523, 380.5896676843745),
-      const Offset(317.17617044956523, 643.4103323156255),
-      235,
-      soundPaint,
-      clockwise: false,
-    );
-    strokeArc(
-      const Offset(773.1468353548381, 335.85423540671474),
-      const Offset(773.1468353548381, 688.1457645932853),
-      315,
+      const Offset(740.8, 246.2),
+      const Offset(849.8, 479.9),
+      284,
       soundPaint,
       clockwise: true,
-    );
-    strokeArc(
-      const Offset(250.85316464516188, 335.85423540671474),
-      const Offset(250.85316464516188, 688.1457645932853),
-      315,
-      soundPaint,
-      clockwise: false,
+      largeArc: false,
     );
 
     canvas.restore();
