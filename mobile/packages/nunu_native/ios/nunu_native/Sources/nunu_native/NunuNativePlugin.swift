@@ -12,6 +12,7 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
   private var oneshot: AVAudioPlayer?
   private var batteryObserver: NSObjectProtocol?
   private var savedBrightness: CGFloat?
+  private var wishedBrightness: CGFloat?
   private var localNetworkBrowser: NWBrowser?
   private var localNetworkTimer: DispatchWorkItem?
   private var localNetworkWaiters: [FlutterResult] = []
@@ -60,10 +61,33 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
         "type": "pipNote",
         "line": "audio \(session.category.rawValue) \(session.mode.rawValue)",
       ])
+      self?.restoreBrightness()
+    }
+    NotificationCenter.default.addObserver(
+      forName: UIApplication.didBecomeActiveNotification,
+      object: nil,
+      queue: .main
+    ) { [weak self] _ in
+      self?.applyWishedBrightness()
+    }
+  }
+
+  private func restoreBrightness() {
+    if let previous = savedBrightness {
+      UIScreen.main.brightness = previous
+    }
+  }
+
+  private func applyWishedBrightness() {
+    if let wish = wishedBrightness {
+      UIScreen.main.brightness = wish
     }
   }
 
   public func detachFromEngine(for registrar: FlutterPluginRegistrar) {
+    restoreBrightness()
+    wishedBrightness = nil
+    savedBrightness = nil
     NightExposure.restoreIfNeeded()
     frames?.stop()
     mic?.stop()
@@ -147,13 +171,17 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
       result(nil)
     case "setScreenBrightness":
       let args = call.arguments as? [String: Any] ?? [:]
-      if savedBrightness == nil {
-        savedBrightness = UIScreen.main.brightness
-      }
       if let value = args["value"] as? Double {
+        if wishedBrightness == nil {
+          savedBrightness = UIScreen.main.brightness
+        }
+        wishedBrightness = CGFloat(value)
         UIScreen.main.brightness = CGFloat(value)
-      } else if let previous = savedBrightness {
-        UIScreen.main.brightness = previous
+      } else {
+        wishedBrightness = nil
+        if let previous = savedBrightness {
+          UIScreen.main.brightness = previous
+        }
         savedBrightness = nil
       }
       result(nil)

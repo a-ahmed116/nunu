@@ -130,7 +130,7 @@ class NunuNativePlugin :
             "setPipRim" -> result.success(null)
             "detachPip" -> {
                 val current = activity
-                if (current != null) PipController.configure(current, false, 9, 16)
+                if (current != null) PipController.configure(current, false)
                 result.success(null)
             }
             "startService" -> {
@@ -207,8 +207,11 @@ class NunuNativePlugin :
                 if (window != null) {
                     val params = window.attributes
                     val value = call.argument<Double>("value")
-                    params.screenBrightness =
-                        value?.toFloat() ?: WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                    params.screenBrightness = when {
+                        value == null -> WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                        value < 0.01 -> 0.01f
+                        else -> value.toFloat()
+                    }
                     window.attributes = params
                 }
                 result.success(null)
