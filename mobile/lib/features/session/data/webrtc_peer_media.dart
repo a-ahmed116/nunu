@@ -1,0 +1,145 @@
+import 'dart:async';
+
+import 'package:flutter_webrtc/flutter_webrtc.dart';
+
+import '../domain/peer_media.dart';
+import '../domain/sdp_hosts.dart';
+
+class WebrtcPeerMedia implements PeerMedia {
+  WebrtcPeerMedia({this.localStream});
+
+  final MediaStream? localStream;
+  RTCPeerConnection? _pc;
+  RTCDataChannel? channel;
+  final _ice = StreamController<PeerIce>.broadcast();
+  final _gathering = StreamController<void>.broadcast();
+  bool _gatheringDone = false;
+
+  @override
+  Stream<PeerIce> get ice => _ice.stream;
+
+  @override
+  Stream<void> get gathering => _gathering.stream;
+
+  @override
+  bool get gatheringDone => _gatheringDone;
+
+  @override
+  String? get localSdp => _localSdp;
+  String? _localSdp;
+
+  @override
+  Future<void> openBaby() async {
+    await _open();
+    final stream = localStream;
+    if (stream != null) {
+      for (final track in stream.getTracks()) {
+        await _pc!.addTrack(track, stream);
+      }
+    }
+    channel = await _pc!.createDataChannel(
+      'ctl',
+      RTCDataChannelInit()..ordered = true,
+    );
+  }
+
+  @override
+  Future<void> openParent() => _open();
+
+  @override
+  Future<void> makeOffer({required bool restart}) async {
+    final pc = _pc;
+    if (pc == null) return;
+    _gatheringDone = false;
+    final offer = await pc.createOffer({
+      'iceRestart': restart,
+      'offerToReceiveAudio': true,
+      'offerToReceiveVideo': true,
+    });
+    await pc.setLocalDescription(offer);
+    _localSdp = (await pc.getLocalDescription())?.sdp;
+  }
+
+  @override
+  Future<void> acceptOffer(String sdp) async {
+    await _pc?.setRemoteDescription(
+      RTCSessionDescription(keepHostCandidates(sdp), 'offer'),
+    );
+  }
+
+  @override
+  Future<void> makeAnswer() async {
+    final pc = _pc;
+    if (pc == null) return;
+    _gatheringDone = false;
+    final answer = await pc.createAnswer();
+    await pc.setLocalDescription(answer);
+    _localSdp = (await pc.getLocalDescription())?.sdp;
+  }
+
+  @override
+  Future<void> acceptAnswer(String sdp) async {
+    await _pc?.setRemoteDescription(
+      RTCSessionDescription(keepHostCandidates(sdp), 'answer'),
+    );
+  }
+
+  @override
+  Future<void> applySenderLimits() async {
+    final pc = _pc;
+    if (pc == null) return;
+    final senders = await pc.getSenders();
+    for (final sender in senders) {
+      if (sender.track?.kind != 'video') continue;
+      final params = sender.parameters;
+      final encodings = params.encodings;
+      if (encodings != null) {
+        for (final encoding in encodings) {
+          encoding.maxBitrate = 4000000;
+        }
+      }
+      params.degradationPreference =
+          RTCDegradationPreference.MAINTAIN_RESOLUTION;
+      await sender.setParameters(params);
+    }
+  }
+
+  @override
+  Future<void> close() async {
+    await channel?.close();
+    channel = null;
+    await _pc?.close();
+    _pc = null;
+    await _ice.close();
+    await _gathering.close();
+  }
+
+  Future<void> _open() async {
+    _pc = await createPeerConnection({
+      'iceServers': <Map<String, Object>>[],
+      'sdpSemantics': 'unified-plan',
+    });
+    _pc!.onIceGatheringState = (state) {
+      if (state == RTCIceGatheringState.RTCIceGatheringStateComplete) {
+        _gatheringDone = true;
+        if (!_gathering.isClosed) _gathering.add(null);
+      }
+    };
+    _pc!.onIceConnectionState = (state) {
+      if (_ice.isClosed) return;
+      _ice.add(switch (state) {
+        RTCIceConnectionState.RTCIceConnectionStateConnected =>
+          PeerIce.connected,
+        RTCIceConnectionState.RTCIceConnectionStateCompleted =>
+          PeerIce.completed,
+        RTCIceConnectionState.RTCIceConnectionStateDisconnected =>
+          PeerIce.disconnected,
+        RTCIceConnectionState.RTCIceConnectionStateFailed => PeerIce.failed,
+        _ => PeerIce.other,
+      });
+    };
+    _pc!.onDataChannel = (incoming) {
+      channel = incoming;
+    };
+  }
+}
