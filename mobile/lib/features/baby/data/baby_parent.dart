@@ -59,6 +59,7 @@ class BabyParent {
   final MotionJudge motion;
   final ControlProtocol protocol;
   final Duration welcomeAt;
+  Duration? liveSince;
 
   SessionClientHandle? handle;
   PeerMedia? media;
@@ -125,6 +126,9 @@ class BabyParent {
       media: media,
       clock: clock,
       baby: true,
+      onLink: (state) {
+        if (state == LinkState.live) liveSince ??= clock.uptime();
+      },
       onOffer: (sdp, restart) {
         final current = handle;
         if (current == null) return;
@@ -218,6 +222,7 @@ class BabyParent {
     await link?.close();
     link = null;
     media = null;
+    liveSince = null;
   }
 
   Future<void> close() async {

@@ -66,6 +66,22 @@ void main() {
     expect(session.ended, 2);
   });
 
+  test('E baby end reaches the live screen', () async {
+    final bloc = LiveBloc(session: session, clock: clock);
+    session.push(phase: ParentPhase.live, link: LinkState.live);
+    bloc.add(const LiveEvent.started());
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    final before = bloc.state;
+    session.push(
+      phase: ParentPhase.ended,
+      link: LinkState.live,
+      reason: ParentEndReason.babyEnd,
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    expect(bloc.state, isNot(before));
+    await bloc.close();
+  });
+
   blocTest<LiveBloc, LiveState>(
     'stop alarm asks the session to silence it',
     build: () => LiveBloc(session: session, clock: clock),
@@ -90,11 +106,12 @@ class _FakeSession implements ParentSessionRepository {
     required LinkState link,
     List<FaultKind> faults = const [],
     bool siren = false,
+    ParentEndReason? reason,
   }) {
     _snapshot = ParentSessionSnapshot(
       phase: phase,
       link: link,
-      endReason: null,
+      endReason: reason,
       faults: faults,
       sirenNeeded: siren,
       crying: false,
@@ -127,6 +144,9 @@ class _FakeSession implements ParentSessionRepository {
 
   @override
   Future<void> startFind() async {}
+
+  @override
+  Future<void> stopFind() async {}
 
   @override
   Future<void> connect(NearbyPhone phone) async {}

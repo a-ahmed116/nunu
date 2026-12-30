@@ -34,9 +34,9 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
   var _controlsVisible = true;
   var _overlay = LiveOverlay.none;
   var _unseen = false;
-  var _seenEvents = 0;
+  int? _seenEventId;
   DateTime? _lastPicture;
-  Object? _stream;
+  var _faultActive = false;
 
   static LiveState _blank() => const LiveState(
         status: LiveStatus.quiet,
@@ -53,6 +53,7 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
         alarmOn: false,
         lastPictureTime: null,
         inWindow: false,
+        ended: null,
       );
 
   Future<void> _onStarted(LiveStarted event, Emitter<LiveState> emit) async {
@@ -85,7 +86,7 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
   void _onSheet(LiveSheetOpened event, Emitter<LiveState> emit) {
     _overlay = LiveOverlay.sheet;
     _unseen = false;
-    _seenEvents = session.snapshot.events.length;
+    _seenEventId = _lastEventId(session.snapshot);
     emit(state.copyWith(overlay: _overlay, unseenEvents: false));
   }
 
@@ -119,19 +120,25 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
   }
 
   void _apply(ParentSessionSnapshot snap, Emitter<LiveState> emit) {
-    if (snap.remoteStream != null && !identical(snap.remoteStream, _stream)) {
-      _stream = snap.remoteStream;
+    if (snap.link == LinkState.live &&
+        !snap.faults.contains(FaultKind.camera)) {
       _lastPicture = clock.now();
     }
-    if (snap.events.length > _seenEvents && _overlay != LiveOverlay.sheet) {
+    final lastId = _lastEventId(snap);
+    if (lastId != null &&
+        lastId != _seenEventId &&
+        _overlay != LiveOverlay.sheet) {
       _unseen = true;
     }
     final status = _status(snap);
-    if (snap.sirenNeeded || status == LiveStatus.lost ||
+    final faultNow = snap.sirenNeeded ||
+        status == LiveStatus.lost ||
         status == LiveStatus.cameraStopped ||
-        status == LiveStatus.microphoneStopped) {
+        status == LiveStatus.microphoneStopped;
+    if (faultNow && !_faultActive) {
       _controlsVisible = true;
     }
+    _faultActive = faultNow;
     emit(
       LiveState(
         status: status,
@@ -156,9 +163,13 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
         alarmOn: snap.sirenNeeded,
         lastPictureTime: _lastPicture,
         inWindow: false,
+        ended: snap.phase == ParentPhase.ended ? snap.endReason : null,
       ),
     );
   }
+
+  int? _lastEventId(ParentSessionSnapshot snap) =>
+      snap.events.isEmpty ? null : snap.events.last.id;
 
   LiveStatus _status(ParentSessionSnapshot snap) {
     if (snap.faults.contains(FaultKind.lost) || snap.link == LinkState.lost) {

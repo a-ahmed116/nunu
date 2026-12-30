@@ -11,6 +11,7 @@ abstract class BabyState with _$BabyState {
     required int watcherCount,
     required Duration timer,
     required bool glow,
+    @Default('') String qr,
     @Default(0) int dimX,
     @Default(0) int dimY,
   }) = _BabyState;

@@ -9,6 +9,7 @@ import 'baby_state.dart';
 
 const Duration babyDimAfter = Duration(seconds: 30);
 const Duration babyShiftEvery = Duration(minutes: 2);
+const Duration babyStartRetry = Duration(seconds: 3);
 
 class BabyBloc extends Bloc<BabyEvent, BabyState> {
   BabyBloc({
@@ -39,18 +40,19 @@ class BabyBloc extends Bloc<BabyEvent, BabyState> {
   Timer? _dim;
   Timer? _shift;
   Timer? _tick;
+  Timer? _retry;
   Duration? _liveSince;
   var _qr = false;
   var _dimmed = false;
   var _shiftStep = 0;
+  var _closed = false;
 
   Future<void> _onStarted(BabyStarted event, Emitter<BabyState> emit) async {
     await _snapshots?.cancel();
     _snapshots = session.snapshots.listen(
       (_) => add(const BabyEvent.sessionChanged()),
     );
-    await session.start();
-    _apply(session.snapshot, emit);
+    await _start(emit);
   }
 
   void _onQrShown(BabyQrShown event, Emitter<BabyState> emit) {
@@ -79,8 +81,7 @@ class BabyBloc extends Bloc<BabyEvent, BabyState> {
     _dimmed = false;
     _qr = false;
     await session.end();
-    await session.start();
-    _apply(session.snapshot, emit);
+    await _start(emit);
   }
 
   void _onSnapshot(BabySessionChanged event, Emitter<BabyState> emit) {
@@ -101,6 +102,21 @@ class BabyBloc extends Bloc<BabyEvent, BabyState> {
   }
 
   void _onTick(BabyTick event, Emitter<BabyState> emit) {
+    _apply(session.snapshot, emit);
+  }
+
+  Future<void> _start(Emitter<BabyState> emit) async {
+    _retry?.cancel();
+    _retry = null;
+    try {
+      await session.start();
+    } catch (_) {
+      if (!_closed) {
+        _retry = clock.once(babyStartRetry, () {
+          add(const BabyEvent.started());
+        });
+      }
+    }
     _apply(session.snapshot, emit);
   }
 
@@ -128,6 +144,7 @@ class BabyBloc extends Bloc<BabyEvent, BabyState> {
             ? Duration.zero
             : clock.uptime() - _liveSince!,
         glow: snap.glow,
+        qr: snap.qr,
         dimX: phase == BabyPhase.dim ? _shiftX() : 0,
         dimY: phase == BabyPhase.dim ? _shiftY() : 0,
       ),
@@ -175,10 +192,15 @@ class BabyBloc extends Bloc<BabyEvent, BabyState> {
     _tick = null;
   }
 
-  void _stopTimers() => _stopLiveTimers();
+  void _stopTimers() {
+    _stopLiveTimers();
+    _retry?.cancel();
+    _retry = null;
+  }
 
   @override
   Future<void> close() async {
+    _closed = true;
     _stopTimers();
     await _snapshots?.cancel();
     await session.end();

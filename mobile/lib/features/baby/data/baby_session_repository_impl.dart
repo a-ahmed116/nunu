@@ -59,6 +59,8 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
       onTorch: _setTorch,
       onChanged: emit,
       onBusy: _setBusy,
+      cameraOk: _cameraOk,
+      micOk: _micOk,
     );
     camera.onVideoSwapped = _replaceVideo;
     camera.onReopened = _relinkParents;
@@ -105,6 +107,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
   String _qr = '';
   int _port = 0;
   String? _startFault;
+  bool? _busyNow;
 
   static Future<bool> _alwaysAllowed() async => true;
 
@@ -170,6 +173,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
       port: _port,
       busy: false,
     );
+    _busyNow = false;
     if (!await _stillStarting(generation)) return;
     await guardNativeVoid(
       () => native.startService(role: MonitorRole.baby, title: 'Nunu'),
@@ -232,13 +236,34 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
 
   Future<void> _setBusy() async {
     if (!_running || _babyId.isEmpty) return;
+    final busy = parents.connected.length >= 3;
+    if (_busyNow == busy) return;
+    _busyNow = busy;
     await discovery.startBroadcast(
       id: _babyId,
       name: _name,
       port: _port,
-      busy: parents.isNotEmpty,
+      busy: busy,
     );
     await _refreshQr();
+  }
+
+  bool _settled(BabyParent parent) {
+    final since = parent.liveSince;
+    if (since == null) return false;
+    return clock.uptime() - since >= const Duration(seconds: 5);
+  }
+
+  bool _cameraOk(BabyParent parent) {
+    if (camera.cameraOk) return true;
+    if (capture.current == null) return false;
+    return !_settled(parent);
+  }
+
+  bool _micOk(BabyParent parent) {
+    if (camera.micOk) return true;
+    if (capture.current == null) return false;
+    return !_settled(parent);
   }
 
   Future<void> _refreshQr() async {
@@ -368,6 +393,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     await guardNativeVoid(() => native.setKeepScreenOn(false));
     await guardNativeVoid(() => native.setScreenBrightness(null));
     await guardNativeVoid(() => native.watchBattery(false));
+    _busyNow = null;
     _snapshot = BabySessionSnapshot.idle;
     if (!_snapshots.isClosed) _snapshots.add(_snapshot);
   }

@@ -5,9 +5,11 @@ import '../../domain/settings_repository.dart';
 import '../../../session/domain/sensitivity_level.dart';
 
 class SettingsCubit extends Cubit<AppSettings> {
-  SettingsCubit(this._repository) : super(AppSettings.defaults());
+  SettingsCubit(this._repository, {this.onChanged})
+      : super(AppSettings.defaults());
 
   final SettingsRepository _repository;
+  final void Function(AppSettings settings)? onChanged;
 
   Future<void> load() async {
     emit(await _repository.load());
@@ -33,5 +35,6 @@ class SettingsCubit extends Cubit<AppSettings> {
   Future<void> _save(AppSettings next) async {
     emit(next);
     await _repository.save(next);
+    onChanged?.call(next);
   }
 }

@@ -29,6 +29,8 @@ class BabyParents {
     required this.onTorch,
     required this.onChanged,
     required this.onBusy,
+    required this.cameraOk,
+    required this.micOk,
   });
 
   final Clock clock;
@@ -47,6 +49,8 @@ class BabyParents {
   final Future<void> Function(bool on) onTorch;
   final void Function() onChanged;
   final Future<void> Function() onBusy;
+  final bool Function(BabyParent parent) cameraOk;
+  final bool Function(BabyParent parent) micOk;
 
   final _parents = <String, BabyParent>{};
 
@@ -76,7 +80,8 @@ class BabyParents {
     if (sessionId == null) return;
     var parent = _parents[sessionId];
     final resume = parent != null;
-    parent ??= BabyParent(
+    late final BabyParent created;
+    parent ??= created = BabyParent(
       sessionId: sessionId,
       parentId: handle.parentId ?? '',
       clock: clock,
@@ -90,8 +95,8 @@ class BabyParents {
       buildStatus: (crying) => PeerMessage.status(
         battery: batteryOf(),
         charging: chargingOf(),
-        camera: camera.cameraOk,
-        mic: camera.micOk,
+        camera: cameraOk(created),
+        mic: micOk(created),
         torch: !camera.torchAvailable
             ? TorchState.none
             : (camera.torchOn ? TorchState.on : TorchState.off),

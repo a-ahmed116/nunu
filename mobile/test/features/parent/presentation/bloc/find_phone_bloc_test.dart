@@ -7,6 +7,8 @@ import 'package:nunu/features/parent/domain/parent_session_repository.dart';
 import 'package:nunu/features/parent/presentation/bloc/find_phone_bloc.dart';
 import 'package:nunu/features/parent/presentation/bloc/find_phone_event.dart';
 import 'package:nunu/features/parent/presentation/bloc/find_phone_state.dart';
+import 'package:nunu/features/session/domain/discovery_fault.dart';
+import 'package:nunu/features/session/domain/join_target.dart';
 import 'package:nunu/features/session/domain/link_state.dart';
 import 'package:nunu/features/session/domain/nearby_phone.dart';
 
@@ -65,6 +67,63 @@ void main() {
     ],
   );
 
+  test('A moving to live must not end the session', () async {
+    final bloc = FindPhoneBloc(session: session, discovery: discovery);
+    bloc.add(const FindPhoneEvent.started());
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    bloc.add(const FindPhoneEvent.connectPressed(phone: _phone));
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    session.setPhase(ParentPhase.live);
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await bloc.close();
+    expect(session.ended, 0);
+  });
+
+  test('B full must not stay connecting', () async {
+    session.failReason = ParentEndReason.full;
+    final bloc = FindPhoneBloc(session: session, discovery: discovery);
+    bloc.add(const FindPhoneEvent.started());
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    bloc.add(const FindPhoneEvent.connectPressed(phone: _phone));
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    expect(bloc.state, isNot(isA<FindPhoneConnecting>()));
+    await bloc.close();
+  });
+
+  test('C retry after QR connects again', () async {
+    session.failConnect = true;
+    final bloc = FindPhoneBloc(session: session, discovery: discovery);
+    bloc.add(const FindPhoneEvent.started());
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    bloc.add(
+      const FindPhoneEvent.scanJoined(
+        target: JoinTarget(
+          id: 'baby-phone-id-0001',
+          name: 'Baby',
+          addresses: ['127.0.0.1'],
+          port: 9,
+        ),
+      ),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    bloc.add(const FindPhoneEvent.retryPressed());
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    expect(session.connects, 2);
+    await bloc.close();
+  });
+
+  test('F retry after blocked network searches again', () async {
+    discovery.fault = DiscoveryFault.policyDenied;
+    final bloc = FindPhoneBloc(session: session, discovery: discovery);
+    bloc.add(const FindPhoneEvent.started());
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    discovery.fault = null;
+    bloc.add(const FindPhoneEvent.retryPressed());
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    expect(session.finds, 2);
+    await bloc.close();
+  });
+
   blocTest<FindPhoneBloc, FindPhoneState>(
     'retry from unreachable goes through connecting',
     build: () => FindPhoneBloc(session: session, discovery: discovery),
@@ -94,13 +153,17 @@ class _FakeSession implements ParentSessionRepository {
   final phonesNow = StreamController<List<NearbyPhone>>.broadcast();
   ParentSessionSnapshot _snapshot = ParentSessionSnapshot.idle;
   var failConnect = false;
+  ParentEndReason? failReason;
+  var ended = 0;
+  var finds = 0;
+  var connects = 0;
   final _level = ValueNotifier<double>(0);
 
-  void setPhase(ParentPhase phase) {
+  void setPhase(ParentPhase phase, {ParentEndReason? reason}) {
     _snapshot = ParentSessionSnapshot(
       phase: phase,
       link: phase == ParentPhase.live ? LinkState.live : LinkState.connecting,
-      endReason: null,
+      endReason: reason,
       faults: const [],
       sirenNeeded: false,
       crying: false,
@@ -132,10 +195,20 @@ class _FakeSession implements ParentSessionRepository {
   Stream<List<NearbyPhone>> get phones => phonesNow.stream;
 
   @override
-  Future<void> startFind() async {}
+  Future<void> startFind() async {
+    finds += 1;
+  }
+
+  @override
+  Future<void> stopFind() async {}
 
   @override
   Future<void> connect(NearbyPhone phone) async {
+    connects += 1;
+    if (failReason != null) {
+      setPhase(ParentPhase.ended, reason: failReason);
+      return;
+    }
     setPhase(failConnect ? ParentPhase.unreachable : ParentPhase.connecting);
   }
 
@@ -170,7 +243,8 @@ class _FakeSession implements ParentSessionRepository {
 
   @override
   Future<void> end() async {
-    await _snapshots.close();
-    await phonesNow.close();
+    ended += 1;
+    if (!_snapshots.isClosed) await _snapshots.close();
+    if (!phonesNow.isClosed) await phonesNow.close();
   }
 }

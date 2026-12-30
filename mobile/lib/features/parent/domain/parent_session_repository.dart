@@ -86,6 +86,7 @@ abstract interface class ParentSessionRepository {
   Stream<List<NearbyPhone>> get phones;
 
   Future<void> startFind();
+  Future<void> stopFind();
   Future<void> connect(NearbyPhone phone);
   Future<void> setTorch(bool on);
   Future<void> setNight(bool on);

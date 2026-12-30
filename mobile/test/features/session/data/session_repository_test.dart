@@ -7,6 +7,7 @@ import 'package:nunu/features/parent/data/parent_session_repository_impl.dart';
 import 'package:nunu/features/parent/domain/parent_session_repository.dart';
 import 'package:nunu/features/session/data/session_client.dart';
 import 'package:nunu/features/session/data/session_server.dart';
+import 'package:nunu/features/session/domain/fault_kind.dart';
 import 'package:nunu/features/session/domain/lan_address.dart';
 import 'package:nunu/features/session/domain/link_state.dart';
 import 'package:nunu/features/session/domain/nearby_phone.dart';
@@ -641,5 +642,81 @@ void main() {
           harness.pairing.babies.last.channelOpen,
     );
     expect(harness.pairing.parents.last.hadOffer, isTrue);
+  });
+
+  test('busy means three connected parents', () async {
+    final harness = _Harness();
+    addTearDown(harness.dispose);
+    await harness.connect();
+    expect(harness.discoveryBaby.busy, isFalse);
+    final extras = <ParentSessionRepositoryImpl>[];
+    for (var i = 0; i < 2; i++) {
+      final extra = ParentSessionRepositoryImpl(
+        clock: harness.clock,
+        native: FakeNative(),
+        discovery: FakeDiscovery(),
+        mediaFactory: ({localStream}) => harness.pairing.parent(),
+        alerts: FakeAlerts(),
+        clientFactory: () => SessionClient(hostCheck: _loopbackHost),
+      );
+      extras.add(extra);
+      addTearDown(extra.end);
+      await extra.startFind();
+      await extra.connect(harness.phone);
+    }
+    await _waitUntil(harness.clock, () => harness.baby.snapshot.watching == 3);
+    await _pump(harness.clock, steps: 4);
+    expect(harness.discoveryBaby.busy, isTrue);
+    await extras.first.end();
+    await _waitUntil(harness.clock, () => harness.baby.snapshot.watching == 2);
+    await _pump(harness.clock, steps: 4);
+    expect(harness.discoveryBaby.busy, isFalse);
+  });
+
+  test('connecting does not report a stopped camera or mic', () async {
+    final harness = _Harness();
+    addTearDown(harness.dispose);
+    harness.pairing.holdLive = true;
+    await harness.baby.start();
+    await harness.parent.startFind();
+    final connecting = harness.parent.connect(harness.phone);
+    await _waitUntil(
+      harness.clock,
+      () =>
+          harness.capture.current != null && harness.pairing.babies.isNotEmpty,
+    );
+    harness.nativeBaby.emit(CameraFramesStopped());
+    harness.nativeBaby.emit(MicSamplesStopped());
+    harness.clock.elapse(const Duration(seconds: 8));
+    await _pump(harness.clock, steps: 4);
+    harness.pairing.releaseLive();
+    await connecting;
+    await _waitUntil(
+      harness.clock,
+      () => harness.parent.snapshot.link == LinkState.live,
+    );
+    harness.nativeBaby.emit(LumaMeasured(80));
+    harness.nativeBaby.emit(LoudnessMeasured(0.2));
+    await _pump(harness.clock, steps: 8);
+    expect(harness.parent.snapshot.faults, isNot(contains(FaultKind.camera)));
+    expect(harness.parent.snapshot.faults, isNot(contains(FaultKind.mic)));
+    expect(harness.parent.snapshot.sirenNeeded, isFalse);
+  });
+
+  test('a live parent sees a stopped camera after 5 s', () async {
+    final harness = _Harness();
+    addTearDown(harness.dispose);
+    await harness.connect();
+    harness.nativeBaby.emit(CameraFramesStopped());
+    harness.nativeBaby.emit(MicSamplesStopped());
+    harness.clock.elapse(const Duration(seconds: 5));
+    await _waitUntil(
+      harness.clock,
+      () =>
+          harness.parent.snapshot.faults.contains(FaultKind.camera) &&
+          harness.parent.snapshot.faults.contains(FaultKind.mic),
+    );
+    expect(harness.parent.snapshot.faults, contains(FaultKind.camera));
+    expect(harness.parent.snapshot.faults, contains(FaultKind.mic));
   });
 }

@@ -215,6 +215,9 @@ class FakeDiscovery implements DiscoveryRepository {
   @override
   DiscoveryFault? fault;
 
+  bool? busy;
+  var broadcasts = 0;
+
   @override
   Future<String> deviceName() async => 'TestPhone';
 
@@ -236,7 +239,10 @@ class FakeDiscovery implements DiscoveryRepository {
     required String name,
     required int port,
     required bool busy,
-  }) async {}
+  }) async {
+    this.busy = busy;
+    broadcasts += 1;
+  }
 
   @override
   Future<void> stopBroadcast() async {}
@@ -290,6 +296,8 @@ class LinkedMedia implements PeerMedia {
   var muteRemote = false;
   var hadOffer = false;
   var closed = false;
+  var holdLive = false;
+  var pendingLive = false;
   Object? localStream;
 
   @override
@@ -362,6 +370,18 @@ class LinkedMedia implements PeerMedia {
 
   @override
   Future<void> acceptAnswer(String sdp) async {
+    if (holdLive) {
+      pendingLive = true;
+      return;
+    }
+    goLive();
+    peer?.goLive();
+  }
+
+  void releaseLive() {
+    holdLive = false;
+    if (!pendingLive) return;
+    pendingLive = false;
     goLive();
     peer?.goLive();
   }
@@ -406,11 +426,22 @@ class MediaPairing {
   final babies = <LinkedMedia>[];
   final parents = <LinkedMedia>[];
 
+  var holdLive = false;
+
   LinkedMedia baby({Object? localStream}) {
-    final media = LinkedMedia()..localStream = localStream;
+    final media = LinkedMedia()
+      ..localStream = localStream
+      ..holdLive = holdLive;
     babies.add(media);
     _pair();
     return media;
+  }
+
+  void releaseLive() {
+    holdLive = false;
+    for (final media in babies) {
+      media.releaseLive();
+    }
   }
 
   LinkedMedia parent() {

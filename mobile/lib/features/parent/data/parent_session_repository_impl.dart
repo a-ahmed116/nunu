@@ -123,6 +123,13 @@ class ParentSessionRepositoryImpl implements ParentSessionRepository {
   }
 
   @override
+  Future<void> stopFind() async {
+    if (!_finding) return;
+    await discovery.stopDiscovery();
+    _finding = false;
+  }
+
+  @override
   Future<void> connect(NearbyPhone phone) async {
     final gen = ++_sessionGen;
     await connection.close();
@@ -243,10 +250,7 @@ class ParentSessionRepositoryImpl implements ParentSessionRepository {
     _endReason = ParentEndReason.user;
     alarms.markClean();
     await connection.close();
-    if (_finding) {
-      await discovery.stopDiscovery();
-      _finding = false;
-    }
+    await stopFind();
     await guardNativeVoid(native.stopService);
     await guardNativeVoid(native.detachPip);
     emit();

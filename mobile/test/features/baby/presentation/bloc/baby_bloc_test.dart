@@ -76,6 +76,23 @@ void main() {
       isA<BabyState>().having((s) => s.phase, 'phase', BabyPhase.live),
     ],
   );
+
+  test('a failed start retries every 3 s until it works', () async {
+    session.failStarts = 2;
+    final bloc = BabyBloc(session: session, clock: clock);
+    bloc.add(const BabyEvent.started());
+    await Future<void>.delayed(Duration.zero);
+    expect(session.starts, 1);
+    expect(bloc.state.phase, BabyPhase.waiting);
+    clock.elapse(const Duration(seconds: 3));
+    await Future<void>.delayed(Duration.zero);
+    expect(session.starts, 2);
+    clock.elapse(const Duration(seconds: 3));
+    await Future<void>.delayed(Duration.zero);
+    expect(session.starts, 3);
+    expect(session.snapshot.running, isTrue);
+    await bloc.close();
+  });
 }
 
 class _FakeBaby implements BabySessionRepository {
@@ -83,6 +100,8 @@ class _FakeBaby implements BabySessionRepository {
   BabySessionSnapshot _snapshot = BabySessionSnapshot.idle;
   String? fault;
   var ended = 0;
+  var starts = 0;
+  var failStarts = 0;
 
   void push({required int watching}) {
     _snapshot = BabySessionSnapshot(
@@ -107,6 +126,11 @@ class _FakeBaby implements BabySessionRepository {
 
   @override
   Future<void> start() async {
+    starts += 1;
+    if (failStarts > 0) {
+      failStarts -= 1;
+      throw StateError('start');
+    }
     if (fault != null) {
       _snapshot = BabySessionSnapshot(
         running: false,

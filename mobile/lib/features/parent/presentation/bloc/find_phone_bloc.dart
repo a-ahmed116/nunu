@@ -67,19 +67,19 @@ class FindPhoneBloc extends Bloc<FindPhoneEvent, FindPhoneState> {
     FindPhoneRetryPressed event,
     Emitter<FindPhoneState> emit,
   ) async {
+    if (state is FindPhoneNetworkBlocked) {
+      emit(const FindPhoneState.searching());
+      await session.startFind();
+      return;
+    }
     final target = _target;
     if (target == null) {
       _showBrowse(emit);
       return;
     }
-    NearbyPhone? found;
+    NearbyPhone found = target;
     for (final phone in _phonesNow) {
       if (phone.id == target.id) found = phone;
-    }
-    if (found == null) {
-      _target = null;
-      _showBrowse(emit);
-      return;
     }
     await _connect(found, emit);
   }
@@ -110,22 +110,36 @@ class FindPhoneBloc extends Bloc<FindPhoneEvent, FindPhoneState> {
   void _onFault(FindPhoneFaultSeen event, Emitter<FindPhoneState> emit) {
     if (event.fault == DiscoveryFault.policyDenied) {
       emit(const FindPhoneState.networkBlocked());
+      return;
+    }
+    if (event.fault == null && state is FindPhoneNetworkBlocked) {
+      _showBrowse(emit);
     }
   }
 
   void _onSnapshot(FindPhoneSessionChanged event, Emitter<FindPhoneState> emit) {
     final target = _target;
     if (target == null) return;
-    if (session.snapshot.phase == ParentPhase.unreachable) {
-      emit(FindPhoneState.unreachable(phone: target));
-    }
+    _showConnectEnd(target, emit);
   }
 
   Future<void> _connect(NearbyPhone phone, Emitter<FindPhoneState> emit) async {
     _target = phone;
     emit(FindPhoneState.connecting(phone: phone));
     await session.connect(phone);
-    if (session.snapshot.phase == ParentPhase.unreachable) {
+    _showConnectEnd(phone, emit);
+  }
+
+  void _showConnectEnd(NearbyPhone phone, Emitter<FindPhoneState> emit) {
+    final snap = session.snapshot;
+    if (snap.phase == ParentPhase.ended &&
+        snap.endReason == ParentEndReason.full) {
+      _target = null;
+      _showBrowse(emit);
+      return;
+    }
+    if (snap.phase == ParentPhase.unreachable ||
+        snap.phase == ParentPhase.ended) {
       emit(FindPhoneState.unreachable(phone: phone));
     }
   }
@@ -143,7 +157,11 @@ class FindPhoneBloc extends Bloc<FindPhoneEvent, FindPhoneState> {
     await _phones?.cancel();
     await _faults?.cancel();
     await _snapshots?.cancel();
-    await session.end();
+    if (session.snapshot.phase == ParentPhase.live) {
+      await session.stopFind();
+    } else {
+      await session.end();
+    }
     return super.close();
   }
 }
