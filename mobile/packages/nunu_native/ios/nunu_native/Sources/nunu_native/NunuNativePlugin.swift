@@ -102,14 +102,6 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
         return
       }
       result(nil)
-    case "moveAnalysisToVideoTrack":
-      let args = call.arguments as? [String: Any] ?? [:]
-      let videoTrackId = args["videoTrackId"] as? String ?? ""
-      if !processor().moveTo(videoTrackId) {
-        result(FlutterError(code: "no_track", message: "local video track missing", details: nil))
-        return
-      }
-      result(nil)
     case "stopAnalysis":
       NightExposure.restoreIfNeeded()
       frames?.stop()

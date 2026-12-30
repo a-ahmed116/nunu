@@ -45,21 +45,6 @@ final class FrameProcessor: NSObject, ExternalVideoProcessingDelegate {
     return true
   }
 
-  func moveTo(_ videoTrackId: String) -> Bool {
-    if !stateLock.locked({ running }) { return false }
-    guard let found = Self.localVideoTrack(videoTrackId) else { return false }
-    track?.removeProcessing(self)
-    track = found
-    stateLock.locked {
-      lastFrameAt = Self.nowMs()
-      stoppedSent = false
-    }
-    hasMotion = false
-    found.addProcessing(self)
-    startWatch()
-    return true
-  }
-
   func setNight(_ enabled: Bool) {
     stateLock.locked {
       nightWanted = enabled

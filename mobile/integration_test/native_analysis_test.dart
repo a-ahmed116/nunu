@@ -26,10 +26,11 @@ void main() {
     final renderer = RTCVideoRenderer();
     await renderer.initialize();
 
-    final first = await openAv();
-    final video = first.getVideoTracks().first;
-    final audio = first.getAudioTracks().first;
-    var link = await connect(first, renderer);
+    final stream = await openAv();
+    final video = stream.getVideoTracks().first;
+    final audio = stream.getAudioTracks().first;
+    final trackId = video.id;
+    var link = await connect(stream, renderer);
     final connectedAt = DateTime.now();
 
     await native.startAnalysis(videoTrackId: video.id!, audioTrackId: audio.id!);
@@ -43,31 +44,66 @@ void main() {
     debugPrint('first loudness ${firstLoudAt!.difference(analysisAt).inMilliseconds} ms after startAnalysis');
     debugPrint('loudness level ${loud.level}');
 
-    await native.setNightProcessing(true);
-    final lumaBefore = seen.whereType<LumaMeasured>().length;
-    await waitUntil(() => seen.whereType<LumaMeasured>().length >= lumaBefore + 3);
-    for (final event in seen.whereType<LumaMeasured>().skip(lumaBefore)) {
-      expect(event.frameErrors ?? 0, 0);
-      expect(event.frameMs, isNotNull);
-      debugPrint('night frameMs ${event.frameMs} skipTemporal ${event.skipTemporal}');
+    await Future<void>.delayed(const Duration(seconds: 4));
+    final beforeEvents = seen.whereType<LumaMeasured>().toList();
+    final before = beforeEvents.last.mean;
+    debugPrint('luma before night $before count ${beforeEvents.length}');
+    for (final event in beforeEvents) {
+      debugPrint('pre-night luma ${event.mean}');
     }
+    final fpsBefore = await senderFps(link.local);
+    debugPrint('sender fps before night $fpsBefore');
 
-    final second = await openVideo();
-    final secondVideo = second.getVideoTracks().first;
-    await replaceVideo(link.local, secondVideo);
-    await native.moveAnalysisToVideoTrack(secondVideo.id!);
-    await video.stop();
-    final lumaAfterMove = seen.whereType<LumaMeasured>().length;
-    final motionAfterMove = seen.whereType<MotionMeasured>().length;
+    await native.setNightProcessing(true);
+    final exposureOn = await native.setNightExposure(true);
+    debugPrint('setNightExposure(true) $exposureOn');
+    expect(exposureOn, isTrue);
+    expect(video.id, trackId);
+    final lumaAfterSwitch = seen.whereType<LumaMeasured>().length;
     await waitUntil(
       () =>
-          seen.whereType<LumaMeasured>().length > lumaAfterMove &&
-          seen.whereType<MotionMeasured>().length > motionAfterMove,
+          seen.whereType<LumaMeasured>().length > lumaAfterSwitch &&
+          (seen.whereType<LumaMeasured>().last.mean - before).abs() <= 10,
+      timeout: const Duration(seconds: 8),
     );
+    debugPrint('luma after exposure settle ${seen.whereType<LumaMeasured>().last.mean}');
+
+    final nightStart = DateTime.now();
+    final lumaAtNight = seen.whereType<LumaMeasured>().length;
+    await waitUntil(
+      () => DateTime.now().difference(nightStart) >= const Duration(seconds: 10) &&
+          seen.whereType<LumaMeasured>().length > lumaAtNight,
+      timeout: const Duration(seconds: 16),
+    );
+    final nightLuma = seen.whereType<LumaMeasured>().skip(lumaAtNight).toList();
+    debugPrint('night luma count ${nightLuma.length}');
+    for (final event in nightLuma) {
+      debugPrint('night luma ${event.mean} frameMs ${event.frameMs}');
+      expect((event.mean - before).abs() <= 10, isTrue);
+      expect(event.frameErrors ?? 0, 0);
+    }
+    expect(video.id, trackId);
     expect(seen.whereType<CameraFramesStopped>(), isEmpty);
 
+    final fpsNight = await senderFps(link.local);
+    debugPrint('sender fps night $fpsNight');
+    expect(fpsNight, greaterThan(6));
+    expect(fpsNight, lessThan(15));
+
+    final exposureOff = await native.setNightExposure(false);
+    debugPrint('setNightExposure(false) $exposureOff');
+    expect(exposureOff, isTrue);
+    await native.setNightProcessing(false);
+    await Future<void>.delayed(const Duration(seconds: 2));
+    final fpsAfter = await senderFps(link.local);
+    debugPrint('sender fps after night $fpsAfter');
+    expect(fpsAfter, greaterThan(16));
+    expect(video.id, trackId);
+    expect(seen.whereType<CameraFramesStopped>(), isEmpty);
+    expect(seen.whereType<MicSamplesStopped>(), isEmpty);
+
     expect(seen.whereType<CryDetectorUnavailable>(), isEmpty);
-    await secondVideo.stop();
+    await video.stop();
     await waitFor(
       seen,
       (e) => e is CameraFramesStopped,
@@ -77,8 +113,7 @@ void main() {
 
     await native.stopAnalysis();
     await link.close();
-    await first.dispose();
-    await second.dispose();
+    await stream.dispose();
     seen.clear();
     firstLumaAt = null;
     firstLoudAt = null;
@@ -157,13 +192,36 @@ Future<Loop> connect(MediaStream send, RTCVideoRenderer renderer) async {
   return loop;
 }
 
-Future<void> replaceVideo(RTCPeerConnection local, MediaStreamTrack track) async {
-  final senders = await local.getSenders();
-  for (final sender in senders) {
-    if (sender.track?.kind == 'video') {
-      await sender.replaceTrack(track);
+Future<double> senderFps(RTCPeerConnection local) async {
+  int? first;
+  final started = DateTime.now();
+  final end = started.add(const Duration(seconds: 5));
+  int? last;
+  while (DateTime.now().isBefore(end)) {
+    last = await framesSent(local) ?? last;
+    first ??= last;
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+  }
+  last = await framesSent(local) ?? last;
+  if (first == null || last == null) {
+    fail('no outbound video framesSent');
+  }
+  final seconds = DateTime.now().difference(started).inMilliseconds / 1000.0;
+  final fps = (last - first) / seconds;
+  debugPrint('framesSent $first -> $last in ${seconds.toStringAsFixed(2)} s');
+  return fps;
+}
+
+Future<int?> framesSent(RTCPeerConnection local) async {
+  final reports = await local.getStats();
+  for (final report in reports) {
+    final kind = '${report.values['kind'] ?? report.values['mediaType'] ?? ''}';
+    if (report.type == 'outbound-rtp' && kind == 'video') {
+      final sent = report.values['framesSent'];
+      if (sent is num) return sent.toInt();
     }
   }
+  return null;
 }
 
 Future<MediaStream> openAv() {
@@ -173,18 +231,6 @@ Future<MediaStream> openAv() {
       'noiseSuppression': false,
       'autoGainControl': true,
     },
-    'video': {
-      'facingMode': 'environment',
-      'width': 1280,
-      'height': 720,
-      'frameRate': 24,
-    },
-  });
-}
-
-Future<MediaStream> openVideo() {
-  return navigator.mediaDevices.getUserMedia({
-    'audio': false,
     'video': {
       'facingMode': 'environment',
       'width': 1280,

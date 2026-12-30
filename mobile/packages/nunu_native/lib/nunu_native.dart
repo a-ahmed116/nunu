@@ -81,7 +81,6 @@ abstract interface class NunuNative {
     required String videoTrackId,
     required String audioTrackId,
   });
-  Future<void> moveAnalysisToVideoTrack(String videoTrackId);
   Future<void> stopAnalysis();
   Future<void> setNightProcessing(bool enabled);
   Future<bool> setNightExposure(bool enabled);
@@ -169,13 +168,6 @@ class MethodChannelNunuNative implements NunuNative {
     return _methods.invokeMethod<void>('startAnalysis', {
       'videoTrackId': videoTrackId,
       'audioTrackId': audioTrackId,
-    });
-  }
-
-  @override
-  Future<void> moveAnalysisToVideoTrack(String videoTrackId) {
-    return _methods.invokeMethod<void>('moveAnalysisToVideoTrack', {
-      'videoTrackId': videoTrackId,
     });
   }
 
