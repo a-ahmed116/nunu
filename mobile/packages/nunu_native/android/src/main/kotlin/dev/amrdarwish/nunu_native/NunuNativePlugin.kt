@@ -162,7 +162,6 @@ class NunuNativePlugin :
                 result.success(null)
             }
             "stopAnalysis" -> {
-                CameraFormat.setNight(false)
                 frames?.stop()
                 mic?.stop()
                 result.success(null)
