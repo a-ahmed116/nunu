@@ -81,8 +81,12 @@ class SessionServer {
   Future<void> start() async {
     if (_server != null) return;
     _stopped = false;
-    _generation += 1;
+    final generation = ++_generation;
     final server = await HttpServer.bind(InternetAddress.anyIPv4, 0);
+    if (_stopped || generation != _generation) {
+      await server.close(force: true);
+      return;
+    }
     _server = server;
     server.listen(_onRequest, onError: (_) {});
     _helloTimer = Timer.periodic(const Duration(seconds: 1), (_) => _enforceHello());

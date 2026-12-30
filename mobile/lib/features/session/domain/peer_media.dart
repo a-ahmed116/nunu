@@ -4,7 +4,7 @@ abstract interface class PeerMedia {
   Stream<PeerIce> get ice;
   Stream<void> get gathering;
   bool get gatheringDone;
-  String? get localSdp;
+  bool get channelOpen;
 
   Future<void> openBaby();
   Future<void> openParent();
@@ -12,6 +12,7 @@ abstract interface class PeerMedia {
   Future<void> acceptOffer(String sdp);
   Future<void> makeAnswer();
   Future<void> acceptAnswer(String sdp);
+  Future<String?> readLocalSdp();
   Future<void> applySenderLimits();
   Future<void> close();
 }

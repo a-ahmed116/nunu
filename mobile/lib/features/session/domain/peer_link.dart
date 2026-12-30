@@ -10,6 +10,7 @@ const Duration peerDisconnectGrace = Duration(seconds: 2);
 const Duration peerRestartEvery = Duration(seconds: 5);
 const Duration peerLostAfter = Duration(seconds: 10);
 const Duration peerFirstConnectTimeout = Duration(seconds: 15);
+const Duration peerOfferHold = Duration(seconds: 5);
 
 typedef PeerSdpReady = void Function(String sdp, bool restart);
 
@@ -45,35 +46,57 @@ class PeerLink {
   bool _iceUp = false;
   bool _offering = false;
   bool _socketOpen = true;
-  DateTime? _leftLiveAt;
+  bool _offerOpen = false;
+  DateTime? _offerOpenedAt;
+  String? _pendingOffer;
+  bool _handlingOffer = false;
+  int _gatherGeneration = 0;
 
   Future<void> start() async {
-    _iceSub = media.ice.listen(_onIce);
-    if (baby) {
-      await media.openBaby();
-      await _sendOffer(restart: false);
-    } else {
-      await media.openParent();
-    }
     _first = clock.once(peerFirstConnectTimeout, () {
       if (_closed || state == LinkState.live) return;
       _markLost();
     });
+    _iceSub = media.ice.listen(_onIce);
+    try {
+      if (baby) {
+        await media.openBaby();
+        if (_closed) return;
+        await _sendOffer(restart: false);
+      } else {
+        await media.openParent();
+      }
+    } catch (_) {}
+    if (_closed) {
+      _first?.cancel();
+      _first = null;
+    }
   }
 
   Future<void> handleOffer(String sdp) async {
     if (_closed || baby) return;
-    await media.acceptOffer(keepHostCandidates(sdp));
-    await media.makeAnswer();
-    await _waitGathered();
-    final local = media.localSdp;
-    if (local != null) onAnswer?.call(local);
+    _pendingOffer = sdp;
+    if (_handlingOffer) return;
+    _handlingOffer = true;
+    try {
+      while (_pendingOffer != null && !_closed) {
+        final current = _pendingOffer!;
+        _pendingOffer = null;
+        await _applyOffer(current);
+      }
+    } finally {
+      _handlingOffer = false;
+    }
   }
 
   Future<void> handleAnswer(String sdp) async {
-    if (_closed || !baby) return;
-    await media.acceptAnswer(keepHostCandidates(sdp));
-    await media.applySenderLimits();
+    if (_closed || !baby || !_offerOpen) return;
+    try {
+      await media.acceptAnswer(keepHostCandidates(sdp));
+      if (_closed) return;
+      _offerOpen = false;
+      await media.applySenderLimits();
+    } catch (_) {}
   }
 
   void setSocketOpen(bool open) {
@@ -90,7 +113,23 @@ class PeerLink {
     _cancelTimers();
     await _iceSub?.cancel();
     _iceSub = null;
-    await media.close();
+    try {
+      await media.close();
+    } catch (_) {}
+  }
+
+  Future<void> _applyOffer(String sdp) async {
+    try {
+      await media.acceptOffer(keepHostCandidates(sdp));
+      if (_closed) return;
+      await media.makeAnswer();
+      if (_closed) return;
+      await _waitGathered();
+      if (_closed) return;
+      final local = await media.readLocalSdp();
+      if (_closed || local == null) return;
+      onAnswer?.call(local);
+    } catch (_) {}
   }
 
   void _onIce(PeerIce ice) {
@@ -126,7 +165,7 @@ class PeerLink {
     _restart = null;
     _first?.cancel();
     _first = null;
-    _leftLiveAt = null;
+    _offerOpen = false;
     _setState(LinkState.live);
     if (_liveSent) return;
     _liveSent = true;
@@ -134,25 +173,19 @@ class PeerLink {
   }
 
   void _leaveLive() {
-    if (state == LinkState.connecting) {
-      _setState(LinkState.reconnecting);
-    } else if (state == LinkState.live) {
-      _setState(LinkState.reconnecting);
-    } else if (state != LinkState.lost) {
+    if (state != LinkState.lost) {
       _setState(LinkState.reconnecting);
     }
-    _leftLiveAt ??= clock.now();
     _lost ??= clock.once(peerLostAfter, () {
       if (_closed || state == LinkState.live) return;
       _markLost();
     });
-    if (baby && _socketOpen) {
+    if (!baby) return;
+    if (_socketOpen) unawaited(_restartOffer());
+    _restart ??= clock.periodic(peerRestartEvery, () {
+      if (_closed || state == LinkState.live || !_socketOpen) return;
       unawaited(_restartOffer());
-      _restart ??= clock.periodic(peerRestartEvery, () {
-        if (_closed || state == LinkState.live || !_socketOpen) return;
-        unawaited(_restartOffer());
-      });
-    }
+    });
   }
 
   void _markLost() {
@@ -161,23 +194,41 @@ class PeerLink {
 
   Future<void> _restartOffer() async {
     if (_closed || !baby || state == LinkState.live) return;
-    await _sendOffer(restart: true);
+    try {
+      await _sendOffer(restart: true);
+    } catch (_) {}
   }
 
   Future<void> _sendOffer({required bool restart}) async {
     if (_offering) return;
+    if (restart &&
+        _offerOpen &&
+        _offerOpenedAt != null &&
+        clock.now().difference(_offerOpenedAt!) < peerOfferHold) {
+      return;
+    }
     _offering = true;
     try {
       await media.makeOffer(restart: restart);
+      if (_closed) return;
       await _waitGathered();
-      final local = media.localSdp;
-      if (!_closed && local != null) onOffer?.call(local, restart);
+      if (_closed) return;
+      final local = await media.readLocalSdp();
+      if (_closed || local == null) return;
+      _offerOpen = true;
+      _offerOpenedAt = clock.now();
+      onOffer?.call(local, restart);
+    } catch (_) {
     } finally {
       _offering = false;
     }
   }
 
   Future<void> _waitGathered() async {
+    final generation = ++_gatherGeneration;
+    _gather?.cancel();
+    final previous = _gatherWait;
+    if (previous != null && !previous.isCompleted) previous.complete();
     if (media.gatheringDone) return;
     final wait = Completer<void>();
     _gatherWait = wait;
@@ -185,15 +236,15 @@ class PeerLink {
     sub = media.gathering.listen((_) {
       if (!wait.isCompleted) wait.complete();
     });
-    _gather?.cancel();
     _gather = clock.once(peerGatherTimeout, () {
       if (!wait.isCompleted) wait.complete();
     });
     if (media.gatheringDone && !wait.isCompleted) wait.complete();
     await wait.future;
+    await sub.cancel();
+    if (generation != _gatherGeneration) return;
     _gather?.cancel();
     _gather = null;
-    await sub.cancel();
     if (identical(_gatherWait, wait)) _gatherWait = null;
   }
 
@@ -214,6 +265,7 @@ class PeerLink {
     _restart = null;
     _first = null;
     _gather = null;
+    _gatherGeneration += 1;
     final wait = _gatherWait;
     if (wait != null && !wait.isCompleted) wait.complete();
   }

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nunu/features/session/domain/link_state.dart';
 import 'package:nunu/features/session/domain/peer_link.dart';
 import 'package:nunu/features/session/domain/peer_media.dart';
+import 'package:nunu/features/session/domain/sdp_hosts.dart';
 
 import '../../../fake_clock.dart';
 
@@ -11,47 +12,61 @@ void main() {
   late FakeClock clock;
   late FakePeerMedia media;
   late PeerLink link;
-  late List<LinkState> states;
-  late List<bool> offers;
+  late List<String> sentOffers;
+  late List<bool> offerRestarts;
   var liveCount = 0;
 
-  Future<void> startBaby() async {
+  Future<void> startBaby({bool gather = true}) async {
     clock = FakeClock();
     media = FakePeerMedia();
-    states = [];
-    offers = [];
+    sentOffers = [];
+    offerRestarts = [];
     liveCount = 0;
     link = PeerLink(
       media: media,
       clock: clock,
       baby: true,
-      onOffer: (_, restart) => offers.add(restart),
+      onOffer: (sdp, restart) {
+        sentOffers.add(sdp);
+        offerRestarts.add(restart);
+      },
       onLive: () => liveCount += 1,
-      onLink: states.add,
     );
     final started = link.start();
     await pumpEventQueue();
-    media.completeGathering();
-    await started;
+    if (gather) {
+      media.completeGathering();
+      await started;
+    } else {
+      clock.elapse(peerGatherTimeout);
+      await started;
+    }
   }
 
   test('gather timeout is 3 s', () async {
     clock = FakeClock();
     media = FakePeerMedia();
-    offers = [];
+    sentOffers = [];
     link = PeerLink(
       media: media,
       clock: clock,
       baby: true,
-      onOffer: (_, restart) => offers.add(restart),
+      onOffer: (sdp, _) => sentOffers.add(sdp),
     );
     final started = link.start();
     await pumpEventQueue();
     clock.elapse(const Duration(seconds: 2));
-    expect(offers, isEmpty);
+    expect(sentOffers, isEmpty);
     clock.elapse(const Duration(seconds: 1));
     await started;
-    expect(offers, [false]);
+    expect(sentOffers, hasLength(1));
+  });
+
+  test('the sent SDP includes host candidates after gathering', () async {
+    await startBaby();
+    expect(sentOffers, hasLength(1));
+    expect(candidateTypesIn(sentOffers.single), {'host'});
+    expect(sentOffers.single.contains('a=candidate:'), isTrue);
   });
 
   test('ICE disconnected stays live for 2 s then reconnects', () async {
@@ -96,46 +111,141 @@ void main() {
     await startBaby();
     media.setIce(PeerIce.connected);
     await pumpEventQueue();
-    offers.clear();
+    sentOffers.clear();
+    offerRestarts.clear();
     media.setIce(PeerIce.failed);
     await pumpEventQueue();
     media.completeGathering();
     await pumpEventQueue();
-    expect(offers, [true]);
+    expect(offerRestarts, [true]);
     clock.elapse(const Duration(seconds: 5));
     await pumpEventQueue();
     media.completeGathering();
     await pumpEventQueue();
-    expect(offers, [true, true]);
+    expect(offerRestarts, [true, true]);
   });
 
-  test('first connect timeout is 15 s', () async {
+  test('ICE failure with a closed socket still starts the 5 s restart timer',
+      () async {
     await startBaby();
+    media.setIce(PeerIce.connected);
+    await pumpEventQueue();
+    link.setSocketOpen(false);
+    sentOffers.clear();
+    offerRestarts.clear();
+    media.setIce(PeerIce.failed);
+    await pumpEventQueue();
+    expect(offerRestarts, isEmpty);
+    link.setSocketOpen(true);
+    await pumpEventQueue();
+    media.completeGathering();
+    await pumpEventQueue();
+    expect(offerRestarts, [true]);
+    for (var i = 0; i < 6; i++) {
+      clock.elapse(const Duration(seconds: 5));
+      await pumpEventQueue();
+      media.completeGathering();
+      await pumpEventQueue();
+    }
+    expect(offerRestarts.length, 7);
+  });
+
+  test('first connect timeout is 15 s even while gathering', () async {
+    clock = FakeClock();
+    media = FakePeerMedia();
+    link = PeerLink(media: media, clock: clock, baby: true);
+    final started = link.start();
+    await pumpEventQueue();
     clock.elapse(const Duration(seconds: 14));
     expect(link.state, LinkState.connecting);
     clock.elapse(const Duration(seconds: 1));
     expect(link.state, LinkState.lost);
+    media.completeGathering();
+    await started;
+  });
+
+  test('close during start does not leave the first-connect timer', () async {
+    clock = FakeClock();
+    media = FakePeerMedia();
+    link = PeerLink(media: media, clock: clock, baby: true);
+    final started = link.start();
+    await pumpEventQueue();
+    await link.close();
+    clock.elapse(const Duration(seconds: 15));
+    expect(link.state, isNot(LinkState.lost));
+    await started;
   });
 
   test('a new socket restarts only when the link is not live', () async {
     await startBaby();
+    await link.handleAnswer('v=0 answer');
     media.setIce(PeerIce.connected);
     await pumpEventQueue();
-    offers.clear();
+    offerRestarts.clear();
     link.setSocketOpen(false);
     link.setSocketOpen(true);
-    expect(offers, isEmpty);
+    expect(offerRestarts, isEmpty);
     media.setIce(PeerIce.failed);
     await pumpEventQueue();
     media.completeGathering();
     await pumpEventQueue();
-    offers.clear();
+    await link.handleAnswer('v=0 restart-answer');
+    offerRestarts.clear();
     link.setSocketOpen(false);
     link.setSocketOpen(true);
     await pumpEventQueue();
     media.completeGathering();
     await pumpEventQueue();
-    expect(offers, [true]);
+    expect(offerRestarts, [true]);
+  });
+
+  test('two parent offers in a row both finish gathering', () async {
+    clock = FakeClock();
+    media = FakePeerMedia();
+    final answers = <String>[];
+    link = PeerLink(
+      media: media,
+      clock: clock,
+      baby: false,
+      onAnswer: answers.add,
+    );
+    await link.start();
+    final first = link.handleOffer('v=0 first');
+    await pumpEventQueue();
+    final second = link.handleOffer('v=0 second');
+    await pumpEventQueue();
+    media.completeGathering();
+    await pumpEventQueue();
+    media.completeGathering();
+    await first;
+    await second;
+    expect(answers, isNotEmpty);
+    expect(answers.last.contains('a=candidate:'), isTrue);
+  });
+
+  test('an answer is ignored unless an offer is open, and a young offer stays',
+      () async {
+    clock = FakeClock();
+    media = FakePeerMedia();
+    link = PeerLink(media: media, clock: clock, baby: true);
+    await link.handleAnswer('v=0 answer');
+    expect(media.acceptedAnswers, isEmpty);
+
+    await startBaby();
+    expect(media.acceptedAnswers, isEmpty);
+    await link.handleAnswer('v=0 first');
+    expect(media.acceptedAnswers, ['v=0 first']);
+
+    await startBaby();
+    offerRestarts.clear();
+    media.setIce(PeerIce.failed);
+    await pumpEventQueue();
+    expect(offerRestarts, isEmpty);
+    clock.elapse(const Duration(seconds: 5));
+    await pumpEventQueue();
+    media.completeGathering();
+    await pumpEventQueue();
+    expect(offerRestarts, [true]);
   });
 }
 
@@ -143,7 +253,8 @@ class FakePeerMedia implements PeerMedia {
   final _ice = StreamController<PeerIce>.broadcast();
   final _gathering = StreamController<void>.broadcast();
   bool _gatheringDone = false;
-  String? _sdp = 'v=0';
+  String _sdp = 'v=0';
+  final List<String> acceptedAnswers = [];
 
   @override
   Stream<PeerIce> get ice => _ice.stream;
@@ -155,12 +266,14 @@ class FakePeerMedia implements PeerMedia {
   bool get gatheringDone => _gatheringDone;
 
   @override
-  String? get localSdp => _sdp;
+  bool get channelOpen => false;
 
   void setIce(PeerIce value) => _ice.add(value);
 
   void completeGathering() {
     _gatheringDone = true;
+    _sdp =
+        'v=0\r\na=candidate:1 1 UDP 2122260223 192.168.1.20 54321 typ host\r\n';
     _gathering.add(null);
   }
 
@@ -182,17 +295,23 @@ class FakePeerMedia implements PeerMedia {
   @override
   Future<void> makeAnswer() async {
     _gatheringDone = false;
+    _sdp = 'v=0 answer';
   }
 
   @override
-  Future<void> acceptAnswer(String sdp) async {}
+  Future<void> acceptAnswer(String sdp) async {
+    acceptedAnswers.add(sdp);
+  }
+
+  @override
+  Future<String?> readLocalSdp() async => _sdp;
 
   @override
   Future<void> applySenderLimits() async {}
 
   @override
   Future<void> close() async {
-    await _ice.close();
-    await _gathering.close();
+    if (!_ice.isClosed) await _ice.close();
+    if (!_gathering.isClosed) await _gathering.close();
   }
 }

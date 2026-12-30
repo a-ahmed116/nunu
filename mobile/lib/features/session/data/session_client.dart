@@ -16,7 +16,6 @@ class SessionClient {
   final _closed = StreamController<void>.broadcast();
   String? connectedHost;
   int _generation = 0;
-  bool _ours = false;
 
   Stream<SessionMessage> get messages => _messages.stream;
   Stream<void> get closed => _closed.stream;
@@ -57,7 +56,6 @@ class SessionClient {
   }
 
   Future<void> close() async {
-    _ours = true;
     _generation += 1;
     final socket = _socket;
     _socket = null;
@@ -65,7 +63,6 @@ class SessionClient {
     try {
       await socket?.close();
     } catch (_) {}
-    _ours = false;
   }
 
   Future<void> _open({
@@ -102,7 +99,6 @@ class SessionClient {
     if (!identical(_socket, socket)) return;
     _socket = null;
     connectedHost = null;
-    if (_ours) return;
     if (!_closed.isClosed) _closed.add(null);
   }
 

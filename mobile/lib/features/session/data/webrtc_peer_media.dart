@@ -15,6 +15,8 @@ class WebrtcPeerMedia implements PeerMedia {
   final _gathering = StreamController<void>.broadcast();
   bool _gatheringDone = false;
 
+  RTCPeerConnection? get connection => _pc;
+
   @override
   Stream<PeerIce> get ice => _ice.stream;
 
@@ -25,8 +27,8 @@ class WebrtcPeerMedia implements PeerMedia {
   bool get gatheringDone => _gatheringDone;
 
   @override
-  String? get localSdp => _localSdp;
-  String? _localSdp;
+  bool get channelOpen =>
+      channel?.state == RTCDataChannelState.RTCDataChannelOpen;
 
   @override
   Future<void> openBaby() async {
@@ -57,7 +59,6 @@ class WebrtcPeerMedia implements PeerMedia {
       'offerToReceiveVideo': true,
     });
     await pc.setLocalDescription(offer);
-    _localSdp = (await pc.getLocalDescription())?.sdp;
   }
 
   @override
@@ -74,7 +75,6 @@ class WebrtcPeerMedia implements PeerMedia {
     _gatheringDone = false;
     final answer = await pc.createAnswer();
     await pc.setLocalDescription(answer);
-    _localSdp = (await pc.getLocalDescription())?.sdp;
   }
 
   @override
@@ -82,6 +82,11 @@ class WebrtcPeerMedia implements PeerMedia {
     await _pc?.setRemoteDescription(
       RTCSessionDescription(keepHostCandidates(sdp), 'answer'),
     );
+  }
+
+  @override
+  Future<String?> readLocalSdp() async {
+    return (await _pc?.getLocalDescription())?.sdp;
   }
 
   @override
