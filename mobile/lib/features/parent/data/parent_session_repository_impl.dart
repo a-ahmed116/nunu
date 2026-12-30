@@ -59,6 +59,9 @@ class ParentSessionRepositoryImpl implements ParentSessionRepository {
     connection.onChannelOpen = () {
       unawaited(applySettings());
     };
+    connection.onRemote = () {
+      unawaited(connection.media?.setRemoteAudioEnabled(_soundOn));
+    };
     connection.onUnreachable = () {
       unawaited(_failConnect(ParentPhase.unreachable, ParentEndReason.lost));
     };
@@ -130,6 +133,14 @@ class ParentSessionRepositoryImpl implements ParentSessionRepository {
     timer.endSession();
     log.clear();
     protocol = ControlProtocol(CommandLimiter(clock), side: ControlSide.parent);
+    _crying = false;
+    _cryingUntil = null;
+    _battery = null;
+    _charging = false;
+    _torch = TorchState.none;
+    _nightOn = false;
+    _nightAuto = true;
+    _level.value = 0;
     alarms.start();
     await guardNativeVoid(
       () => native.startService(role: MonitorRole.parent, title: 'Nunu'),
@@ -244,13 +255,14 @@ class ParentSessionRepositoryImpl implements ParentSessionRepository {
   Future<void> _onSignal(SessionMessage message) async {
     if (_phase != ParentPhase.connecting && _phase != ParentPhase.live) return;
     if (message is WelcomeMessage) {
+      final same = connection.sessionId == message.session;
       connection.sessionId = message.session;
       _sessionStart ??= clock.now();
-      await connection.openPeer();
+      await connection.keepOrOpenPeer(sameSession: same);
       return;
     }
     if (message is DeclinedMessage) {
-      if (message.reason == 'ended' && connection.everLive) {
+      if (connection.everLive) {
         alarms.markLostSession();
         _phase = ParentPhase.ended;
         _endReason = ParentEndReason.lost;
@@ -275,6 +287,8 @@ class ParentSessionRepositoryImpl implements ParentSessionRepository {
       _endReason = ParentEndReason.bye;
       alarms.markClean();
       await connection.close();
+      await guardNativeVoid(native.stopService);
+      await guardNativeVoid(native.detachPip);
       emit();
     }
   }
@@ -334,9 +348,15 @@ class ParentSessionRepositoryImpl implements ParentSessionRepository {
       _phase = ParentPhase.ended;
       _endReason = ParentEndReason.babyEnd;
       alarms.markClean();
-      unawaited(connection.close());
+      unawaited(_cleanBabyEnd());
       emit();
     }
+  }
+
+  Future<void> _cleanBabyEnd() async {
+    await connection.close();
+    await guardNativeVoid(native.stopService);
+    await guardNativeVoid(native.detachPip);
   }
 
   void emit() {

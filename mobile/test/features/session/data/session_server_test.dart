@@ -320,6 +320,30 @@ void main() {
     expect(server.parentCount, 1);
   });
 
+  test('the same parent joining again closes the old socket', () async {
+    final sockets = <WebSocket>[];
+    for (var i = 0; i < 12; i++) {
+      final client = await _open(server.port);
+      addTearDown(client.socket.close);
+      sockets.add(client.socket);
+      client.socket.add(
+        const SessionMessage.hello(
+          v: 1,
+          parentId: 'parent-1',
+          session: null,
+        ).encode(),
+      );
+      expect(await client.next(), isA<WelcomeMessage>());
+      expect(server.clientCount, 1);
+    }
+    await _waitUntil(
+      () => sockets.take(11).every((socket) => socket.readyState != WebSocket.open),
+      timeout: const Duration(seconds: 6),
+    );
+    expect(sockets.last.readyState, WebSocket.open);
+    expect(server.clientCount, 1);
+  });
+
   test('after bye the session gets declined ended', () async {
     final first = await _open(server.port);
     addTearDown(first.socket.close);
@@ -352,15 +376,30 @@ void main() {
 }
 
 class _Client {
-  _Client(this.socket, this._messages);
+  _Client(this.socket) {
+    socket.listen((dynamic raw) {
+      if (raw is! String) return;
+      final message = parseSessionMessage(raw);
+      if (message == null) return;
+      _queue.add(message);
+      _wake?.complete();
+      _wake = null;
+    });
+  }
 
   final WebSocket socket;
-  final StreamIterator<SessionMessage> _messages;
+  final _queue = <SessionMessage>[];
+  Completer<void>? _wake;
 
   Future<SessionMessage> next() async {
-    final moved = await _messages.moveNext().timeout(const Duration(seconds: 5));
-    expect(moved, isTrue);
-    return _messages.current;
+    final deadline = DateTime.now().add(const Duration(seconds: 5));
+    while (_queue.isEmpty) {
+      final left = deadline.difference(DateTime.now());
+      if (left <= Duration.zero) fail('timeout');
+      final wake = _wake = Completer<void>();
+      await wake.future.timeout(left);
+    }
+    return _queue.removeAt(0);
   }
 }
 
@@ -369,14 +408,7 @@ Future<_Client> _open(int port) async {
     'ws://127.0.0.1:$port/v1',
     protocols: const ['nunu.v1'],
   );
-  final messages = StreamIterator(
-    socket
-        .where((raw) => raw is String)
-        .map((raw) => parseSessionMessage(raw as String))
-        .where((message) => message != null)
-        .cast<SessionMessage>(),
-  );
-  return _Client(socket, messages);
+  return _Client(socket);
 }
 
 Future<void> _waitUntil(

@@ -15,7 +15,16 @@ class NightControl {
   final Clock clock;
   final NunuNative native;
   final BabyCamera camera;
-  final NightDecider decider;
+  NightDecider decider;
+
+  void reset() {
+    decider = NightDecider(clock);
+    _appliedNight = false;
+    _appliedGlow = false;
+    _nightTrack = false;
+    _wishNight = false;
+    _wishGlow = false;
+  }
 
   var _applying = false;
   var _appliedNight = false;

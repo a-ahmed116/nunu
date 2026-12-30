@@ -8,6 +8,7 @@ abstract interface class PeerMedia {
   Stream<bool> get channelOpenChanges;
   Stream<String> get channelMessages;
   Object? get remoteStream;
+  Stream<Object?> get remoteStreamChanges;
 
   Future<void> openBaby();
   Future<void> openParent();

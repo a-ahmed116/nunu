@@ -17,6 +17,7 @@ class WebrtcPeerMedia implements PeerMedia {
   final _ice = StreamController<PeerIce>.broadcast();
   final _channelMessages = StreamController<String>.broadcast();
   final _channelOpenChanges = StreamController<bool>.broadcast();
+  final _remoteStreamChanges = StreamController<Object?>.broadcast();
   bool _gatheringDone = false;
   Completer<void>? _gatherWait;
   Timer? _gatherTimer;
@@ -26,6 +27,9 @@ class WebrtcPeerMedia implements PeerMedia {
 
   @override
   Object? get remoteStream => _remoteStream;
+
+  @override
+  Stream<Object?> get remoteStreamChanges => _remoteStreamChanges.stream;
 
   @override
   Stream<PeerIce> get ice => _ice.stream;
@@ -176,6 +180,7 @@ class WebrtcPeerMedia implements PeerMedia {
     await _ice.close();
     await _channelMessages.close();
     await _channelOpenChanges.close();
+    await _remoteStreamChanges.close();
     _gatherTimer?.cancel();
     final wait = _gatherWait;
     if (wait != null && !wait.isCompleted) wait.complete();
@@ -232,6 +237,9 @@ class WebrtcPeerMedia implements PeerMedia {
     _pc!.onTrack = (event) {
       if (event.streams.isEmpty) return;
       _remoteStream = event.streams.first;
+      if (!_remoteStreamChanges.isClosed) {
+        _remoteStreamChanges.add(_remoteStream);
+      }
     };
   }
 }

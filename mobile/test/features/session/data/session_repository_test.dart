@@ -54,10 +54,13 @@ class _Harness {
       capture: capture,
       mediaFactory: ({localStream}) => pairing.baby(),
       cryPlatform: CryPlatform.android,
-      serverFactory: (name) => SessionServer(
-        addressCheck: isAllowedRemoteOrLoopback,
-        deviceName: name,
-      ),
+      serverFactory: (name) {
+        server = SessionServer(
+          addressCheck: isAllowedRemoteOrLoopback,
+          deviceName: name,
+        );
+        return server;
+      },
     );
     parent = ParentSessionRepositoryImpl(
       clock: clock,
@@ -65,10 +68,15 @@ class _Harness {
       discovery: discoveryParent,
       mediaFactory: ({localStream}) => pairing.parent(),
       alerts: alerts,
-      clientFactory: () => SessionClient(hostCheck: _loopbackHost),
+      clientFactory: () {
+        clientOpens += 1;
+        return SessionClient(hostCheck: _loopbackHost);
+      },
       settings: AppSettings.defaults(),
     );
   }
+
+  var clientOpens = 0;
 
   late final FakeClock clock;
   late final MediaPairing pairing;
@@ -80,6 +88,7 @@ class _Harness {
   late final FakeAlerts alerts;
   late final BabySessionRepositoryImpl baby;
   late final ParentSessionRepositoryImpl parent;
+  late SessionServer server;
 
   NearbyPhone get phone => NearbyPhone(
         id: baby.snapshot.babyId,
@@ -182,18 +191,158 @@ void main() {
     addTearDown(again.dispose);
     await again.connect();
     again.parent.connection.sessionId = 'missing-session-id';
-    await again.parent.connection.client?.close();
-    await _pump(again.clock, steps: 30);
+    await again.server.dropSockets();
+    await _waitUntil(
+      again.clock,
+      () => again.parent.snapshot.sirenNeeded,
+    );
     expect(again.parent.snapshot.endedClean, isFalse);
+    expect(again.parent.snapshot.sirenNeeded, isTrue);
   });
 
   test('reconnect waits for the previous attempt to finish', () async {
     final harness = _Harness();
     addTearDown(harness.dispose);
     await harness.connect();
-    await harness.parent.connection.client?.close();
-    await _pump(harness.clock, steps: 8);
-    expect(harness.parent.connection.reconnecting || harness.parent.snapshot.link == LinkState.live || harness.parent.connection.client?.isOpen == true, isTrue);
+    final opens = harness.clientOpens;
+    await harness.server.dropSockets();
+    await _pump(harness.clock, steps: 2);
+    harness.clock.elapse(const Duration(seconds: 2));
+    await _waitUntil(
+      harness.clock,
+      () => harness.parent.connection.client?.isOpen == true,
+    );
+    expect(harness.clientOpens, opens + 1);
+    harness.clock.elapse(const Duration(seconds: 2));
+    await _pump(harness.clock, steps: 4);
+    expect(harness.clientOpens, opens + 1);
+  });
+
+  test('a short socket drop keeps the live picture', () async {
+    final harness = _Harness();
+    addTearDown(harness.dispose);
+    await harness.connect();
+    final babies = harness.pairing.babies.length;
+    final parents = harness.pairing.parents.length;
+    await harness.server.dropSockets();
+    await _pump(harness.clock, steps: 2);
+    expect(harness.parent.connection.client?.isOpen, isNot(true));
+    harness.clock.elapse(const Duration(seconds: 2));
+    await _waitUntil(
+      harness.clock,
+      () =>
+          harness.parent.snapshot.link == LinkState.live &&
+          harness.parent.connection.client?.isOpen == true &&
+          harness.pairing.parents.last.channelOpen,
+    );
+    expect(harness.pairing.babies.length, babies);
+    expect(harness.pairing.parents.length, parents);
+    expect(harness.parent.snapshot.sirenNeeded, isFalse);
+  });
+
+  test('camera close during opening leaves the camera off', () async {
+    final harness = _Harness(captureDelay: const Duration(milliseconds: 80));
+    addTearDown(harness.dispose);
+    await harness.baby.start();
+    await harness.parent.startFind();
+    final connecting = harness.parent.connect(harness.phone);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await harness.baby.end();
+    await connecting;
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+    expect(harness.capture.current, isNull);
+    expect(harness.baby.snapshot.running, isFalse);
+  });
+
+  test('torch timeout tells night control the torch is off', () async {
+    final harness = _Harness();
+    addTearDown(harness.dispose);
+    await harness.connect();
+    await harness.parent.setTorch(true);
+    await _pump(harness.clock, steps: 4);
+    expect(harness.baby.night.decider.state.nightOn, isFalse);
+    harness.clock.elapse(const Duration(seconds: 60));
+    await _pump(harness.clock, steps: 2);
+    expect(harness.capture.torch, isFalse);
+    for (var i = 0; i < 6; i++) {
+      harness.nativeBaby.emit(LumaMeasured(80));
+      harness.clock.elapse(const Duration(seconds: 1));
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(harness.baby.night.decider.state.roomLight, isTrue);
+  });
+
+  test('overlapping cry edges send one start', () async {
+    final harness = _Harness();
+    addTearDown(harness.dispose);
+    await harness.connect();
+    for (var i = 0; i < 16; i++) {
+      harness.nativeBaby.emit(CryMeasured(0.8));
+      harness.clock.elapse(const Duration(milliseconds: 200));
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    await _waitUntil(harness.clock, () => harness.parent.snapshot.events.isNotEmpty);
+    harness.nativeBaby.emit(CryMeasured(0.8));
+    harness.nativeBaby.emit(CryMeasured(0.8));
+    await Future<void>.delayed(Duration.zero);
+    harness.clock.elapse(const Duration(milliseconds: 500));
+    await _pump(harness.clock, steps: 4);
+    expect(
+      harness.parent.snapshot.events.where((event) => event.lengthMs == null),
+      hasLength(1),
+    );
+  });
+
+  test('a parent that leaves while the camera opens is not kept', () async {
+    final harness = _Harness(captureDelay: const Duration(milliseconds: 80));
+    addTearDown(harness.dispose);
+    await harness.baby.start();
+    await harness.parent.startFind();
+    final connecting = harness.parent.connect(harness.phone);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await harness.server.dropSockets();
+    await connecting;
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+    expect(harness.baby.snapshot.watching, 0);
+    harness.clock.elapse(const Duration(minutes: 10));
+    await _pump(harness.clock, steps: 4);
+    expect(harness.capture.current, isNull);
+  });
+
+  test('declined full after live is a fault with siren', () async {
+    final harness = _Harness();
+    addTearDown(harness.dispose);
+    await harness.connect();
+    final extras = <ParentSessionRepositoryImpl>[];
+    for (var i = 0; i < 2; i++) {
+      final extra = ParentSessionRepositoryImpl(
+        clock: harness.clock,
+        native: FakeNative(),
+        discovery: FakeDiscovery(),
+        mediaFactory: ({localStream}) => harness.pairing.parent(),
+        alerts: FakeAlerts(),
+        clientFactory: () => SessionClient(hostCheck: _loopbackHost),
+      );
+      extras.add(extra);
+      addTearDown(extra.end);
+      await extra.startFind();
+      await extra.connect(harness.phone);
+    }
+    await _waitUntil(harness.clock, () => harness.baby.snapshot.watching == 3);
+    await harness.server.dropSockets();
+    final replacement = ParentSessionRepositoryImpl(
+      clock: harness.clock,
+      native: FakeNative(),
+      discovery: FakeDiscovery(),
+      mediaFactory: ({localStream}) => harness.pairing.parent(),
+      alerts: FakeAlerts(),
+      clientFactory: () => SessionClient(hostCheck: _loopbackHost),
+    );
+    addTearDown(replacement.end);
+    await replacement.startFind();
+    await replacement.connect(harness.phone);
+    await _waitUntil(harness.clock, () => harness.parent.snapshot.sirenNeeded);
+    expect(harness.parent.snapshot.endedClean, isFalse);
   });
 
   test('two parents share one camera opening', () async {

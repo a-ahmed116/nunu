@@ -106,6 +106,7 @@ class FakeCapture implements BabyCapture {
   var torch = false;
   var opens = 0;
   var videoSwaps = 0;
+  CaptureTrack? _replacedVideo;
   CaptureTrack? audioTrack;
   CaptureTrack? videoTrack;
   final stoppedTracks = <String>[];
@@ -139,20 +140,26 @@ class FakeCapture implements BabyCapture {
   Future<CapturedMedia> swapVideo({required int fps}) async {
     videoSwaps += 1;
     await _delay();
-    final old = videoTrack;
+    _replacedVideo = videoTrack;
     videoTrack = CaptureTrack('video-swap-$videoSwaps');
-    if (old != null) {
-      old.stopped = true;
-      stoppedTracks.add(old.id);
-    }
     _current = CapturedMedia(
       stream: 'stream-video-$videoSwaps',
       videoTrackId: videoTrack!.id,
       audioTrackId: audioTrack?.id,
       videoTrack: videoTrack,
       audioTrack: audioTrack,
+      fps: fps,
     );
     return _current!;
+  }
+
+  @override
+  Future<void> stopReplacedVideo() async {
+    final old = _replacedVideo;
+    _replacedVideo = null;
+    if (old == null) return;
+    old.stopped = true;
+    stoppedTracks.add(old.id);
   }
 
   @override
@@ -170,6 +177,7 @@ class FakeCapture implements BabyCapture {
     videoTrack?.stopped = true;
     _current = null;
     torch = false;
+    opens = opens;
   }
 }
 
@@ -279,6 +287,9 @@ class LinkedMedia implements PeerMedia {
 
   @override
   Object? get remoteStream => 'remote';
+
+  @override
+  Stream<Object?> get remoteStreamChanges => const Stream.empty();
 
   void goLive() {
     if (_closed) return;

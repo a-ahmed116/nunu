@@ -115,6 +115,14 @@ class SessionServer {
     } catch (_) {}
   }
 
+  Future<void> dropSockets() async {
+    for (final client in _sockets()) {
+      try {
+        await client.socket.close();
+      } catch (_) {}
+    }
+  }
+
   Future<void> _onRequest(HttpRequest request) async {
     try {
       await _handleRequest(request);
@@ -208,10 +216,10 @@ class SessionServer {
     if (message is HelloMessage) return;
     if (message is ByeMessage) {
       final sessionId = handle.sessionId;
-      if (sessionId != null) _forget(sessionId);
       _messages.add(SessionInbound(handle, message));
       _drop(handle, bye: true);
       handle.sessionId = null;
+      if (sessionId != null) _forget(sessionId);
       handle.socket.close();
       return;
     }
@@ -294,7 +302,15 @@ class SessionServer {
   }
 
   void _forget(String sessionId) {
-    if (_parents.remove(sessionId) == null) return;
+    final held = _parents.remove(sessionId);
+    if (held == null) return;
+    final socket = held.socket;
+    held.socket = null;
+    if (socket != null) {
+      _drop(socket, bye: false);
+      socket.sessionId = null;
+      socket.socket.close();
+    }
     if (!_forgotten.isClosed) _forgotten.add(sessionId);
   }
 

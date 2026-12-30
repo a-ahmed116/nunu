@@ -44,6 +44,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     night = NightControl(clock: clock, native: native, camera: camera);
     camera.onVideoSwapped = _replaceVideo;
     camera.onChange = _broadcastStatus;
+    camera.onTorch = night.setTorch;
     night.onChange = emit;
   }
 
@@ -82,6 +83,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
   String _name = 'Nunu';
   String _qr = '';
   int _port = 0;
+  String? _startFault;
 
   static Future<bool> _alwaysAllowed() async => true;
 
@@ -95,10 +97,28 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
   Future<void> start() async {
     if (_running) return;
     final generation = ++_generation;
-    if (!await mediaAllowed()) return;
+    if (!await mediaAllowed()) {
+      _startFault = 'media';
+      emit();
+      return;
+    }
     if (generation != _generation) return;
+    _startFault = null;
+    night.reset();
     _wake = WakeJudge(clock, scene: _scene);
     _running = true;
+    try {
+      await _startBody(generation);
+    } catch (_) {
+      _startFault = 'start';
+      _running = false;
+      await _releaseAll();
+      emit();
+      rethrow;
+    }
+  }
+
+  Future<void> _startBody(int generation) async {
     await guardNativeVoid(() => native.setKeepScreenOn(true));
     if (!await _stillStarting(generation)) return;
     await guardNativeVoid(() => native.watchBattery(true));
@@ -205,6 +225,16 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     _parents[sessionId] = parent;
     await camera.ensureOpen();
     if (!_running || !_parents.containsKey(sessionId)) return;
+    if (handle.left) {
+      if (resume) {
+        parent.holdDrop(() {
+          unawaited(_dropParent(sessionId));
+        });
+      } else {
+        await _dropParent(sessionId);
+      }
+      return;
+    }
     camera.setWatching(_connected.isNotEmpty);
     await parent.attach(
       handle,
@@ -325,7 +355,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
   }
 
   Future<void> _emitCryEdges() async {
-    for (final parent in _parents.values) {
+    for (final parent in List<BabyParent>.from(_parents.values)) {
       _fillStatus(parent);
       await parent.emitCryEdges();
     }
@@ -333,12 +363,13 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
   }
 
   Future<void> _emitMotionEdges() async {
-    for (final parent in _connected) {
+    for (final parent in List<BabyParent>.from(_connected)) {
       await parent.emitMoveEdge();
     }
     final waking = _wake.waking;
     if (!_wakeWas && waking) {
-      for (final parent in _connected) {
+      _wakeWas = true;
+      for (final parent in List<BabyParent>.from(_connected)) {
         await parent.send(
           PeerMessage.event(
             id: parent.eventId++,
@@ -383,7 +414,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     await camera.setTorch(on, hold: _parents.isNotEmpty);
     night.setTorch(camera.torchOn);
     _scene.markChange();
-    for (final parent in _parents.values) {
+    for (final parent in List<BabyParent>.from(_parents.values)) {
       parent.motion.onSceneChange();
     }
     _wake.onSceneChange();
@@ -395,7 +426,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     final track = media.videoTrack;
     final stream = media.stream;
     if (track == null || stream == null) return;
-    for (final parent in _parents.values) {
+    for (final parent in List<BabyParent>.from(_parents.values)) {
       await parent.media?.replaceVideoTrack(track, stream);
     }
     _scene.markChange();
@@ -412,6 +443,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
       port: _port,
       babyId: _babyId,
       qr: _qr,
+      startFault: _startFault,
     );
     if (!_snapshots.isClosed) _snapshots.add(_snapshot);
   }

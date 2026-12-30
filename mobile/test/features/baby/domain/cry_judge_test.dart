@@ -52,6 +52,26 @@ void main() {
     expect(judge.crying, isFalse);
   });
 
+  test('scores about one second apart still start a cry', () {
+    for (final gap in [
+      const Duration(milliseconds: 900),
+      const Duration(seconds: 1),
+      const Duration(milliseconds: 1100),
+    ]) {
+      final clock = FakeClock();
+      final judge = CryJudge(
+        clock: clock,
+        platform: CryPlatform.android,
+        sensitivity: SensitivityLevel.medium,
+      );
+      for (var i = 0; i < 4; i++) {
+        judge.addScore(0.5);
+        clock.elapse(gap);
+      }
+      expect(judge.crying, isTrue, reason: 'gap $gap');
+    }
+  });
+
   test('one high score does not start a cry', () {
     final clock = FakeClock();
     final judge = CryJudge(

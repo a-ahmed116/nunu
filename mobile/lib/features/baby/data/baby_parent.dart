@@ -65,6 +65,7 @@ class BabyParent {
   StreamSubscription<String>? channelSub;
   StreamSubscription<bool>? openSub;
   Timer? dropTimer;
+  Timer? resumeWait;
   var eventId = 0;
   var cryWas = false;
   var moveWas = false;
@@ -84,6 +85,8 @@ class BabyParent {
     return ms;
   }
 
+  Object? localStream;
+
   Future<void> attach(
     SessionClientHandle next, {
     required Object? localStream,
@@ -92,9 +95,19 @@ class BabyParent {
     dropTimer?.cancel();
     dropTimer = null;
     handle = next;
-    if (keepLink && linkLive) {
+    this.localStream = localStream;
+    if (keepLink && linkLive && channelOpen) {
       link?.setSocketOpen(true);
       await sendStatus();
+      return;
+    }
+    if (keepLink && linkLive) {
+      link?.setSocketOpen(true);
+      resumeWait?.cancel();
+      resumeWait = clock.once(const Duration(seconds: 3), () {
+        if (handle == null || channelOpen) return;
+        unawaited(openLink(this.localStream));
+      });
       return;
     }
     await openLink(localStream);
@@ -106,16 +119,16 @@ class BabyParent {
       localStream: localStream is MediaStream ? localStream : null,
     );
     this.media = media;
-    final handle = this.handle;
     late final PeerLink link;
     link = PeerLink(
       media: media,
       clock: clock,
       baby: true,
       onOffer: (sdp, restart) {
-        if (handle == null) return;
+        final current = handle;
+        if (current == null) return;
         unawaited(
-          sendSignal(handle, SessionMessage.offer(sdp: sdp, restart: restart)),
+          sendSignal(current, SessionMessage.offer(sdp: sdp, restart: restart)),
         );
       },
     );
@@ -174,6 +187,7 @@ class BabyParent {
   Future<void> emitCryEdges() async {
     final now = cry.crying;
     if (!cryWas && now) {
+      cryWas = true;
       cryEventId = eventId++;
       cryStartedAt = clock.uptime();
       await send(
@@ -185,17 +199,19 @@ class BabyParent {
         ),
       );
     } else if (cryWas && !now && cryEventId != null && cryStartedAt != null) {
+      cryWas = false;
       final length = (clock.uptime() - cryStartedAt!).inMilliseconds;
+      final id = cryEventId!;
+      cryEventId = null;
+      cryStartedAt = null;
       await send(
         PeerMessage.event(
-          id: cryEventId!,
+          id: id,
           kind: EventKind.cry,
           at: atMs(),
           ms: length < 0 ? 0 : length,
         ),
       );
-      cryEventId = null;
-      cryStartedAt = null;
     }
     cryWas = now;
   }
@@ -203,6 +219,7 @@ class BabyParent {
   Future<void> emitMoveEdge() async {
     final now = motion.moving;
     if (!moveWas && now) {
+      moveWas = true;
       await send(
         PeerMessage.event(
           id: eventId++,
@@ -211,8 +228,9 @@ class BabyParent {
           ms: null,
         ),
       );
+    } else {
+      moveWas = now;
     }
-    moveWas = now;
   }
 
   Future<void> closeLink() async {
@@ -228,6 +246,8 @@ class BabyParent {
   Future<void> close() async {
     dropTimer?.cancel();
     dropTimer = null;
+    resumeWait?.cancel();
+    resumeWait = null;
     await closeLink();
   }
 }

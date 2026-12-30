@@ -45,6 +45,9 @@ class ParentConnection {
   LinkState linkState = LinkState.connecting;
   String? pendingOffer;
   var everLive = false;
+  bool get linkLive => linkState == LinkState.live;
+  StreamSubscription<Object?>? remoteSub;
+  void Function()? onRemote;
 
   void Function(SessionMessage message)? onSignal;
   void Function(String text)? onControl;
@@ -92,6 +95,14 @@ class ParentConnection {
     link?.setSocketOpen(true);
   }
 
+  Future<void> keepOrOpenPeer({required bool sameSession}) async {
+    if (sameSession && linkLive) {
+      link?.setSocketOpen(true);
+      return;
+    }
+    await openPeer();
+  }
+
   Future<void> openPeer() async {
     await link?.close();
     await channelSub?.cancel();
@@ -119,6 +130,8 @@ class ParentConnection {
     openSub = media.channelOpenChanges.listen((open) {
       if (open) onChannelOpen?.call();
     });
+    await remoteSub?.cancel();
+    remoteSub = media.remoteStreamChanges.listen((_) => onRemote?.call());
     await created.start();
     final pending = pendingOffer;
     pendingOffer = null;
@@ -178,10 +191,12 @@ class ParentConnection {
     reconnecting = false;
     await channelSub?.cancel();
     await openSub?.cancel();
+    await remoteSub?.cancel();
     await clientSub?.cancel();
     await closedSub?.cancel();
     channelSub = null;
     openSub = null;
+    remoteSub = null;
     clientSub = null;
     closedSub = null;
     await link?.close();

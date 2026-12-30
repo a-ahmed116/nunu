@@ -40,6 +40,7 @@ class ParentAlarms {
   void Function()? onChange;
 
   void start() {
+    watchdog.stop();
     cleanEnd = false;
     limiter.reset();
     firedBattery = [];

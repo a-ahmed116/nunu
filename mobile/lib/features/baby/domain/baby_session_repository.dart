@@ -9,6 +9,7 @@ class BabySessionSnapshot {
     required this.port,
     required this.babyId,
     required this.qr,
+    this.startFault,
   });
 
   final bool running;
@@ -20,6 +21,7 @@ class BabySessionSnapshot {
   final int port;
   final String babyId;
   final String qr;
+  final String? startFault;
 
   static const idle = BabySessionSnapshot(
     running: false,
@@ -31,6 +33,7 @@ class BabySessionSnapshot {
     port: 0,
     babyId: '',
     qr: '',
+    startFault: null,
   );
 }
 

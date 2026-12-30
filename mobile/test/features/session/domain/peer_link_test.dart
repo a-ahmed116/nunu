@@ -274,6 +274,9 @@ class FakePeerMedia implements PeerMedia {
   @override
   Object? get remoteStream => null;
 
+  @override
+  Stream<Object?> get remoteStreamChanges => const Stream.empty();
+
   void setIce(PeerIce value) => _ice.add(value);
 
   void completeGathering() {

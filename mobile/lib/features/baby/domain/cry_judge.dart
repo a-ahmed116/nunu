@@ -17,7 +17,7 @@ const Map<CryPlatform, Map<SensitivityLevel, double>> cryScoreThresholds = {
 };
 
 const Duration cryMeanWindow = Duration(seconds: 3);
-const Duration cryStartCover = Duration(milliseconds: 2500);
+const Duration cryStartCover = Duration(milliseconds: 1800);
 const int cryStartMinSamples = 3;
 const Duration cryEndBelow = Duration(seconds: 5);
 
