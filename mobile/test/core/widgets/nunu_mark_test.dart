@@ -89,9 +89,8 @@ void main() {
       image.dispose();
       return bytes!.buffer.asUint8List();
     });
-    final referenceBytes = await File(
-      'test/core/widgets/nunu_mark_reference.png',
-    ).readAsBytes();
+    final referenceBytes = File('test/core/widgets/nunu_mark_reference.png')
+        .readAsBytesSync();
     final referenceImage = await tester.runAsync(() async {
       final codec = await ui.instantiateImageCodec(referenceBytes);
       final frame = await codec.getNextFrame();
