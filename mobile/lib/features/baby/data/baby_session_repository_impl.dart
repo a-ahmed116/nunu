@@ -9,7 +9,6 @@ import '../../session/domain/discovery_repository.dart';
 import '../../session/domain/peer_media_factory.dart';
 import '../../session/domain/peer_message.dart';
 import '../../session/domain/session_message.dart';
-import '../../session/domain/torch_state.dart';
 import '../domain/baby_session_repository.dart';
 import '../domain/cry_judge.dart';
 import '../domain/scene_quiet.dart';
@@ -17,6 +16,7 @@ import 'baby_camera.dart';
 import 'baby_capture.dart';
 import 'baby_events.dart';
 import 'baby_parent.dart';
+import 'baby_parents.dart';
 import 'night_control.dart';
 
 const Duration statusEvery = Duration(seconds: 2);
@@ -42,6 +42,24 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
         camera = BabyCamera(clock: clock, capture: capture, native: native) {
     babyEvents = BabyEvents(clock: clock, scene: _scene);
     night = NightControl(clock: clock, native: native, camera: camera);
+    parents = BabyParents(
+      clock: clock,
+      mediaFactory: mediaFactory,
+      scene: _scene,
+      cryPlatform: cryPlatform,
+      camera: camera,
+      night: night,
+      serverOf: () => _server,
+      streamOf: () => capture.current?.stream,
+      running: () => _running,
+      batteryOf: () => _battery,
+      chargingOf: () => _charging,
+      autoNightOf: () => _autoNight,
+      onAutoNight: (value) => _autoNight = value,
+      onTorch: _setTorch,
+      onChanged: emit,
+      onBusy: _setBusy,
+    );
     camera.onVideoSwapped = _replaceVideo;
     camera.onReopened = _relinkParents;
     camera.onChange = _broadcastStatus;
@@ -64,10 +82,10 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
   final BabyCamera camera;
   late final NightControl night;
   late final BabyEvents babyEvents;
+  late final BabyParents parents;
 
   final _snapshots = StreamController<BabySessionSnapshot>.broadcast();
   BabySessionSnapshot _snapshot = BabySessionSnapshot.idle;
-  final Map<String, BabyParent> _parents = {};
   SessionServer? _server;
   StreamSubscription<SessionInbound>? _messages;
   StreamSubscription<SessionLeft>? _left;
@@ -166,10 +184,10 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
 
   @override
   Future<void> end() async {
-    if (!_running && _server == null && _parents.isEmpty) return;
+    if (!_running && _server == null && parents.isEmpty) return;
     _generation += 1;
     _running = false;
-    for (final parent in List<BabyParent>.from(_parents.values)) {
+    for (final parent in List<BabyParent>.from(parents.all)) {
       await parent.send(const PeerMessage.end());
       final handle = parent.handle;
       final server = _server;
@@ -192,118 +210,25 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     if (!_running) return;
     final message = inbound.message;
     if (message is HelloMessage) {
-      await _onHello(inbound.client);
+      await parents.hello(inbound.client);
       return;
     }
     final sessionId = inbound.client.sessionId;
     if (sessionId == null) return;
-    final parent = _parents[sessionId];
+    final parent = parents[sessionId];
     if (parent == null) return;
     if (message is AnswerMessage) {
       await parent.link?.handleAnswer(message.sdp);
       return;
     }
     if (message is ByeMessage) {
-      await _dropParent(sessionId);
+      await parents.drop(sessionId);
     }
   }
 
-  Future<void> _onHello(SessionClientHandle handle) async {
-    final sessionId = handle.sessionId;
-    if (sessionId == null) return;
-    var parent = _parents[sessionId];
-    final resume = parent != null;
-    parent ??= BabyParent(
-      sessionId: sessionId,
-      parentId: handle.parentId ?? '',
-      clock: clock,
-      mediaFactory: mediaFactory,
-      scene: _scene,
-      cryPlatform: cryPlatform,
-      sendSignal: (client, message) async {
-        await _server?.send(client, message);
-      },
-      onCommand: (command) => _onCommand(_parents[sessionId]!, command),
-      buildStatus: (crying) => PeerMessage.status(
-          battery: _battery,
-          charging: _charging,
-          camera: camera.cameraOk,
-          mic: camera.micOk,
-          torch: !camera.torchAvailable
-              ? TorchState.none
-              : (camera.torchOn ? TorchState.on : TorchState.off),
-          night: night.state.nightOn,
-          nightAuto: _autoNight,
-          crying: crying,
-        ),
-    );
-    _parents[sessionId] = parent;
-    camera.setWatching(_parents.isNotEmpty);
-    await camera.ensureOpen();
-    if (!_running || !_parents.containsKey(sessionId)) return;
-    if (handle.left) {
-      if (resume) {
-        parent.holdDrop(() {
-          unawaited(_dropParent(sessionId));
-        });
-      } else {
-        await _dropParent(sessionId);
-      }
-      return;
-    }
-    await parent.attach(
-      handle,
-      localStream: capture.current?.stream,
-      keepLink: resume && parent.linkLive,
-    );
-    await _setBusy();
-    emit();
-  }
+  Future<void> _onLeft(SessionLeft left) => parents.left(left);
 
-  void _onCommand(BabyParent parent, PeerMessage message) {
-    if (message is SettingsMessage) {
-      parent.cry.sensitivity = message.cry;
-      parent.motion.sensitivity = message.move;
-      _autoNight = message.autoNight;
-      night.setAutoNight(message.autoNight);
-    } else if (message is TorchMessage) {
-      unawaited(_setTorch(message.on));
-    } else if (message is NightMessage) {
-      night.setManualNight(message.on);
-    }
-  }
-
-  Future<void> _onLeft(SessionLeft left) async {
-    final sessionId = left.sessionId;
-    if (sessionId == null) return;
-    if (left.bye) {
-      await _dropParent(sessionId);
-      return;
-    }
-    final parent = _parents[sessionId];
-    if (parent == null) return;
-    parent.holdDrop(() {
-      unawaited(_dropParent(sessionId));
-    });
-    camera.setWatching(_parents.isNotEmpty);
-    emit();
-  }
-
-  Future<void> _dropParent(String sessionId) async {
-    final parent = _parents.remove(sessionId);
-    if (parent == null) return;
-    await parent.close();
-    camera.setWatching(_parents.isNotEmpty);
-    if (_parents.isEmpty) {
-      await camera.close();
-      await night.close();
-    }
-    await _setBusy();
-    emit();
-  }
-
-  List<BabyParent> get _connected =>
-      _parents.values.where((parent) => parent.connected).toList();
+  Future<void> _dropParent(String sessionId) => parents.drop(sessionId);
 
   Future<void> _setBusy() async {
     if (!_running || _babyId.isEmpty) return;
@@ -311,7 +236,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
       id: _babyId,
       name: _name,
       port: _port,
-      busy: _parents.isNotEmpty,
+      busy: parents.isNotEmpty,
     );
     await _refreshQr();
   }
@@ -330,11 +255,11 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     if (!_running) return;
     switch (event) {
       case CryMeasured(:final score):
-        babyEvents.addCry(_parents.values, score);
-        unawaited(babyEvents.emitCry(_parents.values));
+        babyEvents.addCry(parents.all, score);
+        unawaited(babyEvents.emitCry(parents.all));
       case MotionMeasured(:final share):
-        babyEvents.addMotion(_parents.values, share);
-        unawaited(babyEvents.emitMotion(_connected));
+        babyEvents.addMotion(parents.all, share);
+        unawaited(babyEvents.emitMotion(parents.connected));
       case LumaMeasured(:final mean):
         night.onLuma(mean.round());
       case LoudnessMeasured(:final level):
@@ -354,35 +279,35 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
   }
 
   void _tickCries() {
-    babyEvents.tick(_parents.values);
-    unawaited(babyEvents.emitCry(_parents.values));
+    babyEvents.tick(parents.all);
+    unawaited(babyEvents.emitCry(parents.all));
   }
 
   void _broadcastStatus() {
-    for (final parent in _parents.values) {
-      if (!parent.channelOpen) continue;
+    parents.forEach((parent) {
+      if (!parent.channelOpen) return;
       unawaited(parent.sendStatus());
-    }
+    });
   }
 
   void _broadcastLevel() {
-    for (final parent in _parents.values) {
-      if (!parent.channelOpen) continue;
+    parents.forEach((parent) {
+      if (!parent.channelOpen) return;
       unawaited(parent.send(PeerMessage.level(v: _level)));
-    }
+    });
   }
 
   Future<void> _setTorch(bool on) async {
     await camera.setTorch(on);
     _scene.markChange();
-    babyEvents.sceneChange(_parents.values);
+    babyEvents.sceneChange(parents.all);
     _broadcastStatus();
     emit();
   }
 
   Future<void> _relinkParents() async {
     final stream = capture.current?.stream;
-    for (final parent in List<BabyParent>.from(_parents.values)) {
+    for (final parent in List<BabyParent>.from(parents.all)) {
       if (parent.handle == null) {
         await parent.closeLink();
         continue;
@@ -396,7 +321,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     final track = media.videoTrack;
     final stream = media.stream;
     if (track == null || stream == null) return;
-    for (final parent in List<BabyParent>.from(_parents.values)) {
+    for (final parent in List<BabyParent>.from(parents.all)) {
       await parent.media?.replaceVideoTrack(track, stream);
     }
     _scene.markChange();
@@ -405,8 +330,8 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
   void emit() {
     _snapshot = BabySessionSnapshot(
       running: _running,
-      watching: _connected.length,
-      held: _parents.length - _connected.length,
+      watching: parents.connected.length,
+      held: parents.length - parents.connected.length,
       glow: night.state.glowOn,
       nightOn: night.state.nightOn,
       torchOn: camera.torchOn,
@@ -433,10 +358,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     _left = null;
     _forgotten = null;
     _nativeEvents = null;
-    for (final parent in List<BabyParent>.from(_parents.values)) {
-      await parent.close();
-    }
-    _parents.clear();
+    await parents.closeAll();
     await camera.close();
     await night.close();
     await discovery.stopBroadcast();
