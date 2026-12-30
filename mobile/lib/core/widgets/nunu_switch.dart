@@ -22,6 +22,8 @@ class NunuSwitch extends StatelessWidget {
       toggled: value,
       label: semanticLabel,
       button: true,
+      onTap: () => onChanged(!value),
+      excludeSemantics: true,
       child: GestureDetector(
         onTap: () => onChanged(!value),
         child: SizedBox(

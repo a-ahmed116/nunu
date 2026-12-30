@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
@@ -32,18 +34,21 @@ class RoundIconButton extends StatelessWidget {
     final ink = AppColors.ink(brightness);
     final look = _look(brightness, ink);
     final drawnIcon = iconSize ?? (size >= 60 ? 28 : (size <= 44 ? 20 : 22));
-    final hit = mathMax(size, AppSpacing.minTouch);
+    final hit = math.max(size, AppSpacing.minTouch);
+    final tap = enabled ? onPressed : null;
     return Semantics(
       button: true,
-      enabled: enabled && onPressed != null,
+      enabled: tap != null,
       label: semanticLabel,
-      child: SizedBox(
-        width: hit,
-        height: hit,
-        child: Center(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: enabled ? onPressed : null,
+      onTap: tap,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: tap,
+        child: SizedBox(
+          width: hit,
+          height: hit,
+          child: Center(
             child: Opacity(
               opacity: enabled ? 1 : 0.4,
               child: Container(
@@ -111,8 +116,6 @@ class RoundIconButton extends StatelessWidget {
     }
   }
 }
-
-double mathMax(double a, double b) => a > b ? a : b;
 
 class _RoundLook {
   const _RoundLook({

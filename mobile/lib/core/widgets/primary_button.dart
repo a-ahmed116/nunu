@@ -20,24 +20,29 @@ class PrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fill = overCamera ? AppColors.cream : AppColors.selected(Theme.of(context).brightness);
-    final ink = overCamera ? AppColors.inkOnCream : AppColors.onSelected(Theme.of(context).brightness);
+    final brightness = Theme.of(context).brightness;
+    final fill = overCamera ? AppColors.cream : AppColors.selected(brightness);
+    final ink = overCamera ? AppColors.inkOnCream : AppColors.onSelected(brightness);
+    final tap = enabled ? onPressed : null;
     return Semantics(
       button: true,
-      enabled: enabled && onPressed != null,
+      enabled: tap != null,
       label: label,
+      onTap: tap,
+      excludeSemantics: true,
       child: GestureDetector(
-        onTap: enabled ? onPressed : null,
+        onTap: tap,
         child: Opacity(
           opacity: enabled ? 1 : 0.4,
           child: Container(
-            height: 64,
+            constraints: const BoxConstraints(minHeight: 64),
             alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
               color: fill,
               borderRadius: BorderRadius.circular(AppSpacing.pillRadius),
             ),
-            child: Text(label, style: AppTextStyles.button(ink)),
+            child: Text(label, style: AppTextStyles.button(ink), textAlign: TextAlign.center),
           ),
         ),
       ),

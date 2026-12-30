@@ -58,8 +58,6 @@ abstract final class AppTextStyles {
       _base(size: 15, weight: 400, color: color, height: 23 / 15);
   static TextStyle dimTitle(Color color) =>
       _base(size: 26, weight: 600, color: color, height: 38 / 26);
-  static TextStyle endTitle(Color color) =>
-      _base(size: 22, weight: 700, color: color, height: 34 / 22);
   static TextStyle statement(Color color) =>
       _base(size: 28, weight: 700, color: color, height: 42 / 28);
   static TextStyle caption(Color color) =>

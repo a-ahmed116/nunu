@@ -22,17 +22,21 @@ class SecondaryButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
     final ink = overCamera ? AppColors.cream : AppColors.ink(brightness);
+    final tap = enabled ? onPressed : null;
     return Semantics(
       button: true,
-      enabled: enabled && onPressed != null,
+      enabled: tap != null,
       label: label,
+      onTap: tap,
+      excludeSemantics: true,
       child: GestureDetector(
-        onTap: enabled ? onPressed : null,
+        onTap: tap,
         child: Opacity(
           opacity: enabled ? 1 : 0.4,
           child: Container(
-            height: 56,
+            constraints: const BoxConstraints(minHeight: 56),
             alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
               color: overCamera ? AppColors.cameraFill : null,
               borderRadius: BorderRadius.circular(AppSpacing.pillRadius),
@@ -42,7 +46,11 @@ class SecondaryButton extends StatelessWidget {
                     : AppColors.outline(brightness),
               ),
             ),
-            child: Text(label, style: AppTextStyles.secondaryButton(ink)),
+            child: Text(
+              label,
+              style: AppTextStyles.secondaryButton(ink),
+              textAlign: TextAlign.center,
+            ),
           ),
         ),
       ),

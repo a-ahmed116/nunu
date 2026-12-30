@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
 
 class SegmentedControl<T> extends StatelessWidget {
@@ -24,25 +25,34 @@ class SegmentedControl<T> extends StatelessWidget {
     final brightness = Theme.of(context).brightness;
     return Semantics(
       label: semanticLabel,
-      child: Container(
+      child: SizedBox(
         width: width,
-        height: 44,
-        padding: const EdgeInsets.all(3),
-        decoration: BoxDecoration(
-          color: AppColors.track(brightness),
-          borderRadius: BorderRadius.circular(22),
-        ),
-        child: Row(
-          children: [
-            for (final item in items)
-              Expanded(
-                child: _Segment(
-                  label: item.label,
-                  selected: item.value == value,
-                  onTap: () => onChanged(item.value),
-                ),
-              ),
-          ],
+        height: AppSpacing.minTouch,
+        child: Center(
+          child: Container(
+            width: width,
+            height: 44,
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: AppColors.track(brightness),
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: Row(
+              children: [
+                for (final item in items)
+                  Expanded(
+                    child: OverflowBox(
+                      maxHeight: AppSpacing.minTouch,
+                      child: _Segment(
+                        label: item.label,
+                        selected: item.value == value,
+                        onTap: () => onChanged(item.value),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -74,26 +84,34 @@ class _Segment extends StatelessWidget {
       button: true,
       selected: selected,
       label: label,
+      onTap: onTap,
+      excludeSemantics: true,
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          height: 38,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected ? AppColors.selected(brightness) : null,
-            borderRadius: BorderRadius.circular(19),
-          ),
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: selected
-                ? AppTextStyles.labelStrong(AppColors.onSelected(brightness))
-                : AppTextStyles.label(AppColors.ink(brightness)).copyWith(
-                    fontWeight: FontWeight.w400,
-                    fontVariations: const [FontVariation('wght', 400)],
-                  ),
+        child: SizedBox(
+          height: AppSpacing.minTouch,
+          child: Center(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              height: 38,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: selected ? AppColors.selected(brightness) : null,
+                borderRadius: BorderRadius.circular(19),
+              ),
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: selected
+                    ? AppTextStyles.labelStrong(AppColors.onSelected(brightness))
+                    : AppTextStyles.label(AppColors.ink(brightness)).copyWith(
+                        fontWeight: FontWeight.w400,
+                        fontVariations: const [FontVariation('wght', 400)],
+                      ),
+              ),
+            ),
           ),
         ),
       ),
