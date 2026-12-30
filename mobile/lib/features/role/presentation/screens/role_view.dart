@@ -58,7 +58,7 @@ class RoleView extends StatelessWidget {
             MediaQuery.paddingOf(context).bottom,
             _bottomMin,
           );
-          final cardsTop = topInset + 48 + 16 + 80 + 16;
+          final cardsTop = topInset + 56 + 8 + 80 + 16;
           final remaining = totalHeight - cardsTop - bottomInset;
           const fixedCardHeight = 284.0;
           final minCard = 120.0 + 72.0 * scale;
@@ -114,12 +114,10 @@ class RoleView extends StatelessWidget {
                 horizontal: AppSpacing.xl,
               ),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minHeight: AppSpacing.minTouch,
-                ),
+                constraints: const BoxConstraints(minHeight: 56),
                 child: Row(
                   children: [
-                    NunuMark(height: 36, semanticLabel: l10n.appName),
+                    NunuMark(semanticLabel: l10n.appName),
                     const Spacer(),
                     _LanguagePill(
                       label: l10n.languageName,
@@ -136,7 +134,7 @@ class RoleView extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
             Padding(
               padding: const EdgeInsetsDirectional.symmetric(
                 horizontal: AppSpacing.xl,

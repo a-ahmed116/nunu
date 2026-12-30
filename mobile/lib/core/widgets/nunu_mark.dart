@@ -3,48 +3,42 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 
 class NunuMark extends StatelessWidget {
-  const NunuMark({
-    super.key,
-    required this.height,
-    required this.semanticLabel,
-  });
+  const NunuMark({super.key, required this.semanticLabel});
 
-  final double height;
   final String semanticLabel;
 
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
+    final markHeight = brightness == Brightness.light ? 42.0 : 52.0;
+    final mark = SizedBox(
+      width: markHeight * 634 / 604,
+      height: markHeight,
+      child: CustomPaint(painter: const _NunuMarkPainter()),
+    );
     return Semantics(
       image: true,
       label: semanticLabel,
       child: ExcludeSemantics(
-        child: SizedBox(
-          width: height * 634 / 604,
-          height: height,
-          child: CustomPaint(
-            painter: _NunuMarkPainter(
-              mint: AppColors.mint(brightness),
-              ink: AppColors.ink(brightness),
-              ground: AppColors.ground(brightness),
-            ),
-          ),
-        ),
+        child: brightness == Brightness.light
+            ? Container(
+                width: 56,
+                height: 56,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AppColors.ground(Brightness.dark),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: mark,
+              )
+            : mark,
       ),
     );
   }
 }
 
 class _NunuMarkPainter extends CustomPainter {
-  const _NunuMarkPainter({
-    required this.mint,
-    required this.ink,
-    required this.ground,
-  });
-
-  final Color mint;
-  final Color ink;
-  final Color ground;
+  const _NunuMarkPainter();
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -95,6 +89,8 @@ class _NunuMarkPainter extends CustomPainter {
         largeArc: true,
       )
       ..close();
+    final ink = AppColors.ink(Brightness.dark);
+    final ground = AppColors.ground(Brightness.dark);
     canvas.drawPath(moon, Paint()..color = ink);
     canvas.drawPath(moon, stroke(ink, 10)..strokeJoin = StrokeJoin.round);
     canvas.drawCircle(const Offset(566, 474), 156, Paint()..color = ink);
@@ -128,7 +124,7 @@ class _NunuMarkPainter extends CustomPainter {
       ..cubicTo(519.2, 357, 531.7, 274.3, 578.5, 283.7)
       ..cubicTo(609.7, 289.9, 603.4, 325.8, 576.9, 322.7);
     canvas.drawPath(curl, stroke(ink, 19.7));
-    final soundPaint = stroke(mint, 34);
+    final soundPaint = stroke(AppColors.logoGold, 34);
     strokeArc(
       const Offset(700.2, 298.2),
       const Offset(783.9, 477.6),
@@ -150,9 +146,5 @@ class _NunuMarkPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _NunuMarkPainter oldDelegate) {
-    return oldDelegate.mint != mint ||
-        oldDelegate.ink != ink ||
-        oldDelegate.ground != ground;
-  }
+  bool shouldRepaint(covariant _NunuMarkPainter oldDelegate) => false;
 }

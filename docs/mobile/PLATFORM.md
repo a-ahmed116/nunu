@@ -118,7 +118,7 @@ The Flutter template uses scenes. To find the source view for the floating windo
 
 ## Icon and splash
 
-Launcher icon source: `mobile/assets/images/icon.png` is the 1024×1024 RGB app icon, and `mobile/assets/images/icon_foreground.png` is its transparent adaptive foreground. Both show a baby's face inside a crescent moon with two sound arcs at the upper right, in cream and mint on `#070B0A`, from `design/logo/nunu-icon.svg` and `design/logo/nunu-mark.svg`. Native Android and iPhone launch screens show the owner's picture: a sleeping baby and the word نونو inside a crescent moon with three stars. The picture is `design/logo/nunu-launch.png` and `mobile/tool/build_launch_logo.py` renders it at the platform asset sizes.
+Launcher icon source: `mobile/assets/images/icon.png` is the 1024×1024 RGB app icon, and `mobile/assets/images/icon_foreground.png` is its transparent adaptive foreground. Both show a baby's face inside a crescent moon with two gold sound arcs at the upper right, in cream and gold on `#070B0A`, from `design/logo/nunu-icon.svg` and `design/logo/nunu-mark.svg`. Native Android and iPhone launch screens show the owner's picture: a sleeping baby and the word نونو inside a crescent moon with two gold sound arcs. The picture is `design/logo/nunu-launch.png` and `mobile/tool/build_launch_logo.py` renders it at the platform asset sizes.
 
 ## Repository
 

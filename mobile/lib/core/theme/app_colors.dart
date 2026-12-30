@@ -20,6 +20,7 @@ abstract final class AppColors {
   static const Color trackLight = Color(0x1214201C);
   static const Color mintDark = Color(0xFF7FCDB0);
   static const Color mintLight = Color(0xFF1F7F63);
+  static const Color logoGold = Color(0xFFE8B84F);
   static const Color amberDark = Color(0xFFFFB020);
   static const Color amberLight = Color(0xFFA86400);
   static const Color redDark = Color(0xFFFF5A4F);

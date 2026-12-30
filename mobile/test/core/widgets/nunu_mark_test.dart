@@ -25,7 +25,6 @@ void main() {
             child: RepaintBoundary(
               key: const ValueKey('mark-boundary'),
               child: NunuMark(
-                height: 28,
                 semanticLabel: locale.languageCode == 'ar' ? 'نونو' : 'Nunu',
               ),
             ),
@@ -42,6 +41,7 @@ void main() {
           matching: find.byType(CustomPaint),
         ),
       );
+      expect(markSize.height, 52);
       expect(markSize.width / markSize.height, closeTo(634 / 604, 0.000001));
 
       final boundary = tester.renderObject<RenderRepaintBoundary>(
@@ -68,11 +68,11 @@ void main() {
       MaterialApp(
         theme: AppTheme.dark(),
         home: Center(
-          child: ColoredBox(
-            color: AppColors.ground(Brightness.dark),
-            child: RepaintBoundary(
-              key: const ValueKey('mark-reference-boundary'),
-              child: NunuMark(height: 410, semanticLabel: 'Nunu'),
+          child: RepaintBoundary(
+            key: const ValueKey('mark-reference-boundary'),
+            child: ColoredBox(
+              color: AppColors.ground(Brightness.dark),
+              child: NunuMark(semanticLabel: 'Nunu'),
             ),
           ),
         ),
@@ -84,10 +84,11 @@ void main() {
       find.byKey(const ValueKey('mark-reference-boundary')),
     );
     final rendered = await tester.runAsync(() async {
-      final image = await boundary.toImage(pixelRatio: 1);
+      final image = await boundary.toImage(pixelRatio: 410 / 52);
       final bytes = await image.toByteData(format: ImageByteFormat.rawRgba);
+      final result = (image.width, image.height, bytes!.buffer.asUint8List());
       image.dispose();
-      return bytes!.buffer.asUint8List();
+      return result;
     });
     final referenceBytes = File('test/core/widgets/nunu_mark_reference.png')
         .readAsBytesSync();
@@ -97,17 +98,61 @@ void main() {
       final bytes = await frame.image.toByteData(
         format: ImageByteFormat.rawRgba,
       );
+      final width = frame.image.width;
+      final height = frame.image.height;
       frame.image.dispose();
       codec.dispose();
-      return bytes!.buffer.asUint8List();
+      return (width, height, bytes!.buffer.asUint8List());
     });
-    final differingPixels = List.generate(410 * 431, (index) {
-      final offset = index * 4;
+    final commonWidth = rendered!.$1 < referenceImage!.$1
+        ? rendered.$1
+        : referenceImage.$1;
+    final commonHeight = rendered.$2 < referenceImage.$2
+        ? rendered.$2
+        : referenceImage.$2;
+    final differingPixels = List.generate(commonWidth * commonHeight, (index) {
+      final x = index % commonWidth;
+      final y = index ~/ commonWidth;
+      final renderedOffset = (y * rendered.$1 + x) * 4;
+      final referenceOffset = (y * referenceImage.$1 + x) * 4;
       return List.generate(3, (channel) {
-        return (rendered![offset + channel] - referenceImage![offset + channel])
+        return (rendered.$3[renderedOffset + channel] -
+                referenceImage.$3[referenceOffset + channel])
             .abs();
       }).any((difference) => difference > 40);
     }).where((different) => different).length;
-    expect(differingPixels / (410 * 431), lessThan(0.015));
+    expect(differingPixels / (commonWidth * commonHeight), lessThan(0.015));
+  });
+
+  testWidgets('uses a light tile and no dark tile', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: const Center(child: NunuMark(semanticLabel: 'Nunu')),
+      ),
+    );
+
+    final mark = find.byType(NunuMark);
+    final tile = find.descendant(of: mark, matching: find.byType(Container));
+    expect(tester.getSize(tile), const Size(56, 56));
+    final decoration =
+        tester.widget<Container>(tile).decoration! as BoxDecoration;
+    expect(decoration.color, AppColors.ground(Brightness.dark));
+    expect(decoration.borderRadius, BorderRadius.circular(16));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: const Center(child: NunuMark(semanticLabel: 'Nunu')),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(
+      find.descendant(
+        of: find.byType(NunuMark),
+        matching: find.byType(Container),
+      ),
+      findsNothing,
+    );
   });
 }
