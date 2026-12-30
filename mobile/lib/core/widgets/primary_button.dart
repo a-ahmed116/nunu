@@ -12,12 +12,14 @@ class PrimaryButton extends StatelessWidget {
     required this.onPressed,
     this.enabled = true,
     this.overCamera = false,
+    this.inSheet = false,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final bool enabled;
   final bool overCamera;
+  final bool inSheet;
 
   @override
   Widget build(BuildContext context) {
@@ -31,14 +33,20 @@ class PrimaryButton extends StatelessWidget {
       child: Opacity(
           opacity: enabled ? 1 : 0.4,
           child: Container(
-            constraints: const BoxConstraints(minHeight: 64),
+            constraints: BoxConstraints(minHeight: inSheet ? 56 : 64),
             alignment: Alignment.center,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
               color: fill,
               borderRadius: BorderRadius.circular(AppSpacing.pillRadius),
             ),
-            child: Text(label, style: AppTextStyles.button(ink), textAlign: TextAlign.center),
+            child: Text(
+              label,
+              style: inSheet
+                  ? AppTextStyles.sheetButton(ink)
+                  : AppTextStyles.button(ink),
+              textAlign: TextAlign.center,
+            ),
           ),
         ),
     );
