@@ -1,0 +1,48 @@
+enum BabyStartFault { media, start }
+
+class BabySessionSnapshot {
+  const BabySessionSnapshot({
+    required this.running,
+    required this.watching,
+    required this.held,
+    required this.glow,
+    required this.nightOn,
+    required this.torchOn,
+    required this.port,
+    required this.babyId,
+    required this.qr,
+    this.startFault,
+  });
+
+  final bool running;
+  final int watching;
+  final int held;
+  final bool glow;
+  final bool nightOn;
+  final bool torchOn;
+  final int port;
+  final String babyId;
+  final String qr;
+  final BabyStartFault? startFault;
+
+  static const idle = BabySessionSnapshot(
+    running: false,
+    watching: 0,
+    held: 0,
+    glow: false,
+    nightOn: false,
+    torchOn: false,
+    port: 0,
+    babyId: '',
+    qr: '',
+    startFault: null,
+  );
+}
+
+abstract interface class BabySessionRepository {
+  Stream<BabySessionSnapshot> get snapshots;
+  BabySessionSnapshot get snapshot;
+
+  Future<void> start();
+  Future<void> end();
+}
