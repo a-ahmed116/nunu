@@ -17,6 +17,9 @@ func nearGrey(_ got: Int, _ want: Int, _ name: String) {
   }
 }
 
+@main
+enum NunuMathCheck {
+  static func main() {
 let width = 64
 let height = 48
 var src = [UInt8](repeating: 0, count: width * height)
@@ -130,3 +133,5 @@ near(AudioMath.rms(Array(filteredHigh[256...]), count: filteredHigh.count - 256)
 near(AudioMath.rms(Array(input[256...]), count: input.count - 256), 0.7070515835619849, 1e-4, "dry 440")
 
 print("native maths match Kotlin")
+  }
+}
