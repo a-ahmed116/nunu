@@ -5,7 +5,10 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'core/di/injection.dart';
 import 'core/l10n/generated/app_localizations.dart';
 import 'core/router/app_router.dart';
+import 'core/router/route_names.dart';
 import 'core/theme/app_theme.dart';
+import 'features/parent/data/local_parent_alerts.dart';
+import 'features/parent/domain/parent_session_repository.dart';
 import 'features/settings/domain/app_settings.dart';
 import 'features/settings/presentation/bloc/settings_cubit.dart';
 
@@ -17,7 +20,20 @@ class NunuApp extends StatefulWidget {
 }
 
 class _NunuAppState extends State<NunuApp> {
-  late final _router = createRouter();
+  late final _router = createRouter(initialLocation: RouteNames.role);
+
+  @override
+  void initState() {
+    super.initState();
+    getIt<LocalParentAlerts>().onTap = _openLive;
+  }
+
+  void _openLive() {
+    if (getIt<ParentSessionRepository>().snapshot.phase != ParentPhase.live) {
+      return;
+    }
+    _router.go(RouteNames.parentLive);
+  }
 
   @override
   Widget build(BuildContext context) {

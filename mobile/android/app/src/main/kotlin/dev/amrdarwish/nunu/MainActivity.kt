@@ -26,4 +26,9 @@ class MainActivity : FlutterActivity() {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         PipController.onModeChanged(isInPictureInPictureMode)
     }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        PipController.refresh(this)
+    }
 }

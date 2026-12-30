@@ -72,14 +72,18 @@ class SpikePeer {
 
   Future<void> acceptOffer(String sdp, {required SdpReady sendAnswer}) async {
     final pc = _pc;
-    if (pc == null) return;
+    if (pc == null || _closed) return;
     candidateTypes.addAll(candidateTypesIn(sdp));
     await pc.setRemoteDescription(
       RTCSessionDescription(keepHostCandidates(sdp), 'offer'),
     );
+    if (_closed) return;
     final answer = await pc.createAnswer();
+    if (_closed) return;
     await pc.setLocalDescription(answer);
+    if (_closed) return;
     final local = await _waitGathered();
+    if (_closed) return;
     if (local != null) {
       candidateTypes.addAll(candidateTypesIn(local));
       sendAnswer(local, false);
@@ -112,6 +116,8 @@ class SpikePeer {
     if (tracks == null || tracks.isEmpty) return null;
     return tracks.first.id;
   }
+
+  RTCPeerConnection? get connection => _pc;
 
   Future<void> close() async {
     _closed = true;
@@ -161,11 +167,14 @@ class SpikePeer {
           _setLink(LinkState.live);
         }
       } else if (state == RTCIceConnectionState.RTCIceConnectionStateFailed) {
+        _iceConnected = false;
         _setLink(LinkState.reconnecting);
       } else if (state ==
           RTCIceConnectionState.RTCIceConnectionStateDisconnected) {
+        _iceConnected = false;
         Future<void>.delayed(const Duration(seconds: 2), () {
           if (_closed) return;
+          if (_iceConnected) return;
           if (linkState == LinkState.live) {
             _setLink(LinkState.reconnecting);
           }
@@ -248,10 +257,11 @@ class SpikePeer {
   }
 
   void _maybeGoLive() {
-    if (!_waitForRemoteVideo || _liveSent || !_iceConnected) return;
+    if (!_waitForRemoteVideo || !_iceConnected) return;
     if (remoteVideoTrackId == null) return;
-    _liveSent = true;
     _setLink(LinkState.live);
+    if (_liveSent) return;
+    _liveSent = true;
     onLive?.call();
   }
 }

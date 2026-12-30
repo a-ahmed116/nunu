@@ -75,16 +75,19 @@ class NunuNativePlugin :
         activityBinding?.removeOnUserLeaveHintListener(this)
         activityBinding = null
         activity = null
+        PipController.detach()
     }
 
     override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) {
         onAttachedToActivity(binding)
+        PipController.refresh(binding.activity)
     }
 
     override fun onDetachedFromActivity() {
         activityBinding?.removeOnUserLeaveHintListener(this)
         activityBinding = null
         activity = null
+        PipController.detach()
     }
 
     override fun onUserLeaveHint() {
@@ -140,8 +143,12 @@ class NunuNativePlugin :
                 }
                 val role = call.argument<String>("role")
                 val title = call.argument<String>("title").orEmpty()
-                MonitorService.start(context, title, role == "baby")
-                result.success(null)
+                try {
+                    MonitorService.start(context, title, role == "baby")
+                    result.success(null)
+                } catch (error: RuntimeException) {
+                    result.error("service", error.message, null)
+                }
             }
             "stopService" -> {
                 appContext?.let { MonitorService.stop(it) }

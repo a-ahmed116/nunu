@@ -1,0 +1,246 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:nunu_native/nunu_native.dart';
+
+import '../../../../core/di/injection.dart';
+import '../../../../core/router/route_names.dart';
+import '../../../../core/time/clock.dart';
+import '../../../../core/widgets/always_dark.dart';
+import '../../../../core/widgets/video_surface.dart';
+import '../../../../core/widgets/watch_screen.dart';
+import '../../../settings/presentation/bloc/settings_cubit.dart';
+import '../../domain/parent_session_repository.dart';
+import '../bloc/live_bloc.dart';
+import '../bloc/live_event.dart';
+import '../bloc/live_state.dart';
+import '../widgets/live_end_sheet.dart';
+import '../widgets/live_log_sheet.dart';
+import '../widgets/live_pip_content.dart';
+import 'live_view.dart';
+
+class LivePage extends StatefulWidget {
+  const LivePage({super.key});
+
+  @override
+  State<LivePage> createState() => _LivePageState();
+}
+
+class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
+  late final LiveBloc _bloc;
+  StreamSubscription<NativeEvent>? _native;
+  StreamSubscription<ParentSessionSnapshot>? _session;
+  Timer? _logClock;
+  final _videoKey = GlobalKey();
+  var _now = DateTime.now();
+  var _alarmOn = false;
+  var _inWindow = false;
+  var _attached = false;
+  var _left = false;
+  int? _width;
+  int? _height;
+
+  ParentSessionRepository get _sessionRepo => getIt<ParentSessionRepository>();
+
+  Clock get _clock => getIt<Clock>();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _now = _clock.now();
+    _sessionRepo.setAppInFront(true);
+    _bloc = LiveBloc(session: _sessionRepo, clock: _clock)
+      ..add(const LiveEvent.started());
+    _native = getIt<NunuNative>().events.listen((event) {
+      if (event is PipChanged && mounted) {
+        if (event.active) _reveal();
+        setState(() => _inWindow = event.active);
+      }
+    });
+    _session = _sessionRepo.snapshots.listen((_) {
+      unawaited(_syncWindow());
+      unawaited(_syncRim());
+    });
+    unawaited(_syncWindow());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final front = state == AppLifecycleState.resumed;
+    _sessionRepo.setAppInFront(front);
+  }
+
+  Future<void> _syncWindow() async {
+    final live = _sessionRepo.snapshot.phase == ParentPhase.live;
+    final floating = getIt<SettingsCubit>().state.floatingWindow;
+    final trackId = _trackId();
+    if (!live || !floating || trackId == null) {
+      if (_attached) {
+        await getIt<NunuNative>().setPipAutoEnter(false);
+        _attached = false;
+      }
+      return;
+    }
+    final width = _width ?? 16;
+    final height = _height ?? 9;
+    await _sessionRepo.attachWindow(
+      remoteTrackId: trackId,
+      autoEnter: true,
+      width: width,
+      height: height,
+    );
+    _attached = true;
+  }
+
+  Future<void> _syncRim() async {
+    final status = _bloc.state.status;
+    final rim = switch (status) {
+      LiveStatus.crying => PipRim.crying,
+      LiveStatus.lost ||
+      LiveStatus.cameraStopped ||
+      LiveStatus.microphoneStopped =>
+        PipRim.lost,
+      _ => PipRim.quiet,
+    };
+    try {
+      await getIt<NunuNative>().setPipRim(rim);
+    } catch (_) {}
+  }
+
+  String? _trackId() {
+    final stream = _sessionRepo.snapshot.remoteStream;
+    if (stream is! MediaStream) return null;
+    final tracks = stream.getVideoTracks();
+    if (tracks.isEmpty) return null;
+    return tracks.first.id;
+  }
+
+  void _onSize(int width, int height) {
+    if (_width == width && _height == height) return;
+    _width = width;
+    _height = height;
+    unawaited(_syncWindow());
+  }
+
+  void _syncLogClock(LiveOverlay overlay) {
+    if (overlay == LiveOverlay.sheet) {
+      _now = _clock.now();
+      _logClock ??= _clock.periodic(const Duration(minutes: 1), () {
+        if (!mounted) return;
+        setState(() => _now = _clock.now());
+      });
+      return;
+    }
+    _logClock?.cancel();
+    _logClock = null;
+  }
+
+  void _leave(LiveState state) {
+    if (_left || state.ended == null) return;
+    _left = true;
+    final user = state.ended == ParentEndReason.user;
+    context.go(user ? RouteNames.role : RouteNames.parent);
+  }
+
+  void _reveal() {
+    final route = ModalRoute.of(context);
+    if (route == null || route.isCurrent) return;
+    final router = GoRouter.of(context);
+    while (router.canPop() && ModalRoute.of(context)?.isCurrent != true) {
+      router.pop();
+    }
+  }
+
+  Widget _video() {
+    return VideoSurface(
+      key: _videoKey,
+      stream: _sessionRepo.snapshot.remoteStream,
+      onSize: _onSize,
+    );
+  }
+
+  Widget? _sheet(LiveState state) {
+    return switch (state.overlay) {
+      LiveOverlay.sheet => LiveLogSheet(
+        log: state.log,
+        now: _now,
+        onClose: () => _bloc.add(const LiveEvent.keepWatching()),
+        onSettings: () => context.push(RouteNames.settings),
+      ),
+      LiveOverlay.confirm => LiveEndSheet(
+        onConfirm: () => _bloc.add(const LiveEvent.endConfirmed()),
+        onKeep: () => _bloc.add(const LiveEvent.keepWatching()),
+      ),
+      LiveOverlay.none => null,
+    };
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _logClock?.cancel();
+    unawaited(_native?.cancel());
+    unawaited(_session?.cancel());
+    unawaited(getIt<NunuNative>().detachPip());
+    unawaited(_bloc.close());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return WatchScreen(
+      child: BlocProvider.value(
+        value: _bloc,
+        child: BlocConsumer<LiveBloc, LiveState>(
+          listener: (context, state) {
+            _leave(state);
+            if (state.alarmOn && !_alarmOn) _reveal();
+            _alarmOn = state.alarmOn;
+            _syncLogClock(state.overlay);
+          },
+          builder: (context, state) {
+            return PopScope(
+              canPop: false,
+              onPopInvokedWithResult: (didPop, _) {
+                if (didPop) return;
+                if (state.overlay != LiveOverlay.none) {
+                  _bloc.add(const LiveEvent.keepWatching());
+                } else {
+                  _bloc.add(const LiveEvent.endPressed());
+                }
+              },
+              child: _inWindow
+                  ? AlwaysDark(
+                      child: LivePipContent(
+                        status: state.status,
+                        video: _video(),
+                      ),
+                    )
+                  : LiveView(
+                      state: state,
+                      level: _sessionRepo.level,
+                      video: _video(),
+                      onPictureTap: () =>
+                          _bloc.add(const LiveEvent.pictureTapped()),
+                      onSound: () => _bloc.add(const LiveEvent.soundToggled()),
+                      onFlash: () => _bloc.add(const LiveEvent.flashToggled()),
+                      onNight: () => _bloc.add(const LiveEvent.nightToggled()),
+                      onSheet: () => _bloc.add(const LiveEvent.sheetOpened()),
+                      onClose: () => _bloc.add(const LiveEvent.endPressed()),
+                      onStopAlarm: () =>
+                          _bloc.add(const LiveEvent.alarmStopped()),
+                      onSheetClose: () =>
+                          _bloc.add(const LiveEvent.keepWatching()),
+                      sheet: _sheet(state),
+                    ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}

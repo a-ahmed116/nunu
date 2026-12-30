@@ -19,6 +19,7 @@ import '../../features/settings/data/settings_repository_impl.dart';
 import '../../features/settings/domain/settings_repository.dart';
 import '../../features/settings/presentation/bloc/settings_cubit.dart';
 import '../../features/spike/spike_session.dart';
+import '../permissions/app_permissions.dart';
 import '../time/clock.dart';
 
 final GetIt getIt = GetIt.instance;
@@ -33,12 +34,14 @@ Future<void> configureDependencies() async {
   final babyDiscovery = DiscoveryRepositoryImpl();
   getIt.registerSingleton<DiscoveryRepository>(parentDiscovery);
 
+  final alerts = LocalParentAlerts();
+  getIt.registerSingleton<LocalParentAlerts>(alerts);
   final parent = ParentSessionRepositoryImpl(
     clock: getIt<Clock>(),
     native: getIt<NunuNative>(),
     discovery: parentDiscovery,
     mediaFactory: ({localStream}) => WebrtcPeerMedia(clock: getIt<Clock>()),
-    alerts: LocalParentAlerts(),
+    alerts: alerts,
     settings: null,
   );
   getIt.registerSingleton<ParentSessionRepository>(parent);
@@ -53,6 +56,7 @@ Future<void> configureDependencies() async {
         clock: getIt<Clock>(),
       ),
       cryPlatform: Platform.isIOS ? CryPlatform.ios : CryPlatform.android,
+      mediaAllowed: requestBabyMedia,
     ),
   );
 

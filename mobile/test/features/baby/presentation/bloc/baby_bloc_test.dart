@@ -125,6 +125,9 @@ class _FakeBaby implements BabySessionRepository {
   BabySessionSnapshot get snapshot => _snapshot;
 
   @override
+  Object? get previewStream => null;
+
+  @override
   Future<void> start() async {
     starts += 1;
     if (failStarts > 0) {

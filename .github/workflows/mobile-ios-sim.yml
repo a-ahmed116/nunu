@@ -1,0 +1,72 @@
+name: Mobile iOS sim
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - mobile-app
+    paths:
+      - .github/workflows/mobile-ios-sim.yml
+      - mobile/integration_test/ios_smoke_test.dart
+
+permissions:
+  contents: read
+
+jobs:
+  sim:
+    runs-on: macos-26
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.2
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: dart run build_runner build
+      - run: flutter gen-l10n
+      - name: Boot one iPhone simulator
+        working-directory: .
+        run: |
+          set -euo pipefail
+          xcrun simctl list devices available
+          udid="$(xcrun simctl list devices available | python3 -c '
+          import re,sys
+          text=sys.stdin.read()
+          match=re.search(r"iPhone[^\n]*\(([0-9A-F-]{36})\)", text)
+          if not match:
+              raise SystemExit("no available iPhone simulator")
+          print(match.group(1))
+          ')"
+          xcrun simctl boot "$udid" || true
+          xcrun simctl bootstatus "$udid" -b
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+      - name: Grant microphone
+        working-directory: .
+        run: xcrun simctl privacy booted grant microphone dev.amrdarwish.nunu
+      - name: Run iPhone smoke test
+        run: flutter test --no-uninstall integration_test/ios_smoke_test.dart -d "$UDID"
+      - name: Screenshot of the started app
+        if: always()
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/nunu-sim
+          flutter build ios --simulator --debug
+          xcrun simctl terminate booted dev.amrdarwish.nunu || true
+          xcrun simctl install booted build/ios/iphonesimulator/Runner.app
+          xcrun simctl launch booted dev.amrdarwish.nunu
+          sleep 8
+          xcrun simctl io booted screenshot /tmp/nunu-sim/ios_sim.png
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ios-sim-screenshot
+          path: /tmp/nunu-sim/ios_sim.png
+          if-no-files-found: warn
+          retention-days: 3
