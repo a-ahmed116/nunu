@@ -14,4 +14,5 @@ sealed class LiveEvent with _$LiveEvent {
   const factory LiveEvent.endConfirmed() = LiveEndConfirmed;
   const factory LiveEvent.keepWatching() = LiveKeepWatching;
   const factory LiveEvent.alarmStopped() = LiveAlarmStopped;
+  const factory LiveEvent.sessionChanged() = LiveSessionChanged;
 }

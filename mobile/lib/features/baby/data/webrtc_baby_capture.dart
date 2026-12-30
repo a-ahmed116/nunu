@@ -1,0 +1,121 @@
+import 'package:flutter_webrtc/flutter_webrtc.dart';
+
+import 'baby_capture.dart';
+
+class WebrtcBabyCapture implements BabyCapture {
+  MediaStream? _audioStream;
+  MediaStream? _videoStream;
+  MediaStream? _sendStream;
+  CapturedMedia? _current;
+
+  @override
+  CapturedMedia? get current => _current;
+
+  @override
+  Future<CapturedMedia> open() async {
+    await close();
+    final audio = await navigator.mediaDevices.getUserMedia({
+      'audio': {
+        'echoCancellation': false,
+        'noiseSuppression': false,
+        'autoGainControl': true,
+      },
+      'video': false,
+    });
+    _audioStream = audio;
+    try {
+      _sendStream = await createLocalMediaStream('nunu-baby');
+      final audioTrack = _audioTrack(audio);
+      if (audioTrack != null) await _sendStream!.addTrack(audioTrack);
+      final video = await navigator.mediaDevices.getUserMedia({
+        'audio': false,
+        'video': {
+          'facingMode': 'environment',
+          'width': 1280,
+          'height': 720,
+          'frameRate': 24,
+        },
+      });
+      final videoTrack = video.getVideoTracks().isEmpty
+          ? null
+          : video.getVideoTracks().first;
+      if (videoTrack != null) await _sendStream!.addTrack(videoTrack);
+      _videoStream = video;
+      _current = CapturedMedia(
+        stream: _sendStream,
+        videoTrackId: videoTrack?.id,
+        audioTrackId: audioTrack?.id,
+        videoTrack: videoTrack,
+        audioTrack: audioTrack,
+      );
+    } catch (_) {
+      await close();
+      rethrow;
+    }
+    return _current!;
+  }
+
+  MediaStreamTrack? _audioTrack(MediaStream? audio) {
+    if (audio == null || audio.getAudioTracks().isEmpty) return null;
+    return audio.getAudioTracks().first;
+  }
+
+  @override
+  Future<bool> hasTorch() async {
+    final track = _current?.videoTrack;
+    if (track is! MediaStreamTrack) return false;
+    try {
+      return await track.hasTorch();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> setTorch(bool on) async {
+    final track = _current?.videoTrack;
+    if (track is! MediaStreamTrack) return false;
+    try {
+      await track.setTorch(on);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<void> close() async {
+    final video = _videoStream;
+    final audio = _audioStream;
+    final send = _sendStream;
+    _videoStream = null;
+    _audioStream = null;
+    _sendStream = null;
+    _current = null;
+    await _releaseStreams([send, video, audio]);
+  }
+
+  Future<void> _releaseStreams(List<MediaStream?> streams) async {
+    final tracks = <MediaStreamTrack>[];
+    for (final stream in streams) {
+      if (stream == null) continue;
+      for (final track in List<MediaStreamTrack>.from(stream.getTracks())) {
+        try {
+          await stream.removeTrack(track);
+        } catch (_) {}
+        if (!tracks.contains(track)) tracks.add(track);
+      }
+    }
+    for (final stream in streams) {
+      if (stream == null) continue;
+      try {
+        await stream.dispose();
+      } catch (_) {}
+    }
+    for (final track in tracks) {
+      try {
+        await track.stop();
+      } catch (_) {}
+    }
+  }
+}

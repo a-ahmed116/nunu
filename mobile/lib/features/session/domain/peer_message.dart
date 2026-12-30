@@ -10,6 +10,7 @@ part 'peer_message.freezed.dart';
 part 'peer_message.g.dart';
 
 const int peerMessageMaxChars = 2048;
+const int peerEventMaxMs = 7 * 24 * 60 * 60 * 1000;
 
 @Freezed(unionKey: 't')
 sealed class PeerMessage with _$PeerMessage {
@@ -66,7 +67,11 @@ bool _inRange(PeerMessage message) {
     StatusMessage(:final battery) =>
       battery == null || (battery >= 0 && battery <= 1),
     LevelMessage(:final v) => v >= 0 && v <= 1,
-    EventMessage(:final at, :final ms) => at >= 0 && (ms == null || ms >= 0),
+    EventMessage(:final id, :final at, :final ms) =>
+      id >= 0 &&
+          at >= 0 &&
+          at <= peerEventMaxMs &&
+          (ms == null || (ms >= 0 && ms <= peerEventMaxMs)),
     EndMessage() => true,
     SettingsMessage() => true,
     TorchMessage() => true,

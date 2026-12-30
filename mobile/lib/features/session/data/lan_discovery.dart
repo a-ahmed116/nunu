@@ -7,8 +7,11 @@ import 'dart:typed_data';
 import 'package:bonsoir/bonsoir.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 
+import '../domain/discovery_id.dart';
+import '../domain/join_payload.dart' as join;
 import '../domain/lan_address.dart';
 import '../domain/nearby_phone.dart';
+import '../domain/txt_record.dart';
 
 const String nunuServiceType = '_nunu._tcp';
 
@@ -30,13 +33,13 @@ class LanDiscovery {
       final manufacturer = info.manufacturer.trim();
       final model = info.model.trim();
       if (model.toLowerCase().startsWith(manufacturer.toLowerCase())) {
-        return _trimName(model);
+        return trimDiscoveryName(model);
       }
-      return _trimName('$manufacturer $model');
+      return trimDiscoveryName('$manufacturer $model');
     }
     if (Platform.isIOS) {
       final info = await plugin.iosInfo;
-      return _trimName(info.modelName);
+      return trimDiscoveryName(info.modelName);
     }
     return 'Nunu';
   }
@@ -65,7 +68,7 @@ class LanDiscovery {
       attributes: {
         'v': '1',
         'id': id,
-        'n': _trimName(name),
+        'n': trimDiscoveryName(name),
         's': busy ? 'busy' : 'ready',
       },
     );
@@ -126,32 +129,11 @@ class LanDiscovery {
   }
 
   NearbyPhone? parseResolved(BonsoirService service) {
-    final attributes = service.attributes;
-    if (attributes['v'] != '1') return null;
-    final id = attributes['id'];
-    if (id == null || !_validId(id)) return null;
-    if (service.port < 1024 || service.port > 65535) return null;
-    final addresses = filterLanAddresses(service.hostAddresses);
-    if (addresses.isEmpty) return null;
-    final busy = attributes['s'] == 'busy';
-    return NearbyPhone(
-      id: id,
-      name: _trimName(attributes['n'] ?? ''),
-      busy: busy,
-      addresses: addresses,
+    return parseDiscoveryTxt(
+      attributes: service.attributes,
       port: service.port,
+      hostAddresses: service.hostAddresses,
     );
-  }
-
-  bool _validId(String id) {
-    if (id.length < 16 || id.length > 32) return false;
-    return RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(id);
-  }
-
-  String _trimName(String value) {
-    final cleaned = value.replaceAll(RegExp(r'[\x00-\x1F\x7F]'), '').trim();
-    if (cleaned.length <= 40) return cleaned;
-    return cleaned.substring(0, 40);
   }
 }
 
@@ -175,12 +157,10 @@ String buildJoinPayload({
   required int port,
   required String name,
 }) {
-  final query = {
-    'v': '1',
-    'id': id,
-    'a': addresses.join(','),
-    'p': '$port',
-    'n': name,
-  };
-  return Uri(scheme: 'nunu', host: 'join', queryParameters: query).toString();
+  return join.buildJoinPayload(
+    id: id,
+    addresses: addresses,
+    port: port,
+    name: name,
+  );
 }
