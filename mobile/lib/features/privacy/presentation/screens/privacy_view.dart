@@ -91,6 +91,7 @@ class PrivacyView extends StatelessWidget {
                       ink: ink,
                     ),
                     const CardDivider(inset: 0),
+                    const SizedBox(height: 1),
                     _PrivacyInfoRow(
                       icon: NunuGlyph.person,
                       title: l10n.privacyAccountTitle,
@@ -99,6 +100,7 @@ class PrivacyView extends StatelessWidget {
                       ink: ink,
                     ),
                     const CardDivider(inset: 0),
+                    const SizedBox(height: 1),
                     _PrivacyInfoRow(
                       icon: NunuGlyph.bin,
                       title: l10n.privacyServerTitle,
@@ -107,6 +109,7 @@ class PrivacyView extends StatelessWidget {
                       ink: ink,
                     ),
                     const CardDivider(inset: 0),
+                    const SizedBox(height: 1),
                     _PrivacyInfoRow(
                       icon: NunuGlyph.eye,
                       title: l10n.privacyWatchTitle,
