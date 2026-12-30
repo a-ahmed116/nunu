@@ -123,6 +123,8 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 20));
     expect(camera.torchOn, isFalse);
     expect(capture.torch, isFalse);
+    expect(camera.light.on, isFalse);
+    expect(native.torchLevels.last, 0);
   });
 
   test(

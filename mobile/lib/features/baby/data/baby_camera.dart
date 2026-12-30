@@ -94,12 +94,14 @@ class BabyCamera {
     try {
       final opened = await capture.open();
       if (!_wanted) {
+        await light.clear();
         await capture.close();
         return;
       }
       await light.prepare();
       torchAvailable = true;
       if (!_wanted) {
+        await light.clear();
         await capture.close();
         return;
       }
@@ -159,6 +161,7 @@ class BabyCamera {
       cameraOk = false;
       micOk = false;
       _setTorchOn(false);
+      await light.clear();
       await capture.close();
       if (!_wanted) return;
       await guardNativeVoid(native.stopAnalysis);

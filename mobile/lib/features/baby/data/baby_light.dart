@@ -32,15 +32,12 @@ class BabyLight {
 
   var _wantOn = false;
   var _wantLevel = 0.1;
-  var _appliedOn = false;
-  var _appliedLevel = 0.1;
   var _appliedOnce = false;
+  var _attempt = 0;
+  var _doneAttempt = 0;
   Future<void>? _running;
 
-  bool get _caughtUp =>
-      _appliedOnce &&
-      _appliedOn == _wantOn &&
-      (!_wantOn || _appliedLevel == _wantLevel);
+  bool get _caughtUp => _appliedOnce && _doneAttempt == _attempt;
 
   Future<void> prepare() async {
     try {
@@ -56,11 +53,13 @@ class BabyLight {
     _wantOn = wantOn;
     _wantLevel = wantLevel;
     level = wantLevel;
+    _attempt += 1;
     return _kick();
   }
 
   Future<void> clear() {
     _wantOn = false;
+    _attempt += 1;
     return _kick();
   }
 
@@ -77,10 +76,13 @@ class BabyLight {
         final wantOn = _wantOn;
         final wantLevel = _wantLevel;
         await _apply(wantOn, wantLevel);
-        _appliedOn = wantOn;
-        _appliedLevel = wantLevel;
         _appliedOnce = true;
-        if (wantOn == _wantOn && wantLevel == _wantLevel) return;
+        _doneAttempt = _attempt;
+        if (_attempt == _doneAttempt &&
+            wantOn == _wantOn &&
+            wantLevel == _wantLevel) {
+          return;
+        }
       }
     } finally {
       _running = null;
@@ -95,20 +97,19 @@ class BabyLight {
     }
     if (adjustable) {
       await _lamp(false);
-      final ok = await native.setTorchLevel(wantLevel);
-      flashOn = ok;
+      flashOn = await _nativeLevel(wantLevel);
       return;
     }
     final flash =
         hasFlash && (flashOn ? wantLevel >= lampStayUntil : wantLevel >= lampUntil);
     if (flash) {
       await _lamp(false);
-      flashOn = await capture.setTorch(true, level: 1);
+      flashOn = await _captureTorch(true, 1);
       if (!flashOn) await _lamp(true, full: true);
       return;
     }
     if (flashOn) {
-      await capture.setTorch(false, level: 0);
+      await _captureTorch(false, 0);
       flashOn = false;
     }
     await _lamp(true);
@@ -117,13 +118,29 @@ class BabyLight {
   Future<void> _off() async {
     if (flashOn) {
       if (adjustable) {
-        await native.setTorchLevel(0);
+        await _nativeLevel(0);
       } else {
-        await capture.setTorch(false, level: 0);
+        await _captureTorch(false, 0);
       }
       flashOn = false;
     }
     await _lamp(false);
+  }
+
+  Future<bool> _nativeLevel(double level) async {
+    try {
+      return await native.setTorchLevel(level);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> _captureTorch(bool on, double level) async {
+    try {
+      return await capture.setTorch(on, level: level);
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<void> _lamp(bool want, {bool full = false}) async {

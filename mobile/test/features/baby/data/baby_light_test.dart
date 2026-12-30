@@ -119,4 +119,19 @@ void main() {
     expect(native.torchLevels.where((level) => level > 0).last, 0.9);
     expect(light.flashOn, isTrue);
   });
+
+  test('a failed on is tried again on the next set', () async {
+    final capture = FakeCapture();
+    final native = FakeNative()
+      ..torchAdjustable = true
+      ..torchOk = false;
+    final light = BabyLight(capture: capture, native: native);
+    await light.prepare();
+    await light.set(true, 0.4);
+    expect(light.on, isFalse);
+    native.torchOk = true;
+    await light.set(true, 0.4);
+    expect(light.on, isTrue);
+    expect(native.torchLevels.last, 0.4);
+  });
 }
