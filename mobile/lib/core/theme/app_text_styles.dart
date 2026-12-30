@@ -76,8 +76,6 @@ abstract final class AppTextStyles {
         height: 20 / 14,
         tabular: true,
       );
-  static TextStyle wordmark(Color color) =>
-      _base(size: 22, weight: 700, color: color, height: 40 / 22);
 
   static TextTheme textTheme(Brightness brightness) {
     final ink = AppColors.ink(brightness);

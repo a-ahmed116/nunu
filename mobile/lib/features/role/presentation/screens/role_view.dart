@@ -9,6 +9,7 @@ import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/theme/display_text_scale.dart';
 import '../../../../core/theme/large_text.dart';
 import '../../../../core/widgets/balanced_text.dart';
+import '../../../../core/widgets/nunu_mark.dart';
 import '../../../../core/widgets/nunu_icons.dart';
 import '../../../../core/widgets/nunu_tap.dart';
 import '../../../../core/widgets/round_icon_button.dart';
@@ -118,7 +119,7 @@ class RoleView extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    Text(l10n.appName, style: AppTextStyles.wordmark(ink)),
+                    NunuMark(height: 36, semanticLabel: l10n.appName),
                     const Spacer(),
                     _LanguagePill(
                       label: l10n.languageName,
