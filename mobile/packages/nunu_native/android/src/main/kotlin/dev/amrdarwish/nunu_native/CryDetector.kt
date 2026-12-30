@@ -6,7 +6,12 @@ import java.io.FileInputStream
 import java.nio.MappedByteBuffer
 import java.nio.channels.FileChannel
 
-class CryDetector(context: Context) {
+interface CryModel {
+    fun score(window: FloatArray): Float
+    fun close()
+}
+
+class CryDetector(context: Context) : CryModel {
     private val mapped: MappedByteBuffer
     private val interpreter: Interpreter
     private val input = FloatArray(AnalysisNumbers.CRY_WINDOW)
@@ -17,7 +22,7 @@ class CryDetector(context: Context) {
         interpreter = Interpreter(mapped)
     }
 
-    fun score(window: FloatArray): Float {
+    override fun score(window: FloatArray): Float {
         val n = minOf(window.size, input.size)
         for (i in 0 until n) input[i] = window[i]
         for (i in n until input.size) input[i] = 0f
@@ -25,7 +30,7 @@ class CryDetector(context: Context) {
         return output[0][AnalysisNumbers.CRY_LABEL]
     }
 
-    fun close() {
+    override fun close() {
         interpreter.close()
     }
 
