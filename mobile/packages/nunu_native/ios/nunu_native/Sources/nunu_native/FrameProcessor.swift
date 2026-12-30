@@ -12,6 +12,7 @@ final class FrameProcessor: NSObject, ExternalVideoProcessingDelegate {
   private var lastLumaAt: Int64 = 0
   private var lastMotionAt: Int64 = 0
   private var lastFrameAt: Int64 = 0
+  private let gap = SampleGap(stoppedAfterMs: Int64(AnalysisNumbers.framesStoppedMs))
   private var nightWanted = false
   private var resetNight = false
   private var running = false
@@ -37,6 +38,7 @@ final class FrameProcessor: NSObject, ExternalVideoProcessingDelegate {
     stateLock.locked {
       running = true
       lastFrameAt = Self.nowMs()
+      gap.restart(lastFrameAt)
       stoppedSent = false
     }
     hasMotion = false
@@ -49,6 +51,16 @@ final class FrameProcessor: NSObject, ExternalVideoProcessingDelegate {
     stateLock.locked {
       nightWanted = enabled
       if !enabled { resetNight = true }
+    }
+  }
+
+  func restartWatch() {
+    stateLock.locked {
+      guard running else { return }
+      let now = Self.nowMs()
+      lastFrameAt = now
+      gap.restart(now)
+      stoppedSent = false
     }
   }
 
@@ -195,7 +207,8 @@ final class FrameProcessor: NSObject, ExternalVideoProcessingDelegate {
       guard let self else { return }
       let snap = self.stateLock.locked { (self.running, self.lastFrameAt, self.stoppedSent) }
       guard snap.0 else { return }
-      if snap.1 > 0 && Self.nowMs() - snap.1 >= Int64(AnalysisNumbers.framesStoppedMs) {
+      let stopped = self.stateLock.locked { self.gap.stopped(now: Self.nowMs(), lastSampleAt: snap.1) }
+      if stopped {
         if !snap.2 {
           self.stateLock.locked { self.stoppedSent = true }
           self.emit(["type": "cameraStopped"])
