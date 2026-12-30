@@ -6,6 +6,7 @@ import '../../../../core/time/clock.dart';
 import '../../../session/domain/fault_kind.dart';
 import '../../../session/domain/link_state.dart';
 import '../../../session/domain/torch_state.dart';
+import '../../domain/live_log.dart';
 import '../../domain/parent_session_repository.dart';
 import 'live_event.dart';
 import 'live_state.dart';

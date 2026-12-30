@@ -34,7 +34,9 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
   StreamSubscription<NativeEvent>? _native;
   StreamSubscription<ParentSessionSnapshot>? _session;
   Timer? _logClock;
+  final _videoKey = GlobalKey();
   var _now = DateTime.now();
+  var _alarmOn = false;
   var _inWindow = false;
   var _attached = false;
   var _left = false;
@@ -55,6 +57,7 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
       ..add(const LiveEvent.started());
     _native = getIt<NunuNative>().events.listen((event) {
       if (event is PipChanged && mounted) {
+        if (event.active) _reveal();
         setState(() => _inWindow = event.active);
       }
     });
@@ -143,8 +146,18 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
     context.go(user ? RouteNames.role : RouteNames.parent);
   }
 
+  void _reveal() {
+    final route = ModalRoute.of(context);
+    if (route == null || route.isCurrent) return;
+    final router = GoRouter.of(context);
+    while (router.canPop() && ModalRoute.of(context)?.isCurrent != true) {
+      router.pop();
+    }
+  }
+
   Widget _video() {
     return VideoSurface(
+      key: _videoKey,
       stream: _sessionRepo.snapshot.remoteStream,
       onSize: _onSize,
     );
@@ -185,6 +198,8 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
         child: BlocConsumer<LiveBloc, LiveState>(
           listener: (context, state) {
             _leave(state);
+            if (state.alarmOn && !_alarmOn) _reveal();
+            _alarmOn = state.alarmOn;
             _syncLogClock(state.overlay);
           },
           builder: (context, state) {

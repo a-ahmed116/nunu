@@ -22,6 +22,7 @@ import 'package:nunu/features/baby/presentation/screens/baby_live_view.dart';
 import 'package:nunu/features/baby/presentation/screens/baby_qr_view.dart';
 import 'package:nunu/features/baby/presentation/screens/baby_waiting_view.dart';
 import 'package:nunu/features/parent/presentation/bloc/find_phone_state.dart';
+import 'package:nunu/features/parent/domain/live_log.dart';
 import 'package:nunu/features/parent/presentation/bloc/live_state.dart';
 import 'package:nunu/features/parent/presentation/screens/find_phone_view.dart';
 import 'package:nunu/features/parent/presentation/screens/live_view.dart';

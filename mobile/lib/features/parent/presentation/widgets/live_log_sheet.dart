@@ -12,8 +12,8 @@ import '../../../../core/time/time_labels.dart';
 import '../../../../core/widgets/nunu_tap.dart';
 import '../../../session/domain/event_kind.dart';
 import '../../../session/domain/night_event.dart';
+import '../../domain/live_log.dart';
 import '../../domain/night_ribbon.dart';
-import '../bloc/live_state.dart';
 import 'live_log_ribbon.dart';
 import 'live_sheet_body.dart';
 

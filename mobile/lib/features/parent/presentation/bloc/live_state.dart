@@ -4,8 +4,6 @@ import '../../../session/domain/torch_state.dart';
 import '../../domain/live_log.dart';
 import '../../domain/parent_session_repository.dart';
 
-export '../../domain/live_log.dart';
-
 part 'live_state.freezed.dart';
 
 enum LiveStatus {
