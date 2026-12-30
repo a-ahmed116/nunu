@@ -132,18 +132,29 @@ void main() {
         label: () =>
             'not live phase=${parent.snapshot.phase} link=${parent.snapshot.link}',
       );
-      await waitUntil(
-        tester,
-        () => find.text('Quiet').evaluate().isNotEmpty ||
-            find.text('هادئ').evaluate().isNotEmpty,
-        const Duration(seconds: 20),
-        label: () => 'status is not quiet',
-      );
       expect(find.byType(LiveView), findsOneWidget);
       alarms.start();
 
       final firstFrames = await _frames(parent);
+      if (firstFrames == 0) {
+        expect(
+          find.text('Quiet').evaluate().isEmpty &&
+              find.text('هادئ').evaluate().isEmpty,
+          isTrue,
+          reason: 'Quiet before the first frame',
+        );
+        _step('quiet absent before the first frame');
+      } else {
+        _step('first frame already counted frames=$firstFrames');
+      }
       await _waitFrames(tester, parent, firstFrames);
+      await waitUntil(
+        tester,
+        () => find.text('Quiet').evaluate().isNotEmpty ||
+            find.text('هادئ').evaluate().isNotEmpty,
+        const Duration(seconds: 5),
+        label: () => 'Quiet missing within 5 s of the first frame',
+      );
       _step('quiet frames grew from $firstFrames');
       alarms.check();
 
