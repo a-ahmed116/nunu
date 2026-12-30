@@ -36,6 +36,7 @@ class BabyLiveView extends StatelessWidget {
         color: state.glow ? AppColors.glow : AppColors.black,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
           onTap: onTap,
           child: Stack(
             fit: StackFit.expand,
@@ -102,9 +103,8 @@ class BabyLiveView extends StatelessWidget {
                 child: BalancedText(
                   l10n.screenOffHint,
                   textAlign: TextAlign.center,
-                  style: AppTextStyles.secondary(
-                    AppColors.white82,
-                  ).copyWith(height: 26 / 16),
+                  style: AppTextStyles.secondary(AppColors.white82)
+                      .copyWith(height: 26 / 16),
                 ),
               ),
               Positioned(
@@ -180,11 +180,7 @@ class _LiveStatus extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
-              children: [
-                connectedText,
-                const SizedBox(width: 12),
-                timerText,
-              ],
+              children: [connectedText, const SizedBox(width: 12), timerText],
             ),
             watchingText,
           ],

@@ -54,7 +54,7 @@ class PrivacyView extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 24, bottom: 16),
                     child: Column(
                       children: [
-                        PrivacyHouse(semanticLabel: l10n.privacyHeroLabel),
+                        const PrivacyHouse(),
                         const SizedBox(height: 16),
                         Padding(
                           padding: const EdgeInsets.symmetric(
@@ -168,7 +168,7 @@ class _PrivacyInfoRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(title, style: AppTextStyles.bodyStrong(ink)),
+                  BalancedText(title, style: AppTextStyles.bodyStrong(ink)),
                   BalancedText(body, style: AppTextStyles.rowLine(secondary)),
                 ],
               ),

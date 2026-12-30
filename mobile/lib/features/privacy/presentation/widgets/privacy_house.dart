@@ -3,14 +3,11 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 
 class PrivacyHouse extends StatelessWidget {
-  const PrivacyHouse({super.key, required this.semanticLabel});
-
-  final String semanticLabel;
+  const PrivacyHouse({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      label: semanticLabel,
+    return ExcludeSemantics(
       child: SizedBox(
         width: 240,
         height: 132,

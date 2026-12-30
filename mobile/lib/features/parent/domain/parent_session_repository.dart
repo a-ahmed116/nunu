@@ -9,7 +9,7 @@ import 'night_log.dart';
 
 enum ParentPhase { idle, connecting, live, unreachable, ended }
 
-enum ParentEndReason { user, bye, babyEnd, lost, full, version }
+enum ParentEndReason { user, babyEnd, lost, full, version }
 
 class ParentSessionSnapshot {
   const ParentSessionSnapshot({
@@ -75,7 +75,6 @@ class ParentSessionSnapshot {
   bool get endedClean =>
       phase == ParentPhase.ended &&
       (endReason == ParentEndReason.user ||
-          endReason == ParentEndReason.bye ||
           endReason == ParentEndReason.babyEnd);
 }
 

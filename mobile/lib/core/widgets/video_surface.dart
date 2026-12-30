@@ -84,6 +84,10 @@ class _VideoSurfaceState extends State<VideoSurface> {
 
   @override
   Widget build(BuildContext context) {
+    return ExcludeSemantics(child: _picture());
+  }
+
+  Widget _picture() {
     if (_media == null) {
       return widget.preview ?? const ColoredBox(color: AppColors.black);
     }

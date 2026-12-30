@@ -148,9 +148,9 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
   Future<void> _startBody(int generation) async {
     await guardNativeVoid(() => native.setKeepScreenOn(true));
     if (!await _stillStarting(generation)) return;
+    _nativeEvents = native.events.listen(_onNative);
     await guardNativeVoid(() => native.watchBattery(true));
     if (!await _stillStarting(generation)) return;
-    _nativeEvents = native.events.listen(_onNative);
     _name = await discovery.deviceName();
     if (!await _stillStarting(generation)) return;
     final server = serverFactory(_name);

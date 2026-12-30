@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../../core/l10n/generated/app_localizations.dart';
@@ -37,98 +38,111 @@ class BabyQrView extends StatelessWidget {
     return AlwaysDark(
       child: Material(
         color: AppColors.groundDark,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Column(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return Stack(
+              fit: StackFit.expand,
               children: [
-                Expanded(
+                Semantics(
+                  container: true,
+                  explicitChildNodes: true,
+                  sortKey: const OrdinalSortKey(1),
                   child: Column(
                     children: [
+                      SizedBox(height: constraints.maxHeight * 188 / 844),
                       Expanded(
-                        child: Padding(
-                          padding: EdgeInsets.only(
-                            top: MediaQuery.paddingOf(context).top + 48,
-                          ),
-                          child: Center(
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(
-                                maxWidth: 280,
-                                maxHeight: 280,
-                              ),
-                              child: AspectRatio(
-                                aspectRatio: 1,
-                                child: LayoutBuilder(
-                                  builder: (context, constraints) {
-                                    final quiet =
-                                        constraints.maxWidth * 4 / (modules + 8);
-                                    return Container(
-                                      key: const Key('baby-qr'),
-                                      padding: EdgeInsets.all(quiet),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.cream,
-                                        borderRadius: BorderRadius.circular(32),
-                                      ),
-                                      child: QrImageView(
-                                        data: qr,
-                                        version: QrVersions.auto,
-                                        errorCorrectionLevel:
-                                            QrErrorCorrectLevel.M,
-                                        padding: EdgeInsets.zero,
-                                        backgroundColor: AppColors.cream,
-                                        eyeStyle: const QrEyeStyle(
-                                          eyeShape: QrEyeShape.square,
-                                          color: AppColors.inkOnCream,
+                        child: Column(
+                          children: [
+                            Flexible(
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 280,
+                                  maxHeight: 280,
+                                ),
+                                child: AspectRatio(
+                                  aspectRatio: 1,
+                                  child: LayoutBuilder(
+                                    builder: (context, box) {
+                                      final quiet =
+                                          box.maxWidth * 4 / (modules + 8);
+                                      return Container(
+                                        key: const Key('baby-qr'),
+                                        padding: EdgeInsets.all(quiet),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.cream,
+                                          borderRadius: BorderRadius.circular(
+                                            32,
+                                          ),
                                         ),
-                                        dataModuleStyle:
-                                            const QrDataModuleStyle(
-                                              dataModuleShape:
-                                                  QrDataModuleShape.square,
+                                        child: ExcludeSemantics(
+                                          child: QrImageView(
+                                            data: qr,
+                                            version: QrVersions.auto,
+                                            errorCorrectionLevel:
+                                                QrErrorCorrectLevel.M,
+                                            padding: EdgeInsets.zero,
+                                            backgroundColor: AppColors.cream,
+                                            eyeStyle: const QrEyeStyle(
+                                              eyeShape: QrEyeShape.square,
                                               color: AppColors.inkOnCream,
                                             ),
-                                      ),
-                                    );
-                                  },
+                                            dataModuleStyle:
+                                                const QrDataModuleStyle(
+                                                  dataModuleShape:
+                                                      QrDataModuleShape.square,
+                                                  color: AppColors.inkOnCream,
+                                                ),
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
+                            const SizedBox(height: 40),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 48,
+                              ),
+                              child: withDisplayTextScale(
+                                context,
+                                BalancedText(
+                                  l10n.babyQrTitle,
+                                  textAlign: TextAlign.center,
+                                  style: AppTextStyles.display(
+                                    AppColors.inkDark,
+                                  ).copyWith(height: 48 / 30),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 48),
-                        child: withDisplayTextScale(
-                          context,
-                          BalancedText(
-                            l10n.babyQrTitle,
-                            textAlign: TextAlign.center,
-                            style: AppTextStyles.display(
-                              AppColors.inkDark,
-                            ).copyWith(height: 48 / 30),
-                          ),
+                        padding: EdgeInsets.fromLTRB(24, 0, 24, bottom),
+                        child: SecondaryButton(
+                          label: l10n.hideQr,
+                          onPressed: onHide,
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 40),
-                Padding(
-                  padding: EdgeInsets.fromLTRB(24, 0, 24, bottom),
-                  child: SecondaryButton(label: l10n.hideQr, onPressed: onHide),
+                const EdgeRim(state: EdgeRimState.waiting),
+                PositionedDirectional(
+                  top: math.max(0, MediaQuery.paddingOf(context).top - 3),
+                  start: 26,
+                  child: RoundIconButton(
+                    glyph: rtl ? NunuGlyph.arrowRight : NunuGlyph.arrowLeft,
+                    semanticLabel: l10n.back,
+                    onPressed: onBack,
+                    sortKey: const OrdinalSortKey(0),
+                  ),
                 ),
               ],
-            ),
-            const EdgeRim(state: EdgeRimState.waiting),
-            PositionedDirectional(
-              top: math.max(0, MediaQuery.paddingOf(context).top - 3),
-              start: 26,
-              child: RoundIconButton(
-                glyph: rtl ? NunuGlyph.arrowRight : NunuGlyph.arrowLeft,
-                semanticLabel: l10n.back,
-                onPressed: onBack,
-              ),
-            ),
-          ],
+            );
+          },
         ),
       ),
     );
