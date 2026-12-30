@@ -1,5 +1,5 @@
 import '../../session/domain/event_kind.dart';
-import '../presentation/bloc/live_state.dart';
+import 'live_log.dart';
 
 const int ribbonMinutes = 84;
 

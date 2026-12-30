@@ -142,7 +142,12 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
           ],
           events: snap.events,
         ),
-        overlay: state.overlay,
+        overlay:
+            snap.sirenNeeded &&
+                !state.alarmOn &&
+                state.overlay == LiveOverlay.sheet
+            ? LiveOverlay.none
+            : state.overlay,
         alarmOn: snap.sirenNeeded,
         lastPictureTime:
             snap.link == LinkState.live &&

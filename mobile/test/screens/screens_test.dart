@@ -22,8 +22,11 @@ import 'package:nunu/features/baby/presentation/screens/baby_live_view.dart';
 import 'package:nunu/features/baby/presentation/screens/baby_qr_view.dart';
 import 'package:nunu/features/baby/presentation/screens/baby_waiting_view.dart';
 import 'package:nunu/features/parent/presentation/bloc/find_phone_state.dart';
+import 'package:nunu/features/parent/presentation/bloc/live_state.dart';
 import 'package:nunu/features/parent/presentation/screens/find_phone_view.dart';
+import 'package:nunu/features/parent/presentation/screens/live_view.dart';
 import 'package:nunu/features/parent/presentation/screens/scan_view.dart';
+import 'package:nunu/features/session/domain/torch_state.dart';
 import 'package:nunu/features/privacy/presentation/screens/privacy_view.dart';
 import 'package:nunu/features/role/presentation/screens/role_view.dart';
 import 'package:nunu/features/session/domain/nearby_phone.dart';
@@ -180,6 +183,86 @@ final _pages = <_Page>[
       rim: entry.value,
       feed: entry.key == 'Live' || entry.key == 'LiveCrying',
     ),
+  _Page('Live', () => _live(_quiet), feed: true),
+  _Page('LiveClean', () => _live(_quiet.copyWith(controlsVisible: false)), feed: true),
+  _Page(
+    'LiveLost',
+    () => _live(
+      _quiet.copyWith(
+        status: LiveStatus.lost,
+        alarmOn: true,
+        lastPictureTime: DateTime(2026, 12, 30, 21, 38),
+      ),
+    ),
+    feed: true,
+  ),
+  _Page(
+    'LiveCameraStopped',
+    () => _live(
+      _quiet.copyWith(status: LiveStatus.cameraStopped, alarmOn: true),
+    ),
+    feed: true,
+  ),
+  _Page(
+    'LiveMicrophoneStopped',
+    () => _live(
+      _quiet.copyWith(status: LiveStatus.microphoneStopped, alarmOn: true),
+    ),
+    feed: true,
+  ),
+  _Page(
+    'LiveReconnecting',
+    () => _live(_quiet.copyWith(status: LiveStatus.reconnecting)),
+    feed: true,
+  ),
+  _Page(
+    'LiveCrying',
+    () => _live(_quiet.copyWith(status: LiveStatus.crying, unseenEvents: true)),
+    feed: true,
+  ),
+  _Page(
+    'LiveCleanCrying',
+    () => _live(
+      _quiet.copyWith(status: LiveStatus.crying, controlsVisible: false),
+    ),
+    feed: true,
+  ),
+  _Page(
+    'LiveBattery',
+    () => _live(_quiet.copyWith(battery: 14, batteryLow: true)),
+    feed: true,
+  ),
+  _Page(
+    'LiveNightOff',
+    () => _live(_quiet.copyWith(nightOn: false), roomDim: true),
+    feed: true,
+  ),
+  _Page('Live-en', () => _live(_quiet), locale: const Locale('en'), feed: true),
+  _Page('Live-200', () => _live(_quiet), textScale: 2, feed: true),
+  _Page(
+    'LiveLost-en',
+    () => _live(
+      _quiet.copyWith(
+        status: LiveStatus.lost,
+        alarmOn: true,
+        lastPictureTime: DateTime(2026, 12, 30, 21, 38),
+      ),
+    ),
+    locale: const Locale('en'),
+    feed: true,
+  ),
+  _Page(
+    'LiveLost-200',
+    () => _live(
+      _quiet.copyWith(
+        status: LiveStatus.lost,
+        alarmOn: true,
+        lastPictureTime: DateTime(2026, 12, 30, 21, 38),
+      ),
+    ),
+    textScale: 2,
+    feed: true,
+  ),
   _Page('Role', _role),
   _Page('RoleLight', _role, light: true),
   _Page('RoleEnglish', _role, locale: const Locale('en')),
@@ -608,5 +691,50 @@ double _quietModules(ByteData bytes, int width, int height, Rect box) {
   }
   final module = finder / 7;
   return (moduleLeft - creamLeft) / module;
+}
+
+final _liveLevel = ValueNotifier<double>(0.35);
+
+const _quiet = LiveState(
+  status: LiveStatus.quiet,
+  timer: Duration(hours: 1, minutes: 24, seconds: 7),
+  battery: 78,
+  batteryLow: false,
+  soundOn: true,
+  torch: TorchState.off,
+  nightOn: true,
+  controlsVisible: true,
+  unseenEvents: false,
+  log: LiveLog(minutes: [], events: []),
+  overlay: LiveOverlay.none,
+  alarmOn: false,
+  lastPictureTime: null,
+  inWindow: false,
+  ended: null,
+);
+
+Widget _live(LiveState state, {bool roomDim = false}) {
+  final video = Image(image: _feedPreview, fit: BoxFit.cover);
+  return LiveView(
+    state: state,
+    level: _liveLevel,
+    video: roomDim
+        ? Stack(
+            fit: StackFit.expand,
+            children: [
+              video,
+              const ColoredBox(color: Color(0xB8000000)),
+            ],
+          )
+        : video,
+    onPictureTap: () {},
+    onSound: () {},
+    onFlash: () {},
+    onNight: () {},
+    onSheet: () {},
+    onClose: () {},
+    onStopAlarm: () {},
+    onSheetClose: () {},
+  );
 }
 
