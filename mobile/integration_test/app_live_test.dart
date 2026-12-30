@@ -219,8 +219,7 @@ void main() {
         label: () => 'settings missing',
       );
       expect(parent.snapshot.phase, ParentPhase.live);
-      await tester.pageBack();
-      await tester.pump();
+      await _tapSemantics(tester, 'Back', 'رجوع');
       await waitUntil(
         tester,
         () => find.byType(LivePage).evaluate().isNotEmpty,
