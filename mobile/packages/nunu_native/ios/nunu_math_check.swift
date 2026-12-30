@@ -165,6 +165,31 @@ func checkNight() {
     fail("tall frame did not brighten")
   }
 
+  let lamp = NightPipeline()
+  var lampDst = [UInt8](repeating: 0, count: width * height)
+  for n in 0..<20 {
+    let frame = nightFrame(width: width, height: height, door: false, noiseAt: n, shift: 0)
+    frame.withUnsafeBufferPointer { srcBuf in
+      lampDst.withUnsafeMutableBufferPointer { dstBuf in
+        lamp.process(srcBuf.baseAddress!, width: width, height: height, stride: width, dst: dstBuf.baseAddress!, dstStride: width)
+      }
+    }
+  }
+  var cribGain = lamp.shownGainAt(x: 40, y: 110)
+  for n in 0..<8 {
+    let frame = nightFrame(width: width, height: height, door: true, noiseAt: n, shift: 0)
+    frame.withUnsafeBufferPointer { srcBuf in
+      lampDst.withUnsafeMutableBufferPointer { dstBuf in
+        lamp.process(srcBuf.baseAddress!, width: width, height: height, stride: width, dst: dstBuf.baseAddress!, dstStride: width)
+      }
+    }
+    let nextGain = lamp.shownGainAt(x: 40, y: 110)
+    if abs(nextGain - cribGain) > cribGain * 0.1 + 0.0001 {
+      fail("lamp moved crib gain from \(cribGain) to \(nextGain)")
+    }
+    cribGain = nextGain
+  }
+
   let packed = nightFrame(width: 64, height: 48, door: false, noiseAt: 2, shift: 0)
   let (plainPack, _) = runNight(Array(repeating: packed, count: 3), width: 64, height: 48, stride: 64)
   let (strided, _) = runNight(Array(repeating: packed, count: 3), width: 64, height: 48, stride: 72)
