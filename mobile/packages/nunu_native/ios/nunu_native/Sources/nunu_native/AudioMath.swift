@@ -26,24 +26,6 @@ enum AudioMath {
     }
   }
 
-  static func resampleLinear(_ input: [Float], inRate: Int, outRate: Int) -> [Float] {
-    if input.isEmpty || inRate <= 0 || outRate <= 0 { return [] }
-    if inRate == outRate { return input }
-    let outLen = (input.count * outRate) / inRate
-    if outLen <= 0 { return [] }
-    var out = Array(repeating: Float(0), count: outLen)
-    let ratio = Double(inRate) / Double(outRate)
-    let last = input.count - 1
-    for i in 0..<outLen {
-      let src = Double(i) * ratio
-      let i0 = min(last, max(0, Int(src)))
-      let i1 = min(i0 + 1, last)
-      let frac = Float(src - Double(i0))
-      out[i] = input[i0] * (1 - frac) + input[i1] * frac
-    }
-    return out
-  }
-
   static func rms(_ samples: [Float], count: Int) -> Double {
     if count <= 0 { return 0 }
     var sum = 0.0
@@ -66,12 +48,71 @@ enum AudioMath {
   static func loudnessOf(_ samples: [Float], count: Int) -> Double {
     loudness(rms(samples, count: count))
   }
+
+  static func lowPassTaps(sampleRate: Int, cutoffHz: Double = 7000, length: Int = 63) -> [Float] {
+    let n = length % 2 == 0 ? length + 1 : length
+    let mid = n / 2
+    var taps = Array(repeating: Float(0), count: n)
+    let fc = cutoffHz / Double(sampleRate)
+    var sum = 0.0
+    for i in 0..<n {
+      let x = i - mid
+      let sinc = x == 0 ? 2 * fc : sin(2 * Double.pi * fc * Double(x)) / (Double.pi * Double(x))
+      let window = 0.54 - 0.46 * cos(2 * Double.pi * Double(i) / Double(n - 1))
+      let value = sinc * window
+      taps[i] = Float(value)
+      sum += value
+    }
+    if sum != 0 {
+      for i in 0..<n {
+        taps[i] = Float(Double(taps[i]) / sum)
+      }
+    }
+    return taps
+  }
+}
+
+final class FirLowPass {
+  private let taps: [Float]
+  private var history: [Float]
+  private var index = 0
+
+  init(taps: [Float]) {
+    self.taps = taps
+    history = Array(repeating: 0, count: taps.count)
+  }
+
+  func reset() {
+    for i in 0..<history.count { history[i] = 0 }
+    index = 0
+  }
+
+  func push(_ input: [Float], count: Int, out: inout [Float]) -> Int {
+    let n = min(count, min(input.count, out.count))
+    let tapCount = taps.count
+    for i in 0..<n {
+      history[index] = input[i]
+      var sum = 0.0
+      var tapIndex = index
+      for t in 0..<tapCount {
+        sum += Double(history[tapIndex]) * Double(taps[t])
+        tapIndex -= 1
+        if tapIndex < 0 { tapIndex = tapCount - 1 }
+      }
+      out[i] = Float(sum)
+      index += 1
+      if index == tapCount { index = 0 }
+    }
+    return n
+  }
 }
 
 final class Resampler {
   private let inRate: Int
   private let outRate: Int
   private var position = 0.0
+  private var last: Float = 0
+  private var hasLast = false
 
   init(inRate: Int, outRate: Int) {
     self.inRate = inRate
@@ -80,6 +121,8 @@ final class Resampler {
 
   func reset() {
     position = 0
+    last = 0
+    hasLast = false
   }
 
   func push(_ input: [Float], count: Int, out: inout [Float]) -> Int {
@@ -87,34 +130,37 @@ final class Resampler {
     if inRate == outRate {
       let n = min(count, min(input.count, out.count))
       for i in 0..<n { out[i] = input[i] }
+      if n > 0 {
+        last = input[n - 1]
+        hasLast = true
+      }
       return n
     }
     let step = Double(inRate) / Double(outRate)
     var written = 0
     while written < out.count {
       let src = position
-      if src >= Double(count - 1) && count > 1 {
-        position = src - Double(count)
-        if position < 0 { position = 0 }
-        break
-      }
-      if count == 1 {
-        out[written] = input[0]
-        written += 1
-        position += step
-        if position >= 1 {
-          position -= 1
-          break
-        }
-        continue
-      }
-      let i0 = min(count - 1, max(0, Int(src)))
-      let i1 = min(i0 + 1, count - 1)
+      let i0 = Int(floor(src))
+      let i1 = i0 + 1
+      if i1 >= count { break }
+      let a = sampleAt(input, count: count, index: i0)
+      let b = sampleAt(input, count: count, index: i1)
       let frac = Float(src - Double(i0))
-      out[written] = input[i0] * (1 - frac) + input[i1] * frac
+      out[written] = a * (1 - frac) + b * frac
       written += 1
       position += step
     }
+    if count > 0 {
+      last = input[count - 1]
+      hasLast = true
+    }
+    position -= Double(count)
     return written
+  }
+
+  private func sampleAt(_ input: [Float], count: Int, index: Int) -> Float {
+    if index < 0 { return hasLast ? last : input[0] }
+    if index >= count { return input[count - 1] }
+    return input[index]
   }
 }

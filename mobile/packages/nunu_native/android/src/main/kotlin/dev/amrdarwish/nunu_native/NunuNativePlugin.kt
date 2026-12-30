@@ -190,6 +190,7 @@ class NunuNativePlugin :
                 }
                 result.success(null)
             }
+            "isLocalNetworkDenied" -> result.success(false)
             else -> result.notImplemented()
         }
     }

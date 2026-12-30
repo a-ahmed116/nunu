@@ -1,72 +1,50 @@
 import Foundation
 
 enum FrameMath {
+  static let fracBits = 4
+  static let fracScale = 1 << fracBits
+  static let fracRound = 1 << (fracBits - 1)
+  static let alphaOne = 1024
+
+  static let gammaTable: [UInt8] = (0..<256).map { value in
+    let n = Double(value) / 255
+    return UInt8(clampByte(Int((pow(n, AnalysisNumbers.gamma) * 255).rounded())))
+  }
+
+  static let alphaTable: [Int] = (0..<256).map { delta in
+    min(alphaOne, max(0, Int((temporalAlpha(delta) * Double(alphaOne)).rounded())))
+  }
+
   static func luma(_ value: UInt8) -> Int { Int(value) }
 
   static func clampByte(_ value: Int) -> Int { min(255, max(0, value)) }
 
-  static func meanLuma(_ data: [UInt8], width: Int, height: Int, stride: Int) -> Double {
+  static func rounded(_ state: Int) -> Int { clampByte((state + fracRound) >> fracBits) }
+
+  static func meanLuma(
+    _ data: UnsafePointer<UInt8>,
+    width: Int,
+    height: Int,
+    stride: Int
+  ) -> Double {
     if width <= 0 || height <= 0 { return 0 }
     var sum = 0
     let count = width * height
     for y in 0..<height {
-      let row = y * stride
+      let row = data + y * stride
       for x in 0..<width {
-        sum += luma(data[row + x])
+        sum += luma(row[x])
       }
     }
     return Double(sum) / Double(count)
-  }
-
-  static func meanInts(_ data: [Int], count: Int) -> Double {
-    if count <= 0 { return 0 }
-    var sum = 0
-    for i in 0..<count {
-      sum += data[i]
-    }
-    return Double(sum) / Double(count)
-  }
-
-  static func copyPlane(
-    _ src: [UInt8],
-    srcStride: Int,
-    dst: inout [Int],
-    width: Int,
-    height: Int
-  ) {
-    var i = 0
-    for y in 0..<height {
-      let row = y * srcStride
-      for x in 0..<width {
-        dst[i] = luma(src[row + x])
-        i += 1
-      }
-    }
-  }
-
-  static func writePlane(
-    _ src: [Int],
-    dst: inout [UInt8],
-    dstStride: Int,
-    width: Int,
-    height: Int
-  ) {
-    var i = 0
-    for y in 0..<height {
-      let row = y * dstStride
-      for x in 0..<width {
-        dst[row + x] = UInt8(clampByte(src[i]))
-        i += 1
-      }
-    }
   }
 
   static func downscaleGray(
-    _ src: [UInt8],
+    _ src: UnsafePointer<UInt8>,
     width: Int,
     height: Int,
     stride: Int,
-    out: inout [Int]
+    out: UnsafeMutablePointer<Int>
   ) {
     let outW = AnalysisNumbers.motionWidth
     let outH = AnalysisNumbers.motionHeight
@@ -79,9 +57,9 @@ enum FrameMath {
         var sum = 0
         var count = 0
         for y in y0..<y1 {
-          let row = y * stride
+          let row = src + y * stride
           for x in x0..<x1 {
-            sum += luma(src[row + x])
+            sum += luma(row[x])
             count += 1
           }
         }
@@ -90,8 +68,7 @@ enum FrameMath {
     }
   }
 
-  static func motionShare(_ prev: [Int], _ cur: [Int]) -> Double {
-    let count = min(prev.count, cur.count)
+  static func motionShare(_ prev: UnsafePointer<Int>, _ cur: UnsafePointer<Int>, count: Int) -> Double {
     if count == 0 { return 0 }
     var changed = 0
     for i in 0..<count {
@@ -111,22 +88,61 @@ enum FrameMath {
     return AnalysisNumbers.temporalAMin + t * (1 - AnalysisNumbers.temporalAMin)
   }
 
-  static func temporalSmooth(_ prev: [Int], _ cur: [Int], out: inout [Int], count: Int) {
-    for i in 0..<count {
-      let a = temporalAlpha(cur[i] - prev[i])
-      let mixed = Double(prev[i]) + a * Double(cur[i] - prev[i])
-      out[i] = clampByte(Int(mixed.rounded()))
+  static func fillFixed(
+    _ state: UnsafeMutablePointer<UInt16>,
+    src: UnsafePointer<UInt8>,
+    width: Int,
+    height: Int,
+    stride: Int
+  ) {
+    var i = 0
+    for y in 0..<height {
+      let row = src + y * stride
+      for x in 0..<width {
+        state[i] = UInt16(luma(row[x]) << fracBits)
+        i += 1
+      }
     }
   }
 
-  static func histogram(_ data: [Int], count: Int, hist: inout [Int]) {
-    for i in 0..<hist.count { hist[i] = 0 }
-    for i in 0..<count {
-      hist[clampByte(data[i])] += 1
+  static func smoothFixed(
+    _ state: UnsafeMutablePointer<UInt16>,
+    src: UnsafePointer<UInt8>,
+    width: Int,
+    height: Int,
+    stride: Int,
+    hist: UnsafeMutablePointer<Int>
+  ) {
+    for i in 0..<256 { hist[i] = 0 }
+    var i = 0
+    for y in 0..<height {
+      let row = src + y * stride
+      for x in 0..<width {
+        let cur = luma(row[x])
+        let prev = Int(state[i])
+        let prevY = rounded(prev)
+        let a = alphaTable[abs(cur - prevY)]
+        let target = cur << fracBits
+        let next = prev + ((a * (target - prev)) >> 10)
+        state[i] = UInt16(next)
+        hist[rounded(next)] += 1
+        i += 1
+      }
     }
   }
 
-  static func percentile(_ hist: [Int], total: Int, fraction: Double) -> Int {
+  static func histogramFixed(
+    _ state: UnsafePointer<UInt16>,
+    count: Int,
+    hist: UnsafeMutablePointer<Int>
+  ) {
+    for i in 0..<256 { hist[i] = 0 }
+    for i in 0..<count {
+      hist[rounded(Int(state[i]))] += 1
+    }
+  }
+
+  static func percentile(_ hist: UnsafePointer<Int>, total: Int, fraction: Double) -> Int {
     if total <= 0 { return 0 }
     let target = max(1, Int((Double(total) * fraction).rounded()))
     var acc = 0
@@ -137,10 +153,13 @@ enum FrameMath {
     return 255
   }
 
-  static func subtractBlack(_ data: inout [Int], count: Int, black: Int) {
-    for i in 0..<count {
-      data[i] = max(0, data[i] - black)
+  static func meanAfterBlack(_ hist: UnsafePointer<Int>, total: Int, black: Int) -> Double {
+    if total <= 0 { return 0 }
+    var sum = 0
+    for value in 0...255 {
+      sum += max(0, value - black) * hist[value]
     }
+    return Double(sum) / Double(total)
   }
 
   static func nextGain(previous: Double, mean: Double) -> Double {
@@ -151,40 +170,37 @@ enum FrameMath {
     return min(AnalysisNumbers.gainMax, max(AnalysisNumbers.gainMin, min(high, max(low, target))))
   }
 
-  static func applyGain(_ data: inout [Int], count: Int, gain: Double) {
-    for i in 0..<count {
-      data[i] = clampByte(Int((Double(data[i]) * gain).rounded()))
+  static func buildLut(black: Int, gain: Double, lut: UnsafeMutablePointer<UInt8>) {
+    for value in 0..<256 {
+      let lifted = max(0, value - black)
+      let gained = clampByte(Int((Double(lifted) * gain).rounded()))
+      lut[value] = gammaTable[gained]
     }
   }
 
-  static func gammaValue(_ value: Int) -> Int {
-    let n = Double(clampByte(value)) / 255
-    return clampByte(Int((pow(n, AnalysisNumbers.gamma) * 255).rounded()))
-  }
-
-  static func applyGamma(_ data: inout [Int], count: Int) {
-    for i in 0..<count {
-      data[i] = gammaValue(data[i])
+  static func applyLut(
+    _ state: UnsafePointer<UInt16>,
+    width: Int,
+    height: Int,
+    dst: UnsafeMutablePointer<UInt8>,
+    dstStride: Int,
+    lut: UnsafePointer<UInt8>
+  ) {
+    var i = 0
+    for y in 0..<height {
+      let row = dst + y * dstStride
+      for x in 0..<width {
+        row[x] = lut[rounded(Int(state[i]))]
+        i += 1
+      }
     }
-  }
-
-  static func applyLevels(_ data: inout [Int], count: Int, hist: inout [Int], gain: Double) -> Double {
-    histogram(data, count: count, hist: &hist)
-    let black = percentile(hist, total: count, fraction: AnalysisNumbers.blackPercentile)
-    subtractBlack(&data, count: count, black: black)
-    let mean = meanInts(data, count: count)
-    let next = nextGain(previous: gain, mean: mean)
-    applyGain(&data, count: count, gain: next)
-    applyGamma(&data, count: count)
-    return next
   }
 }
 
 final class NightPipeline {
-  var prev: [Int] = []
-  var work: [Int] = []
-  var smooth: [Int] = []
-  var hist: [Int] = Array(repeating: 0, count: 256)
+  private var state: UnsafeMutablePointer<UInt16>?
+  private var hist: UnsafeMutablePointer<Int>
+  private var lut: UnsafeMutablePointer<UInt8>
   var gain: Double = 1
   var overBudget: Int = 0
   var skipTemporal: Bool = false
@@ -192,10 +208,22 @@ final class NightPipeline {
   var height: Int = 0
   var hasPrev: Bool = false
 
+  init() {
+    hist = UnsafeMutablePointer<Int>.allocate(capacity: 256)
+    hist.initialize(repeating: 0, count: 256)
+    lut = UnsafeMutablePointer<UInt8>.allocate(capacity: 256)
+    lut.initialize(repeating: 0, count: 256)
+  }
+
+  deinit {
+    state?.deallocate()
+    hist.deallocate()
+    lut.deallocate()
+  }
+
   func reset() {
-    prev = []
-    work = []
-    smooth = []
+    state?.deallocate()
+    state = nil
     gain = 1
     overBudget = 0
     skipTemporal = false
@@ -206,12 +234,13 @@ final class NightPipeline {
 
   func ensure(width: Int, height: Int) {
     let count = width * height
-    if self.width == width && self.height == height && prev.count == count { return }
+    if self.width == width && self.height == height && state != nil { return }
+    state?.deallocate()
+    let next = UnsafeMutablePointer<UInt16>.allocate(capacity: count)
+    next.initialize(repeating: 0, count: count)
+    state = next
     self.width = width
     self.height = height
-    prev = Array(repeating: 0, count: count)
-    work = Array(repeating: 0, count: count)
-    smooth = Array(repeating: 0, count: count)
     gain = 1
     overBudget = 0
     skipTemporal = false
@@ -229,20 +258,28 @@ final class NightPipeline {
     }
   }
 
-  func process(_ src: [UInt8], width: Int, height: Int, stride: Int, dst: inout [Int]) {
+  func process(
+    _ src: UnsafePointer<UInt8>,
+    width: Int,
+    height: Int,
+    stride: Int,
+    dst: UnsafeMutablePointer<UInt8>,
+    dstStride: Int
+  ) {
     ensure(width: width, height: height)
+    guard let state else { return }
     let count = width * height
-    FrameMath.copyPlane(src, srcStride: stride, dst: &work, width: width, height: height)
     if !hasPrev || skipTemporal {
-      for i in 0..<count { smooth[i] = work[i] }
+      FrameMath.fillFixed(state, src: src, width: width, height: height, stride: stride)
+      FrameMath.histogramFixed(state, count: count, hist: hist)
     } else {
-      FrameMath.temporalSmooth(prev, work, out: &smooth, count: count)
-    }
-    for i in 0..<count {
-      prev[i] = smooth[i]
-      dst[i] = smooth[i]
+      FrameMath.smoothFixed(state, src: src, width: width, height: height, stride: stride, hist: hist)
     }
     hasPrev = true
-    gain = FrameMath.applyLevels(&dst, count: count, hist: &hist, gain: gain)
+    let black = FrameMath.percentile(hist, total: count, fraction: AnalysisNumbers.blackPercentile)
+    let mean = FrameMath.meanAfterBlack(hist, total: count, black: black)
+    gain = FrameMath.nextGain(previous: gain, mean: mean)
+    FrameMath.buildLut(black: black, gain: gain, lut: lut)
+    FrameMath.applyLut(state, width: width, height: height, dst: dst, dstStride: dstStride, lut: lut)
   }
 }

@@ -7,9 +7,25 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 
 object FrameMath {
+    const val FRAC_BITS = 4
+    const val FRAC_SCALE = 1 shl FRAC_BITS
+    const val FRAC_ROUND = 1 shl (FRAC_BITS - 1)
+    const val ALPHA_ONE = 1024
+
+    val gammaTable: ByteArray = ByteArray(256) { value ->
+        val n = value / 255.0
+        clampByte((n.pow(AnalysisNumbers.GAMMA) * 255.0).roundToInt()).toByte()
+    }
+
+    val alphaTable: IntArray = IntArray(256) { delta ->
+        (temporalAlpha(delta) * ALPHA_ONE).roundToInt().coerceIn(0, ALPHA_ONE)
+    }
+
     fun luma(value: Byte): Int = value.toInt() and 0xFF
 
     fun clampByte(value: Int): Int = min(255, max(0, value))
+
+    fun rounded(state: Int): Int = clampByte((state + FRAC_ROUND) shr FRAC_BITS)
 
     fun meanLuma(data: ByteArray, width: Int, height: Int, stride: Int): Double {
         if (width <= 0 || height <= 0) return 0.0
@@ -22,49 +38,6 @@ object FrameMath {
             }
         }
         return sum.toDouble() / count.toDouble()
-    }
-
-    fun meanInts(data: IntArray, count: Int): Double {
-        if (count <= 0) return 0.0
-        var sum = 0L
-        for (i in 0 until count) {
-            sum += data[i]
-        }
-        return sum.toDouble() / count.toDouble()
-    }
-
-    fun copyPlane(
-        src: ByteArray,
-        srcStride: Int,
-        dst: IntArray,
-        width: Int,
-        height: Int,
-    ) {
-        var i = 0
-        for (y in 0 until height) {
-            val row = y * srcStride
-            for (x in 0 until width) {
-                dst[i] = luma(src[row + x])
-                i += 1
-            }
-        }
-    }
-
-    fun writePlane(
-        src: IntArray,
-        dst: ByteArray,
-        dstStride: Int,
-        width: Int,
-        height: Int,
-    ) {
-        var i = 0
-        for (y in 0 until height) {
-            val row = y * dstStride
-            for (x in 0 until width) {
-                dst[row + x] = clampByte(src[i]).toByte()
-                i += 1
-            }
-        }
     }
 
     fun downscaleGray(
@@ -117,18 +90,47 @@ object FrameMath {
         return AnalysisNumbers.TEMPORAL_A_MIN + t * (1.0 - AnalysisNumbers.TEMPORAL_A_MIN)
     }
 
-    fun temporalSmooth(prev: IntArray, cur: IntArray, out: IntArray, count: Int) {
-        for (i in 0 until count) {
-            val a = temporalAlpha(cur[i] - prev[i])
-            val mixed = prev[i] + a * (cur[i] - prev[i])
-            out[i] = clampByte(mixed.roundToInt())
+    fun fillFixed(state: ShortArray, src: ByteArray, width: Int, height: Int, stride: Int) {
+        var i = 0
+        for (y in 0 until height) {
+            val row = y * stride
+            for (x in 0 until width) {
+                state[i] = (luma(src[row + x]) shl FRAC_BITS).toShort()
+                i += 1
+            }
         }
     }
 
-    fun histogram(data: IntArray, count: Int, hist: IntArray) {
+    fun smoothFixed(
+        state: ShortArray,
+        src: ByteArray,
+        width: Int,
+        height: Int,
+        stride: Int,
+        hist: IntArray,
+    ) {
+        hist.fill(0)
+        var i = 0
+        for (y in 0 until height) {
+            val row = y * stride
+            for (x in 0 until width) {
+                val cur = luma(src[row + x])
+                val prev = state[i].toInt()
+                val prevY = rounded(prev)
+                val a = alphaTable[abs(cur - prevY)]
+                val target = cur shl FRAC_BITS
+                val next = prev + ((a * (target - prev)) shr 10)
+                state[i] = next.toShort()
+                hist[rounded(next)] += 1
+                i += 1
+            }
+        }
+    }
+
+    fun histogramFixed(state: ShortArray, count: Int, hist: IntArray) {
         hist.fill(0)
         for (i in 0 until count) {
-            hist[clampByte(data[i])] += 1
+            hist[rounded(state[i].toInt())] += 1
         }
     }
 
@@ -143,10 +145,14 @@ object FrameMath {
         return 255
     }
 
-    fun subtractBlack(data: IntArray, count: Int, black: Int) {
-        for (i in 0 until count) {
-            data[i] = max(0, data[i] - black)
+    fun meanAfterBlack(hist: IntArray, total: Int, black: Int): Double {
+        if (total <= 0) return 0.0
+        var sum = 0L
+        for (value in 0..255) {
+            val lifted = max(0, value - black)
+            sum += lifted.toLong() * hist[value]
         }
+        return sum.toDouble() / total.toDouble()
     }
 
     fun nextGain(previous: Double, mean: Double): Double {
@@ -159,40 +165,37 @@ object FrameMath {
             .coerceIn(AnalysisNumbers.GAIN_MIN, AnalysisNumbers.GAIN_MAX)
     }
 
-    fun applyGain(data: IntArray, count: Int, gain: Double) {
-        for (i in 0 until count) {
-            data[i] = clampByte((data[i] * gain).roundToInt())
+    fun buildLut(black: Int, gain: Double, lut: ByteArray) {
+        for (value in 0..255) {
+            val lifted = max(0, value - black)
+            val gained = clampByte((lifted * gain).roundToInt())
+            lut[value] = gammaTable[gained]
         }
     }
 
-    fun gammaValue(value: Int): Int {
-        val n = clampByte(value) / 255.0
-        return clampByte((n.pow(AnalysisNumbers.GAMMA) * 255.0).roundToInt())
-    }
-
-    fun applyGamma(data: IntArray, count: Int) {
-        for (i in 0 until count) {
-            data[i] = gammaValue(data[i])
+    fun applyLut(
+        state: ShortArray,
+        width: Int,
+        height: Int,
+        dst: ByteArray,
+        dstStride: Int,
+        lut: ByteArray,
+    ) {
+        var i = 0
+        for (y in 0 until height) {
+            val row = y * dstStride
+            for (x in 0 until width) {
+                dst[row + x] = lut[rounded(state[i].toInt())]
+                i += 1
+            }
         }
-    }
-
-    fun applyLevels(data: IntArray, count: Int, hist: IntArray, gain: Double): Double {
-        histogram(data, count, hist)
-        val black = percentile(hist, count, AnalysisNumbers.BLACK_PERCENTILE)
-        subtractBlack(data, count, black)
-        val mean = meanInts(data, count)
-        val next = nextGain(gain, mean)
-        applyGain(data, count, next)
-        applyGamma(data, count)
-        return next
     }
 }
 
 class NightPipeline {
-    var prev: IntArray = IntArray(0)
-    var work: IntArray = IntArray(0)
-    var smooth: IntArray = IntArray(0)
+    var state: ShortArray = ShortArray(0)
     var hist: IntArray = IntArray(256)
+    var lut: ByteArray = ByteArray(256)
     var gain: Double = 1.0
     var overBudget: Int = 0
     var skipTemporal: Boolean = false
@@ -201,9 +204,7 @@ class NightPipeline {
     var hasPrev: Boolean = false
 
     fun reset() {
-        prev = IntArray(0)
-        work = IntArray(0)
-        smooth = IntArray(0)
+        state = ShortArray(0)
         gain = 1.0
         overBudget = 0
         skipTemporal = false
@@ -214,12 +215,10 @@ class NightPipeline {
 
     fun ensure(width: Int, height: Int) {
         val count = width * height
-        if (this.width == width && this.height == height && prev.size == count) return
+        if (this.width == width && this.height == height && state.size == count) return
         this.width = width
         this.height = height
-        prev = IntArray(count)
-        work = IntArray(count)
-        smooth = IntArray(count)
+        state = ShortArray(count)
         gain = 1.0
         overBudget = 0
         skipTemporal = false
@@ -237,18 +236,27 @@ class NightPipeline {
         }
     }
 
-    fun process(src: ByteArray, width: Int, height: Int, stride: Int, dst: IntArray) {
+    fun process(
+        src: ByteArray,
+        width: Int,
+        height: Int,
+        stride: Int,
+        dst: ByteArray,
+        dstStride: Int,
+    ) {
         ensure(width, height)
         val count = width * height
-        FrameMath.copyPlane(src, stride, work, width, height)
         if (!hasPrev || skipTemporal) {
-            work.copyInto(smooth, endIndex = count)
+            FrameMath.fillFixed(state, src, width, height, stride)
+            FrameMath.histogramFixed(state, count, hist)
         } else {
-            FrameMath.temporalSmooth(prev, work, smooth, count)
+            FrameMath.smoothFixed(state, src, width, height, stride, hist)
         }
-        smooth.copyInto(prev, endIndex = count)
         hasPrev = true
-        smooth.copyInto(dst, endIndex = count)
-        gain = FrameMath.applyLevels(dst, count, hist, gain)
+        val black = FrameMath.percentile(hist, count, AnalysisNumbers.BLACK_PERCENTILE)
+        val mean = FrameMath.meanAfterBlack(hist, count, black)
+        gain = FrameMath.nextGain(gain, mean)
+        FrameMath.buildLut(black, gain, lut)
+        FrameMath.applyLut(state, width, height, dst, dstStride, lut)
     }
 }

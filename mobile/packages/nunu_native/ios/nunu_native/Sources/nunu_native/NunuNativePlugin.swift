@@ -1,5 +1,6 @@
 import AVFoundation
 import Flutter
+import Network
 import UIKit
 
 public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
@@ -11,6 +12,9 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
   private var oneshot: AVAudioPlayer?
   private var batteryObserver: NSObjectProtocol?
   private var savedBrightness: CGFloat?
+  private var localNetworkBrowser: NWBrowser?
+  private var localNetworkTimer: DispatchWorkItem?
+  private var localNetworkAnswered = false
 
   public static func register(with registrar: FlutterPluginRegistrar) {
     let instance = NunuNativePlugin()
@@ -110,9 +114,58 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
         UIApplication.shared.open(url)
       }
       result(nil)
+    case "isLocalNetworkDenied":
+      checkLocalNetwork(result)
     default:
       result(FlutterMethodNotImplemented)
     }
+  }
+
+  private func checkLocalNetwork(_ result: @escaping FlutterResult) {
+    localNetworkBrowser?.stateUpdateHandler = nil
+    localNetworkBrowser?.cancel()
+    localNetworkBrowser = nil
+    localNetworkTimer?.cancel()
+    localNetworkTimer = nil
+    localNetworkAnswered = false
+    let browser = NWBrowser(for: .bonjour(type: "_nunu._tcp", domain: nil), using: .tcp)
+    localNetworkBrowser = browser
+    browser.stateUpdateHandler = { [weak self] state in
+      guard let self else { return }
+      switch state {
+      case .ready:
+        self.finishLocalNetwork(false, result: result)
+      case .waiting(let error):
+        if case .dns(let code) = error, code == -65570 {
+          self.finishLocalNetwork(true, result: result)
+        }
+      default:
+        break
+      }
+    }
+    browser.start(queue: .main)
+    let timer = DispatchWorkItem { [weak self] in
+      self?.finishLocalNetwork(false, result: result)
+    }
+    localNetworkTimer = timer
+    DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: timer)
+  }
+
+  private func finishLocalNetwork(_ denied: Bool, result: FlutterResult?) {
+    if localNetworkAnswered {
+      localNetworkBrowser?.cancel()
+      localNetworkBrowser = nil
+      localNetworkTimer?.cancel()
+      localNetworkTimer = nil
+      return
+    }
+    localNetworkAnswered = true
+    localNetworkBrowser?.stateUpdateHandler = nil
+    localNetworkBrowser?.cancel()
+    localNetworkBrowser = nil
+    localNetworkTimer?.cancel()
+    localNetworkTimer = nil
+    result?(denied)
   }
 
   private func play(_ sound: String) {

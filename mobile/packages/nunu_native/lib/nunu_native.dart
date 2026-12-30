@@ -85,6 +85,7 @@ abstract interface class NunuNative {
   Future<void> setScreenBrightness(double? value);
   Future<void> watchBattery(bool enabled);
   Future<void> openAppSettings();
+  Future<bool> isLocalNetworkDenied();
 }
 
 class MethodChannelNunuNative implements NunuNative {
@@ -218,6 +219,11 @@ class MethodChannelNunuNative implements NunuNative {
   @override
   Future<void> openAppSettings() {
     return _methods.invokeMethod<void>('openAppSettings');
+  }
+
+  @override
+  Future<bool> isLocalNetworkDenied() async {
+    return await _methods.invokeMethod<bool>('isLocalNetworkDenied') ?? false;
   }
 
   void _onEvent(dynamic raw) {
