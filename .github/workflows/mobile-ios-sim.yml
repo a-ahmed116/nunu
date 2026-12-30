@@ -59,7 +59,7 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/nunu-sim
           xcrun simctl launch booted dev.amrdarwish.nunu
-          sleep 3
+          sleep 12
           xcrun simctl io booted screenshot /tmp/nunu-sim/ios_sim.png
       - uses: actions/upload-artifact@v7
         if: always()
