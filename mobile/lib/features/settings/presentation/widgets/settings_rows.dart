@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/theme/large_text.dart';
 import '../../../../core/widgets/nunu_card.dart';
 import '../../../../core/widgets/nunu_icons.dart';
 import '../../../../core/widgets/nunu_switch.dart';
@@ -48,7 +49,7 @@ class SettingsInlineRow<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
-    final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final stacked = context.largeText;
     final labelText = Text(
       label,
       maxLines: stacked ? null : 1,
@@ -65,14 +66,23 @@ class SettingsInlineRow<T> extends StatelessWidget {
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 60),
       child: Padding(
-        padding: EdgeInsetsDirectional.fromSTEB(16, stacked ? 8 : 0, 16, stacked ? 8 : 0),
+        padding: EdgeInsetsDirectional.fromSTEB(
+          16,
+          stacked ? 8 : 0,
+          16,
+          stacked ? 8 : 0,
+        ),
         child: stacked
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(
                     children: [
-                      NunuIcon(icon, size: 22, color: AppColors.secondary(brightness)),
+                      NunuIcon(
+                        icon,
+                        size: 22,
+                        color: AppColors.secondary(brightness),
+                      ),
                       const SizedBox(width: 10),
                       Expanded(child: labelText),
                     ],
@@ -83,7 +93,11 @@ class SettingsInlineRow<T> extends StatelessWidget {
               )
             : Row(
                 children: [
-                  NunuIcon(icon, size: 22, color: AppColors.secondary(brightness)),
+                  NunuIcon(
+                    icon,
+                    size: 22,
+                    color: AppColors.secondary(brightness),
+                  ),
                   const SizedBox(width: 10),
                   Expanded(child: labelText),
                   control,
@@ -118,7 +132,9 @@ class SettingsStackedSensitivityRow<T> extends StatelessWidget {
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 108),
       child: Padding(
-        padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpacing.lg),
+        padding: const EdgeInsetsDirectional.symmetric(
+          horizontal: AppSpacing.lg,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -127,7 +143,11 @@ class SettingsStackedSensitivityRow<T> extends StatelessWidget {
               constraints: const BoxConstraints(minHeight: 28),
               child: Row(
                 children: [
-                  NunuIcon(icon, size: 22, color: AppColors.secondary(brightness)),
+                  NunuIcon(
+                    icon,
+                    size: 22,
+                    color: AppColors.secondary(brightness),
+                  ),
                   const SizedBox(width: AppSpacing.md),
                   Expanded(
                     child: Text(
@@ -138,7 +158,7 @@ class SettingsStackedSensitivityRow<T> extends StatelessWidget {
                 ],
               ),
             ),
-            SizedBox(height: MediaQuery.textScalerOf(context).scale(1) > 1.3 ? 8 : 6),
+            SizedBox(height: context.largeText ? 8 : 6),
             SegmentedControl<T>(
               value: value,
               items: items,
@@ -192,10 +212,8 @@ class SettingsSwitchRow extends StatelessWidget {
                   ),
                   Text(
                     subtitle,
-                    style: AppTextStyles.label(AppColors.secondary(brightness))
-                        .copyWith(
-                      fontWeight: FontWeight.w400,
-                      fontVariations: const [FontVariation('wght', 400)],
+                    style: AppTextStyles.labelRegular(
+                      AppColors.secondary(brightness),
                     ),
                   ),
                 ],
@@ -230,59 +248,51 @@ class SettingsPrivacyRow extends StatelessWidget {
       label: label,
       onPressed: onPressed,
       child: NunuCard(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 60),
-            child: Padding(
-              padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpacing.lg),
-              child: Row(
-                children: [
-                  NunuIcon(
-                    NunuGlyph.shield,
-                    size: 22,
-                    color: AppColors.secondary(brightness),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 60),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.symmetric(
+              horizontal: AppSpacing.lg,
+            ),
+            child: Row(
+              children: [
+                NunuIcon(
+                  NunuGlyph.shield,
+                  size: 22,
+                  color: AppColors.secondary(brightness),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: AppTextStyles.bodyLarge(AppColors.ink(brightness)),
                   ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Text(
-                      label,
-                      style: AppTextStyles.bodyLarge(AppColors.ink(brightness)),
-                    ),
-                  ),
-                  NunuIcon(
-                    NunuGlyph.chevronForward,
-                    size: 22,
-                    color: AppColors.secondary(brightness),
-                  ),
-                ],
-              ),
+                ),
+                NunuIcon(
+                  NunuGlyph.chevronForward,
+                  size: 22,
+                  color: AppColors.secondary(brightness),
+                ),
+              ],
             ),
           ),
         ),
+      ),
     );
   }
 }
 
 class SettingsGroupedCard extends StatelessWidget {
-  const SettingsGroupedCard({super.key, required this.children, this.height});
+  const SettingsGroupedCard({super.key, required this.children});
 
   final List<Widget> children;
-  final double? height;
 
   @override
   Widget build(BuildContext context) {
-    final body = Column(
-      mainAxisSize: MainAxisSize.min,
-      children: children,
-    );
     return Padding(
       padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpacing.xl),
       child: NunuCard(
-        child: height == null
-            ? body
-            : ConstrainedBox(
-                constraints: BoxConstraints(minHeight: height!),
-                child: body,
-              ),
+        child: Column(mainAxisSize: MainAxisSize.min, children: children),
       ),
     );
   }

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
+import '../theme/large_text.dart';
 
 class SegmentedControl<T> extends StatelessWidget {
   const SegmentedControl({
@@ -26,7 +27,7 @@ class SegmentedControl<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
     final scale = MediaQuery.textScalerOf(context).scale(1);
-    if (scale > 1.3) {
+    if (context.largeText) {
       return Semantics(
         label: semanticLabel,
         child: Column(
@@ -136,8 +137,8 @@ class _Segment extends StatelessWidget {
                 color: selected
                     ? AppColors.selected(brightness)
                     : fillTrack
-                        ? AppColors.track(brightness)
-                        : null,
+                    ? AppColors.track(brightness)
+                    : null,
                 borderRadius: BorderRadius.circular(pillHeight / 2),
               ),
               child: Text(
@@ -145,11 +146,10 @@ class _Segment extends StatelessWidget {
                 maxLines: 2,
                 textAlign: TextAlign.center,
                 style: selected
-                    ? AppTextStyles.labelStrong(AppColors.onSelected(brightness))
-                    : AppTextStyles.label(AppColors.ink(brightness)).copyWith(
-                        fontWeight: FontWeight.w400,
-                        fontVariations: const [FontVariation('wght', 400)],
-                      ),
+                    ? AppTextStyles.labelStrong(
+                        AppColors.onSelected(brightness),
+                      )
+                    : AppTextStyles.labelRegular(AppColors.ink(brightness)),
               ),
             ),
           ),

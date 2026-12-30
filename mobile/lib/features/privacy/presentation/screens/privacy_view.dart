@@ -23,9 +23,6 @@ class PrivacyView extends StatelessWidget {
     final brightness = Theme.of(context).brightness;
     final ink = AppColors.ink(brightness);
     final secondary = AppColors.secondary(brightness);
-    final backGlyph = Directionality.of(context) == TextDirection.rtl
-        ? NunuGlyph.arrowRight
-        : NunuGlyph.arrowLeft;
 
     return Material(
       color: AppColors.ground(brightness),
@@ -35,18 +32,20 @@ class PrivacyView extends StatelessWidget {
           children: [
             SizedBox(height: MediaQuery.paddingOf(context).top + 5),
             Padding(
-              padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpacing.xl),
+              padding: const EdgeInsetsDirectional.symmetric(
+                horizontal: AppSpacing.xl,
+              ),
               child: ScreenBar(
-                backGlyph: backGlyph,
                 backLabel: l10n.back,
                 title: l10n.privacy,
-                titleStyle: AppTextStyles.title(ink).copyWith(height: 48 / 28),
                 onBack: onBack,
               ),
             ),
             const SizedBox(height: 16),
             Padding(
-              padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpacing.xl),
+              padding: const EdgeInsetsDirectional.symmetric(
+                horizontal: AppSpacing.xl,
+              ),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 272),
                 child: NunuCard(
@@ -57,7 +56,9 @@ class PrivacyView extends StatelessWidget {
                         PrivacyHouse(semanticLabel: l10n.privacyHeroLabel),
                         const SizedBox(height: 16),
                         Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.xl,
+                          ),
                           child: BalancedText(
                             l10n.privacyStatement,
                             textAlign: TextAlign.center,
@@ -72,7 +73,9 @@ class PrivacyView extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Padding(
-              padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpacing.xl),
+              padding: const EdgeInsetsDirectional.symmetric(
+                horizontal: AppSpacing.xl,
+              ),
               child: NunuCard(
                 padding: const EdgeInsetsDirectional.symmetric(
                   horizontal: 18,
@@ -158,14 +161,8 @@ class _PrivacyInfoRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    title,
-                    style: AppTextStyles.bodyStrong(ink),
-                  ),
-                  BalancedText(
-                    body,
-                    style: AppTextStyles.rowLine(secondary),
-                  ),
+                  Text(title, style: AppTextStyles.bodyStrong(ink)),
+                  BalancedText(body, style: AppTextStyles.rowLine(secondary)),
                 ],
               ),
             ),

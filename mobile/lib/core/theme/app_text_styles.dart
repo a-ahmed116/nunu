@@ -51,6 +51,8 @@ abstract final class AppTextStyles {
       _base(size: 16, weight: 400, color: color, height: 26 / 16);
   static TextStyle label(Color color) =>
       _base(size: 15, weight: 500, color: color, height: 22 / 15);
+  static TextStyle labelRegular(Color color) =>
+      _base(size: 15, weight: 400, color: color, height: 22 / 15);
   static TextStyle labelStrong(Color color) =>
       _base(size: 15, weight: 600, color: color);
   static TextStyle pill(Color color) =>

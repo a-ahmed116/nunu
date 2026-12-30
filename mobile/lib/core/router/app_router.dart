@@ -10,8 +10,19 @@ import '../../features/settings/domain/app_settings.dart';
 import '../../features/settings/presentation/bloc/settings_cubit.dart';
 import '../../features/settings/presentation/screens/settings_view.dart';
 import '../../features/spike/spike_screen.dart';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import 'route_names.dart';
+
+Widget _roleView(BuildContext context) {
+  return RoleView(
+    onParent: () => context.go(RouteNames.parent),
+    onBaby: () => context.go(RouteNames.baby),
+    onLanguage: () {},
+    onSettings: () => context.push(RouteNames.settings),
+  );
+}
 
 GoRouter createRouter() {
   return GoRouter(
@@ -19,12 +30,7 @@ GoRouter createRouter() {
     routes: [
       GoRoute(
         path: RouteNames.role,
-        builder: (context, state) => RoleView(
-          onParent: () => context.go(RouteNames.parent),
-          onBaby: () => context.go(RouteNames.baby),
-          onLanguage: () {},
-          onSettings: () => context.push(RouteNames.settings),
-        ),
+        builder: (context, state) => _roleView(context),
       ),
       GoRoute(
         path: RouteNames.settings,
@@ -48,9 +54,7 @@ GoRouter createRouter() {
       ),
       GoRoute(
         path: RouteNames.privacy,
-        builder: (context, state) => PrivacyView(
-          onBack: () => context.pop(),
-        ),
+        builder: (context, state) => PrivacyView(onBack: () => context.pop()),
       ),
       GoRoute(
         path: RouteNames.parent,
@@ -77,12 +81,7 @@ GoRouter createRouter() {
         builder: (context, state) => const DiagnosticsScreen(),
       ),
     ],
-    errorBuilder: (context, state) => RoleView(
-      onParent: () => context.go(RouteNames.parent),
-      onBaby: () => context.go(RouteNames.baby),
-      onLanguage: () {},
-      onSettings: () => context.push(RouteNames.settings),
-    ),
+    errorBuilder: (context, state) => _roleView(context),
   );
 }
 
@@ -104,7 +103,10 @@ class PlaceholderScaffold extends StatelessWidget {
           padding: const EdgeInsetsDirectional.all(24),
           child: GestureDetector(
             onLongPress: onTitleLongPress,
-            child: Text(title, style: Theme.of(context).textTheme.headlineMedium),
+            child: Text(
+              title,
+              style: Theme.of(context).textTheme.headlineMedium,
+            ),
           ),
         ),
       ),

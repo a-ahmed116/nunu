@@ -5,7 +5,6 @@ import 'package:nunu/core/l10n/generated/app_localizations.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
-import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/nunu_card.dart';
 import '../../../../core/widgets/nunu_icons.dart';
 import '../../../../core/widgets/screen_bar.dart';
@@ -43,11 +42,7 @@ class SettingsView extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final brightness = Theme.of(context).brightness;
     final locale = Localizations.localeOf(context);
-    final ink = AppColors.ink(brightness);
     final languageValue = _languageSegmentValue(settings.language, locale);
-    final backGlyph = Directionality.of(context) == TextDirection.rtl
-        ? NunuGlyph.arrowRight
-        : NunuGlyph.arrowLeft;
 
     return Material(
       color: AppColors.ground(brightness),
@@ -57,12 +52,12 @@ class SettingsView extends StatelessWidget {
           children: [
             SizedBox(height: MediaQuery.paddingOf(context).top + 5),
             Padding(
-              padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpacing.xl),
+              padding: const EdgeInsetsDirectional.symmetric(
+                horizontal: AppSpacing.xl,
+              ),
               child: ScreenBar(
-                backGlyph: backGlyph,
                 backLabel: l10n.back,
                 title: l10n.settings,
-                titleStyle: AppTextStyles.title(ink).copyWith(height: 48 / 28),
                 onBack: onBack,
               ),
             ),
@@ -70,7 +65,6 @@ class SettingsView extends StatelessWidget {
             SettingsSectionLabel(label: l10n.general),
             const SizedBox(height: 6),
             SettingsGroupedCard(
-              height: 120,
               children: [
                 SettingsInlineRow<LanguageChoice>(
                   icon: NunuGlyph.globe,
@@ -96,9 +90,18 @@ class SettingsView extends StatelessWidget {
                   value: settings.theme,
                   semanticLabel: l10n.theme,
                   items: [
-                    SegmentedItem(value: ThemeChoice.auto, label: l10n.themeAuto),
-                    SegmentedItem(value: ThemeChoice.dark, label: l10n.themeDark),
-                    SegmentedItem(value: ThemeChoice.light, label: l10n.themeLight),
+                    SegmentedItem(
+                      value: ThemeChoice.auto,
+                      label: l10n.themeAuto,
+                    ),
+                    SegmentedItem(
+                      value: ThemeChoice.dark,
+                      label: l10n.themeDark,
+                    ),
+                    SegmentedItem(
+                      value: ThemeChoice.light,
+                      label: l10n.themeLight,
+                    ),
                   ],
                   onChanged: onTheme,
                 ),
@@ -108,7 +111,6 @@ class SettingsView extends StatelessWidget {
             SettingsSectionLabel(label: l10n.alerts),
             const SizedBox(height: 6),
             SettingsGroupedCard(
-              height: 216,
               children: [
                 SettingsStackedSensitivityRow<SensitivityLevel>(
                   icon: NunuGlyph.soundBars,
@@ -133,7 +135,6 @@ class SettingsView extends StatelessWidget {
             SettingsSectionLabel(label: l10n.monitoring),
             const SizedBox(height: 6),
             SettingsGroupedCard(
-              height: 152,
               children: [
                 SettingsSwitchRow(
                   icon: NunuGlyph.moon,
@@ -156,8 +157,13 @@ class SettingsView extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Padding(
-              padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpacing.xl),
-              child: SettingsPrivacyRow(label: l10n.privacy, onPressed: onPrivacy),
+              padding: const EdgeInsetsDirectional.symmetric(
+                horizontal: AppSpacing.xl,
+              ),
+              child: SettingsPrivacyRow(
+                label: l10n.privacy,
+                onPressed: onPrivacy,
+              ),
             ),
             SizedBox(
               height: math.max(MediaQuery.paddingOf(context).bottom, 16),

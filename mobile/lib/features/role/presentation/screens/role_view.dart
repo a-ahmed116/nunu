@@ -6,6 +6,7 @@ import 'package:nunu/core/l10n/generated/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/theme/large_text.dart';
 import '../../../../core/widgets/balanced_text.dart';
 import '../../../../core/widgets/nunu_icons.dart';
 import '../../../../core/widgets/nunu_tap.dart';
@@ -59,16 +60,18 @@ class RoleView extends StatelessWidget {
           final remaining = totalHeight - cardsTop - bottomInset;
           const fixedCardHeight = 284.0;
           final minCard = 120.0 + 72.0 * scale;
-          final largeText = scale > 1.3;
-          final shared = !largeText &&
+          final largeText = context.largeText;
+          final shared =
+              !largeText &&
               (totalHeight < 700 || remaining < fixedCardHeight * 2 + _cardGap);
           var cardHeight = largeText
               ? 0.0
               : shared
-                  ? math.max(minCard, (remaining - _cardGap) / 2)
-                  : fixedCardHeight;
+              ? math.max(minCard, (remaining - _cardGap) / 2)
+              : fixedCardHeight;
           final cardsBlock = cardHeight * 2 + _cardGap;
-          final needsScroll = largeText ||
+          final needsScroll =
+              largeText ||
               totalHeight < 700 ||
               cardsTop + cardsBlock + bottomInset > totalHeight + 0.5;
 
@@ -105,15 +108,16 @@ class RoleView extends StatelessWidget {
           final header = <Widget>[
             SizedBox(height: topInset),
             Padding(
-              padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpacing.xl),
+              padding: const EdgeInsetsDirectional.symmetric(
+                horizontal: AppSpacing.xl,
+              ),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: AppSpacing.minTouch),
+                constraints: const BoxConstraints(
+                  minHeight: AppSpacing.minTouch,
+                ),
                 child: Row(
                   children: [
-                    Text(
-                      l10n.appName,
-                      style: AppTextStyles.wordmark(ink),
-                    ),
+                    Text(l10n.appName, style: AppTextStyles.wordmark(ink)),
                     const Spacer(),
                     _LanguagePill(
                       label: l10n.languageName,
@@ -132,12 +136,16 @@ class RoleView extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Padding(
-              padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpacing.xl),
+              padding: const EdgeInsetsDirectional.symmetric(
+                horizontal: AppSpacing.xl,
+              ),
               child: Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
-                    maxWidth: scale > 1.3 ? constraints.maxWidth - 48 : titleMaxWidth,
+                    maxWidth: context.largeText
+                        ? constraints.maxWidth - 48
+                        : titleMaxWidth,
                     minHeight: 80,
                   ),
                   child: BalancedText(
