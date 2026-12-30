@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/l10n/generated/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/time/time_labels.dart';
 import '../../../../core/widgets/always_dark.dart';
 import '../../../../core/widgets/balanced_text.dart';
@@ -33,7 +34,11 @@ class BabyLiveView extends StatelessWidget {
         : 48.0;
     return AlwaysDark(
       child: Material(
-        color: state.glow ? AppColors.glow : AppColors.black,
+        color: state.lamp
+            ? AppColors.lamp
+            : state.glow
+            ? AppColors.glow
+            : AppColors.black,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           excludeFromSemantics: true,
@@ -41,7 +46,7 @@ class BabyLiveView extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if (!state.glow) ...[
+              if (!state.glow && !state.lamp) ...[
                 VideoSurface(preview: preview),
                 const Align(
                   alignment: Alignment.topCenter,
@@ -94,6 +99,7 @@ class BabyLiveView extends StatelessWidget {
                   connected: l10n.connected,
                   timer: timerLabel(state.timer),
                   watching: l10n.phonesWatching(state.watcherCount),
+                  dark: state.lamp,
                 ),
               ),
               Positioned(
@@ -103,18 +109,22 @@ class BabyLiveView extends StatelessWidget {
                 child: BalancedText(
                   l10n.screenOffHint,
                   textAlign: TextAlign.center,
-                  style: AppTextStyles.secondary(AppColors.white82)
-                      .copyWith(height: 26 / 16),
+                  style: AppTextStyles.secondary(
+                    state.lamp ? AppColors.inkOnCream : AppColors.white82,
+                  ).copyWith(height: 26 / 16),
                 ),
               ),
               Positioned(
                 left: 24,
                 right: 24,
                 bottom: bottom,
-                child: SecondaryButton(
-                  label: l10n.end,
-                  onPressed: onEnd,
-                  overCamera: true,
+                child: Theme(
+                  data: state.lamp ? AppTheme.light() : Theme.of(context),
+                  child: SecondaryButton(
+                    label: l10n.end,
+                    onPressed: onEnd,
+                    overCamera: !state.lamp,
+                  ),
                 ),
               ),
               const EdgeRim(state: EdgeRimState.babyLive),
@@ -131,17 +141,22 @@ class _LiveStatus extends StatelessWidget {
     required this.connected,
     required this.timer,
     required this.watching,
+    required this.dark,
   });
 
   final String connected;
   final String timer;
   final String watching;
+  final bool dark;
 
   @override
   Widget build(BuildContext context) {
-    final connectedStyle = AppTextStyles.status(AppColors.white);
-    final timerStyle = AppTextStyles.timer(AppColors.white);
-    final watchingStyle = AppTextStyles.secondary(AppColors.white86);
+    final ink = dark ? AppColors.inkOnCream : AppColors.white;
+    final connectedStyle = AppTextStyles.status(ink);
+    final timerStyle = AppTextStyles.timer(ink);
+    final watchingStyle = AppTextStyles.secondary(
+      dark ? AppColors.inkOnCream : AppColors.white86,
+    );
     return LayoutBuilder(
       builder: (context, constraints) {
         final fits = _fits(

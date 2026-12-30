@@ -239,6 +239,17 @@ final _pages = <_Page>[
     feed: true,
   ),
   _Page('Live-en', () => _live(_quiet), locale: const Locale('en'), feed: true),
+  _Page(
+    'LiveLight',
+    () => _live(_quiet.copyWith(torch: TorchState.on, torchLevel: 0.4)),
+    feed: true,
+  ),
+  _Page(
+    'LiveLight-en',
+    () => _live(_quiet.copyWith(torch: TorchState.on, torchLevel: 0.4)),
+    locale: const Locale('en'),
+    feed: true,
+  ),
   _Page('Live-200', () => _live(_quiet), textScale: 2, feed: true),
   _Page(
     'LiveLost-en',
@@ -338,6 +349,14 @@ final _pages = <_Page>[
       onTap: () {},
     ),
   ),
+  _Page(
+    'BabyLiveLamp',
+    () => BabyLiveView(
+      state: _babyLive.copyWith(lamp: true),
+      onEnd: () {},
+      onTap: () {},
+    ),
+  ),
   ..._variants(
     'BabyDim',
     () => BabyDimView(state: _babyDim, onShowCamera: () {}),
@@ -346,6 +365,13 @@ final _pages = <_Page>[
     'BabyDimGlow',
     () => BabyDimView(
       state: _babyDim.copyWith(glow: true),
+      onShowCamera: () {},
+    ),
+  ),
+  _Page(
+    'BabyDimLamp',
+    () => BabyDimView(
+      state: _babyDim.copyWith(lamp: true),
       onShowCamera: () {},
     ),
   ),
@@ -703,6 +729,7 @@ const _quiet = LiveState(
   batteryLow: false,
   soundOn: true,
   torch: TorchState.off,
+  torchLevel: null,
   nightOn: true,
   controlsVisible: true,
   unseenEvents: false,

@@ -75,6 +75,7 @@
   "cameraStopped": "توقفت الكاميرا",
   "microphoneStopped": "توقف الميكروفون",
   "videoPaused": "الصورة متوقفة مؤقتًا",
+  "flashStrength": "قوة الفلاش",
   "lastPicture": "آخر صورة {time} · تحقّق من شبكة Wi-Fi",
   "checkBabyPhone": "تحقّق من هاتف الطفل",
   "stopAlarm": "إيقاف الإنذار",

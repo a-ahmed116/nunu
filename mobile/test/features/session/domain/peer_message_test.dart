@@ -28,6 +28,19 @@ void main() {
     expect((parsed! as StatusMessage).paused, isFalse);
   });
 
+  test('torch level outside 0.05 to 1 is rejected', () {
+    expect(parsePeerMessage('{"t":"torch","on":true,"level":0.01}'), isNull);
+    expect(parsePeerMessage('{"t":"torch","on":true,"level":1.2}'), isNull);
+    final parsed = parsePeerMessage('{"t":"torch","on":true}');
+    expect((parsed! as TorchMessage).level, 1);
+    expect(
+      parsePeerMessage(
+        '{"t":"status","battery":0.5,"charging":false,"camera":true,"mic":true,"torch":"on","night":false,"nightAuto":true,"crying":false,"torchLevel":0.01}',
+      ),
+      isNull,
+    );
+  });
+
   test('level round-trips', () {
     const message = PeerMessage.level(v: 0.4);
     expect(parsePeerMessage(message.encode()), message);

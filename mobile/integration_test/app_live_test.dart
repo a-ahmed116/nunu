@@ -53,7 +53,7 @@ void main() {
 
       SessionServer? babyServer;
       final babyMedia = <WebrtcPeerMedia>[];
-      final babyCapture = WebrtcBabyCapture();
+      final babyCapture = WebrtcBabyCapture(MethodChannelNunuNative());
       final baby = BabySessionRepositoryImpl(
         clock: getIt<Clock>(),
         native: MethodChannelNunuNative(),

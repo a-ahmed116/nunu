@@ -1,8 +1,12 @@
 import 'package:flutter_webrtc/flutter_webrtc.dart';
+import 'package:nunu_native/nunu_native.dart';
 
 import 'baby_capture.dart';
 
 class WebrtcBabyCapture implements BabyCapture {
+  WebrtcBabyCapture(this.native);
+
+  final NunuNative native;
   MediaStream? _audioStream;
   MediaStream? _videoStream;
   MediaStream? _sendStream;
@@ -72,12 +76,9 @@ class WebrtcBabyCapture implements BabyCapture {
   }
 
   @override
-  Future<bool> setTorch(bool on) async {
-    final track = _current?.videoTrack;
-    if (track is! MediaStreamTrack) return false;
+  Future<bool> setTorch(bool on, {double level = 1}) async {
     try {
-      await track.setTorch(on);
-      return true;
+      return await native.setTorchLevel(on ? level : 0);
     } catch (_) {
       return false;
     }

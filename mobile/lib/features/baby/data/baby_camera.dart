@@ -5,6 +5,7 @@ import 'package:nunu_native/nunu_native.dart';
 import '../../../core/time/clock.dart';
 import '../../session/data/native_guard.dart';
 import 'baby_capture.dart';
+import 'baby_light.dart';
 
 const Duration torchLimit = Duration(seconds: 60);
 const Duration cameraRetryEvery = Duration(seconds: 5);
@@ -13,15 +14,13 @@ const Duration cameraDeadSlowAfter = Duration(minutes: 1);
 const Duration cameraDeadSlowEvery = Duration(seconds: 60);
 
 class BabyCamera {
-  BabyCamera({
-    required this.clock,
-    required this.capture,
-    required this.native,
-  });
+  BabyCamera({required this.clock, required this.capture, required this.native})
+    : light = BabyLight(capture: capture, native: native);
 
   final Clock clock;
   final BabyCapture capture;
   final NunuNative native;
+  final BabyLight light;
 
   Future<void>? _busy;
   Timer? _check;
@@ -33,6 +32,9 @@ class BabyCamera {
   var micOk = true;
   var torchOn = false;
   var torchAvailable = false;
+  double get torchLevel => light.level;
+  bool get lampOn => light.lampOn;
+  double? get lampBrightness => light.lampLevelNow;
   var paused = false;
   var _stoppedWhilePaused = false;
   var _awaitingPicture = false;
@@ -58,7 +60,7 @@ class BabyCamera {
       _resumeCheck?.cancel();
       _resumeCheck = null;
       _awaitingPicture = false;
-      await capture.setTorch(false);
+      await light.clear();
       _setTorchOn(false);
       await capture.setVideoEnabled(false);
       onChange?.call();
@@ -95,7 +97,8 @@ class BabyCamera {
         await capture.close();
         return;
       }
-      torchAvailable = await capture.hasTorch();
+      await light.prepare();
+      torchAvailable = true;
       if (!_wanted) {
         await capture.close();
         return;
@@ -175,19 +178,19 @@ class BabyCamera {
     }
   }
 
-  Future<void> setTorch(bool on) async {
+  Future<void> setTorch(bool on, {double? level}) async {
     _torchTimer?.cancel();
     _torchTimer = null;
     if (on && _parentsWatching && !paused) {
-      final ok = await capture.setTorch(true);
-      _setTorchOn(ok);
-      if (ok) {
+      await light.set(true, level ?? light.level);
+      _setTorchOn(light.on);
+      if (light.on) {
         _torchTimer = clock.once(torchLimit, () {
           unawaited(setTorch(false));
         });
       }
     } else {
-      await capture.setTorch(false);
+      await light.clear();
       _setTorchOn(false);
     }
     onChange?.call();
@@ -263,7 +266,7 @@ class BabyCamera {
     _torchTimer = null;
     _setTorchOn(false);
     await _enqueue(() async {
-      await capture.setTorch(false);
+      await light.clear();
       await guardNativeVoid(native.stopAnalysis);
       await capture.close();
     });

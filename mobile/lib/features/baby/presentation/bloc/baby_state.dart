@@ -14,5 +14,6 @@ abstract class BabyState with _$BabyState {
     @Default('') String qr,
     @Default(0) int dimX,
     @Default(0) int dimY,
+    @Default(false) bool lamp,
   }) = _BabyState;
 }

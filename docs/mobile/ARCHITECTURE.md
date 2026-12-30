@@ -123,7 +123,7 @@ Baby to parent:
 
 | Message | Fields | When |
 |---|---|---|
-| `status` | `battery` 0..1 or null, `charging` bool, `camera` bool, `mic` bool, `torch` `off`/`on`/`none`, `night` bool, `nightAuto` bool, `crying` bool | every 2 s and on change; also the heartbeat |
+| `status` | `battery` 0..1 or null, `charging` bool, `camera` bool, `mic` bool, `torch` `off`/`on`/`none`, `night` bool, `nightAuto` bool, `crying` bool, `paused` bool default false, `torchLevel` 0.05..1 or null | every 2 s and on change; also the heartbeat. `torch: on` means a light is on. `torchLevel` null means an older baby phone |
 | `level` | `v` 0..1 | 5 times a second |
 | `event` | `id` int, `kind` `cry`/`move`/`wake`, `at` ms since session start, `ms` length or null | on start (`ms` null) and on end of a cry |
 | `end` | none | baby pressed End |
@@ -133,7 +133,7 @@ Parent to baby:
 | Message | Fields |
 |---|---|
 | `settings` | `cry`, `move`: `low`/`medium`/`high`; `autoNight` bool |
-| `torch` | `on` bool |
+| `torch` | `on` bool, `level` 0.05..1 default 1. A level outside that range is dropped |
 | `night` | `on` bool |
 
 `settings` is sent on open and on change. With several parents: sensitivities apply per parent (the baby scores once and compares per parent); `autoNight`, `torch` and `night` are last command wins, and every parent sees the result in `status`.

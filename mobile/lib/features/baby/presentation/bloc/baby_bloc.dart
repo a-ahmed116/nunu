@@ -149,6 +149,7 @@ class BabyBloc extends Bloc<BabyEvent, BabyState> {
         qr: snap.qr,
         dimX: phase == BabyPhase.dim ? _shifts[_shiftStep].$1 : 0,
         dimY: phase == BabyPhase.dim ? _shifts[_shiftStep].$2 : 0,
+        lamp: snap.lamp,
       ),
     );
   }

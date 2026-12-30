@@ -65,8 +65,11 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     );
     camera.onReopened = _relinkParents;
     camera.canReopen = _canReopenDead;
-    camera.onChange = _broadcastStatus;
-    camera.onTorch = night.setTorch;
+    camera.onChange = () {
+      night.setLamp(camera.lampBrightness);
+      night.setTorch(camera.torchOn);
+      _broadcastStatus();
+    };
     night.onChange = () {
       _broadcastStatus();
       emit();
@@ -311,6 +314,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
         nightAuto: _autoNight,
         crying: crying,
         paused: camera.paused,
+        torchLevel: camera.torchLevel,
       );
 
   void _onCommand(BabyParent parent, PeerMessage message) {
@@ -320,7 +324,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
       _autoNight = message.autoNight;
       night.setAutoNight(message.autoNight);
     } else if (message is TorchMessage) {
-      unawaited(_setTorch(message.on));
+      unawaited(_setTorch(message.on, message.level));
     } else if (message is NightMessage) {
       night.setManualNight(message.on);
     }
@@ -383,8 +387,8 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     });
   }
 
-  Future<void> _setTorch(bool on) async {
-    await camera.setTorch(on);
+  Future<void> _setTorch(bool on, double level) async {
+    await camera.setTorch(on, level: level);
     _scene.markChange();
     babyEvents.sceneChange(parents.all);
     _broadcastStatus();
@@ -411,6 +415,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
       glow: night.state.glowOn,
       nightOn: night.state.nightOn,
       torchOn: camera.torchOn,
+      lamp: camera.lampOn,
       port: _port,
       babyId: _babyId,
       qr: _qr,

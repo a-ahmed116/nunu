@@ -24,6 +24,7 @@ sealed class PeerMessage with _$PeerMessage {
     required bool nightAuto,
     required bool crying,
     @Default(false) bool paused,
+    double? torchLevel,
   }) = StatusMessage;
 
   const factory PeerMessage.level({required double v}) = LevelMessage;
@@ -43,7 +44,10 @@ sealed class PeerMessage with _$PeerMessage {
     required bool autoNight,
   }) = SettingsMessage;
 
-  const factory PeerMessage.torch({required bool on}) = TorchMessage;
+  const factory PeerMessage.torch({
+    required bool on,
+    @Default(1.0) double level,
+  }) = TorchMessage;
 
   const factory PeerMessage.night({required bool on}) = NightMessage;
 
@@ -65,8 +69,10 @@ PeerMessage? parsePeerMessage(String text) {
 
 bool _inRange(PeerMessage message) {
   return switch (message) {
-    StatusMessage(:final battery) =>
-      battery == null || (battery >= 0 && battery <= 1),
+    StatusMessage(:final battery, :final torchLevel) =>
+      (battery == null || (battery >= 0 && battery <= 1)) &&
+          (torchLevel == null ||
+              (torchLevel.isFinite && torchLevel >= 0.05 && torchLevel <= 1)),
     LevelMessage(:final v) => v >= 0 && v <= 1,
     EventMessage(:final id, :final at, :final ms) =>
       id >= 0 &&
@@ -75,7 +81,7 @@ bool _inRange(PeerMessage message) {
           (ms == null || (ms >= 0 && ms <= peerEventMaxMs)),
     EndMessage() => true,
     SettingsMessage() => true,
-    TorchMessage() => true,
+    TorchMessage(:final level) => level.isFinite && level >= 0.05 && level <= 1,
     NightMessage() => true,
   };
 }

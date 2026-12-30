@@ -75,6 +75,7 @@
   "cameraStopped": "Camera stopped",
   "microphoneStopped": "Microphone stopped",
   "videoPaused": "Video paused",
+  "flashStrength": "Flash strength",
   "lastPicture": "Last picture {time} · Check the Wi-Fi",
   "@lastPicture": {
     "placeholders": {

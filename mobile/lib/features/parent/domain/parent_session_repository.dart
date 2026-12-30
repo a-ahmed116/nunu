@@ -31,6 +31,7 @@ class ParentSessionSnapshot {
     required this.sessionId,
     required this.remoteStream,
     this.videoPaused = false,
+    this.torchLevel,
   });
 
   final ParentPhase phase;
@@ -51,6 +52,7 @@ class ParentSessionSnapshot {
   final String? sessionId;
   final Object? remoteStream;
   final bool videoPaused;
+  final double? torchLevel;
 
   static const idle = ParentSessionSnapshot(
     phase: ParentPhase.idle,
@@ -71,6 +73,7 @@ class ParentSessionSnapshot {
     sessionId: null,
     remoteStream: null,
     videoPaused: false,
+    torchLevel: null,
   );
 
   bool get connecting => phase == ParentPhase.connecting;
@@ -90,7 +93,7 @@ abstract interface class ParentSessionRepository {
   Future<void> startFind();
   Future<void> stopFind();
   Future<void> connect(NearbyPhone phone);
-  Future<void> setTorch(bool on);
+  Future<void> setTorch(bool on, [double level = 1]);
   Future<void> setNight(bool on);
   Future<void> setSound(bool on);
   Future<void> applySettings();

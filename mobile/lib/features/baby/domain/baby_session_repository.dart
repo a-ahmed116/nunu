@@ -8,6 +8,7 @@ class BabySessionSnapshot {
     required this.glow,
     required this.nightOn,
     required this.torchOn,
+    this.lamp = false,
     required this.port,
     required this.babyId,
     required this.qr,
@@ -20,6 +21,7 @@ class BabySessionSnapshot {
   final bool glow;
   final bool nightOn;
   final bool torchOn;
+  final bool lamp;
   final int port;
   final String babyId;
   final String qr;
@@ -32,6 +34,7 @@ class BabySessionSnapshot {
     glow: false,
     nightOn: false,
     torchOn: false,
+    lamp: false,
     port: 0,
     babyId: '',
     qr: '',

@@ -27,6 +27,7 @@ abstract final class AppColors {
   static const Color redLight = Color(0xFFC4362C);
   static const Color movement = Color(0xFFBDB7AC);
   static const Color glow = Color(0xFF5A0A00);
+  static const Color lamp = Color(0xFFFFE2B8);
   static const Color cream = Color(0xFFF4EFE6);
   static const Color inkOnCream = Color(0xFF0B1210);
   static const Color black = Color(0xFF000000);

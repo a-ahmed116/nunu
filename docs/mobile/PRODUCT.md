@@ -75,7 +75,7 @@ Pictures are in `design/screens/`. Every name below is a file there.
 - Hidden state: the quiet rim hides too. If crying starts, only the amber rim returns. If a fault starts, everything returns with the alarm.
 - Controls, from the start edge: sound, flash, night mode. **[owner]** There is no floating window button; the window opens by itself.
   - Sound: mutes and unmutes the baby. Alerts and the siren still sound while muted.
-  - **[owner]** Flash is a main button. It turns the baby phone's torch on or off and switches itself off after 60 s. No torch: the button is shown at 40% and disabled.
+  - **[owner]** Flash is a main button. It turns the baby phone's light on or off and switches itself off after 60 s. The first use is 0.1. While the light is on, a swipe bar above the buttons sets the strength from weak to full; the last strength is remembered until the session ends. A phone that cannot change the flash strength uses the screen as a warm lamp below 0.8 and the full flash from 0.8. A phone without a flash uses the screen for the whole bar. An older baby phone that sends no strength shows no bar.
   - **[owner]** Night mode is one toggle. No brightness control exists anywhere. See Night mode.
 - The handle (tap or swipe up) opens the night sheet: loudness ribbon, events with time, kind and length, and a Settings row. An amber dot sits by the handle while there are events the parent has not seen.
 - Close asks for confirmation (LiveEnd). Android back does the same. "End" ends the session on this phone and returns to `/`.

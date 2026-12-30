@@ -92,6 +92,7 @@ class ParentSessionRepositoryImpl implements ParentSessionRepository {
   double? _battery;
   var _charging = false;
   var _torch = TorchState.none;
+  double? _torchLevel;
   var _nightOn = false;
   var _nightAuto = true;
   var _soundOn = true;
@@ -146,6 +147,7 @@ class ParentSessionRepositoryImpl implements ParentSessionRepository {
     _battery = null;
     _charging = false;
     _torch = TorchState.none;
+    _torchLevel = null;
     _nightOn = false;
     _nightAuto = true;
     _videoPaused = false;
@@ -176,8 +178,8 @@ class ParentSessionRepositoryImpl implements ParentSessionRepository {
   }
 
   @override
-  Future<void> setTorch(bool on) async {
-    await _send(PeerMessage.torch(on: on));
+  Future<void> setTorch(bool on, [double level = 1]) async {
+    await _send(PeerMessage.torch(on: on, level: level));
   }
 
   @override
@@ -305,6 +307,7 @@ class ParentSessionRepositoryImpl implements ParentSessionRepository {
       _battery = message.battery;
       _charging = message.charging;
       _torch = message.torch;
+      _torchLevel = message.torchLevel;
       _nightOn = message.night;
       _nightAuto = message.nightAuto;
       _videoPaused = message.paused;
@@ -383,6 +386,7 @@ class ParentSessionRepositoryImpl implements ParentSessionRepository {
       sessionId: connection.sessionId,
       remoteStream: connection.media?.remoteStream,
       videoPaused: _videoPaused,
+      torchLevel: _torchLevel,
     );
     if (!_snapshots.isClosed) _snapshots.add(_snapshot);
   }

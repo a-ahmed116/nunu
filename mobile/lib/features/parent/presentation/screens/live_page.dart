@@ -102,8 +102,7 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
       LiveStatus.crying => PipRim.crying,
       LiveStatus.lost ||
       LiveStatus.cameraStopped ||
-      LiveStatus.microphoneStopped =>
-        PipRim.lost,
+      LiveStatus.microphoneStopped => PipRim.lost,
       _ => PipRim.quiet,
     };
     try {
@@ -229,6 +228,8 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
                           _bloc.add(const LiveEvent.pictureTapped()),
                       onSound: () => _bloc.add(const LiveEvent.soundToggled()),
                       onFlash: () => _bloc.add(const LiveEvent.flashToggled()),
+                      onFlashLevel: (level) =>
+                          _bloc.add(LiveEvent.flashLevel(level)),
                       onNight: () => _bloc.add(const LiveEvent.nightToggled()),
                       onSheet: () => _bloc.add(const LiveEvent.sheetOpened()),
                       onClose: () => _bloc.add(const LiveEvent.endPressed()),

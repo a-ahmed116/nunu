@@ -190,10 +190,16 @@ class LiveCloseButton extends StatelessWidget {
 }
 
 class LiveHandle extends StatelessWidget {
-  const LiveHandle({super.key, required this.unseen, required this.onOpen});
+  const LiveHandle({
+    super.key,
+    required this.unseen,
+    required this.onOpen,
+    this.raised = false,
+  });
 
   final bool unseen;
   final VoidCallback onOpen;
+  final bool raised;
 
   @override
   Widget build(BuildContext context) {
@@ -202,7 +208,9 @@ class LiveHandle extends StatelessWidget {
     return Positioned(
       left: 0,
       right: 0,
-      bottom: centreFromBottom - 24 + (bottomPad - 34),
+      bottom: raised
+          ? bottomPad + 78 + 12 + 48 + 12
+          : centreFromBottom - 24 + (bottomPad - 34),
       height: 48,
       child: Center(
         child: GestureDetector(

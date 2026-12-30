@@ -9,11 +9,17 @@ import 'baby_camera.dart';
 const dimBrightness = 0.0;
 const glowBrightness = 0.35;
 
-typedef NightWish = ({bool night, bool glow, bool dimmed});
+typedef NightWish = ({bool night, bool glow, bool dimmed, double? lamp});
 
-const NightWish nightIdle = (night: false, glow: false, dimmed: false);
+const NightWish nightIdle = (
+  night: false,
+  glow: false,
+  dimmed: false,
+  lamp: null,
+);
 
 double? screenBrightness(NightWish wish) {
+  if (wish.lamp != null) return wish.lamp;
   if (wish.glow) return glowBrightness;
   if (wish.dimmed) return dimBrightness;
   return null;
@@ -58,7 +64,22 @@ class NightControl {
   void setTorch(bool on) => decider.setTorch(on);
 
   void setDimmed(bool dimmed) {
-    _wish = (night: _wish.night, glow: _wish.glow, dimmed: dimmed);
+    _wish = (
+      night: _wish.night,
+      glow: _wish.glow,
+      dimmed: dimmed,
+      lamp: _wish.lamp,
+    );
+    _queue();
+  }
+
+  void setLamp(double? lamp) {
+    _wish = (
+      night: _wish.night,
+      glow: _wish.glow,
+      dimmed: _wish.dimmed,
+      lamp: lamp,
+    );
     _queue();
   }
 
@@ -73,6 +94,7 @@ class NightControl {
       night: decider.state.nightOn,
       glow: decider.state.glowOn,
       dimmed: _wish.dimmed,
+      lamp: _wish.lamp,
     );
     if (_applying) return;
     if (_wish == _applied) {
@@ -103,6 +125,7 @@ class NightControl {
           night: decider.state.nightOn,
           glow: decider.state.glowOn,
           dimmed: _wish.dimmed,
+          lamp: _wish.lamp,
         );
       }
     } finally {

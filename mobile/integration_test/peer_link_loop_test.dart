@@ -35,7 +35,7 @@ void main() {
     const clock = SystemClock();
     final nativeBaby = MethodChannelNunuNative();
     final nativeParent = MethodChannelNunuNative();
-    final capture = WebrtcBabyCapture();
+    final capture = WebrtcBabyCapture(nativeBaby);
     final babyDiscovery = DiscoveryRepositoryImpl();
     final parentDiscovery = DiscoveryRepositoryImpl();
     SessionServer? server;
