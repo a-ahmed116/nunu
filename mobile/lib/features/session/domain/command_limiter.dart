@@ -6,12 +6,12 @@ class CommandLimiter {
   CommandLimiter(this.clock);
 
   final Clock clock;
-  final List<DateTime> _stamps = [];
+  final List<Duration> _stamps = [];
 
   bool allow() {
-    final now = clock.now();
+    final now = clock.uptime();
     _stamps.removeWhere(
-      (stamp) => now.difference(stamp) >= const Duration(seconds: 1),
+      (stamp) => now - stamp >= const Duration(seconds: 1),
     );
     if (_stamps.length >= commandLimitPerSecond) return false;
     _stamps.add(now);

@@ -6,11 +6,15 @@ class FakeClock implements Clock {
   FakeClock([DateTime? start]) : _now = start ?? DateTime.utc(2026, 1, 1);
 
   DateTime _now;
+  Duration _uptime = Duration.zero;
   int _nextId = 0;
   final List<_FakeJob> _jobs = [];
 
   @override
   DateTime now() => _now;
+
+  @override
+  Duration uptime() => _uptime;
 
   @override
   Timer once(Duration delay, void Function() callback) {
@@ -23,7 +27,7 @@ class FakeClock implements Clock {
   }
 
   void elapse(Duration duration) {
-    final end = _now.add(duration);
+    final end = _uptime + duration;
     while (true) {
       _jobs.removeWhere((job) => job.cancelled);
       _jobs.sort((a, b) {
@@ -31,19 +35,27 @@ class FakeClock implements Clock {
         if (byTime != 0) return byTime;
         return a.id.compareTo(b.id);
       });
-      if (_jobs.isEmpty || _jobs.first.at.isAfter(end)) break;
+      if (_jobs.isEmpty || _jobs.first.at > end) break;
       final job = _jobs.first;
-      _now = job.at;
+      final step = job.at - _uptime;
+      _uptime = job.at;
+      _now = _now.add(step);
       if (job.period == null) {
         job.cancelled = true;
         _jobs.remove(job);
       } else {
-        job.at = job.at.add(job.period!);
+        job.at = job.at + job.period!;
       }
       job.timer.markTick();
       job.callback();
     }
-    _now = end;
+    final rest = end - _uptime;
+    _uptime = end;
+    _now = _now.add(rest);
+  }
+
+  void jumpWall(Duration duration) {
+    _now = _now.add(duration);
   }
 
   Timer _add(Duration delay, Duration? period, void Function() callback) {
@@ -57,7 +69,7 @@ class FakeClock implements Clock {
     _jobs.add(
       _FakeJob(
         id: id,
-        at: _now.add(delay),
+        at: _uptime + delay,
         period: period,
         callback: callback,
         timer: timer,
@@ -77,7 +89,7 @@ class _FakeJob {
   });
 
   final int id;
-  DateTime at;
+  Duration at;
   final Duration? period;
   final void Function() callback;
   final _FakeTimer timer;

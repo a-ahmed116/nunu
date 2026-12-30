@@ -49,4 +49,43 @@ void main() {
     expect(dog.snapshot.faults, isEmpty);
     expect(dog.snapshot.sirenNeeded, isFalse);
   });
+
+  test('connecting for 10 s does not raise the siren', () {
+    final clock = FakeClock();
+    final dog = Watchdog(clock);
+    dog.start();
+    dog.setLink(LinkState.connecting);
+    clock.elapse(const Duration(seconds: 10));
+    dog.tick();
+    expect(dog.snapshot, WatchdogSnapshot.idle);
+  });
+
+  test('wall clock jumps do not change the silence limit', () {
+    final clock = FakeClock();
+    final dog = _setup(clock);
+    dog.receiveStatus([]);
+    clock.jumpWall(const Duration(hours: -1));
+    clock.elapse(const Duration(seconds: 9));
+    dog.tick();
+    expect(dog.snapshot, WatchdogSnapshot.idle);
+    clock.elapse(const Duration(seconds: 1));
+    dog.tick();
+    expect(
+      dog.snapshot,
+      const WatchdogSnapshot(faults: [FaultKind.lost], sirenNeeded: true),
+    );
+
+    final clockForward = FakeClock();
+    final dogForward = _setup(clockForward);
+    dogForward.receiveStatus([]);
+    clockForward.jumpWall(const Duration(hours: 1));
+    dogForward.tick();
+    expect(dogForward.snapshot, WatchdogSnapshot.idle);
+    clockForward.elapse(const Duration(seconds: 10));
+    dogForward.tick();
+    expect(
+      dogForward.snapshot,
+      const WatchdogSnapshot(faults: [FaultKind.lost], sirenNeeded: true),
+    );
+  });
 }

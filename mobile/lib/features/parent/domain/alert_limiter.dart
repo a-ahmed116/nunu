@@ -7,12 +7,12 @@ class AlertLimiter {
   AlertLimiter(this.clock);
 
   final Clock clock;
-  final Map<EventKind, DateTime> _lastAt = {};
+  final Map<EventKind, Duration> _lastAt = {};
 
   bool allow(EventKind kind) {
-    final now = clock.now();
+    final now = clock.uptime();
     final last = _lastAt[kind];
-    if (last != null && now.difference(last) < alertLimitWindow) {
+    if (last != null && now - last < alertLimitWindow) {
       return false;
     }
     _lastAt[kind] = now;

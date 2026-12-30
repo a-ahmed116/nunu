@@ -7,13 +7,13 @@ class ConnectionTimer {
   final Clock clock;
   var _everLive = false;
   var _running = false;
-  DateTime? _runningSince;
+  Duration? _runningSince;
   Duration _accumulated = Duration.zero;
 
   Duration get elapsed {
     if (!_everLive) return Duration.zero;
     if (!_running || _runningSince == null) return _accumulated;
-    return _accumulated + clock.now().difference(_runningSince!);
+    return _accumulated + (clock.uptime() - _runningSince!);
   }
 
   void onLink(LinkState state) {
@@ -24,12 +24,12 @@ class ConnectionTimer {
         if (!_everLive) _everLive = true;
         if (!_running) {
           _running = true;
-          _runningSince = clock.now();
+          _runningSince = clock.uptime();
         }
       case LinkState.reconnecting:
         if (_everLive && !_running) {
           _running = true;
-          _runningSince = clock.now();
+          _runningSince = clock.uptime();
         }
       case LinkState.lost:
         _freeze();
@@ -45,7 +45,7 @@ class ConnectionTimer {
 
   void _freeze() {
     if (!_running || _runningSince == null) return;
-    _accumulated += clock.now().difference(_runningSince!);
+    _accumulated += clock.uptime() - _runningSince!;
     _running = false;
     _runningSince = null;
   }

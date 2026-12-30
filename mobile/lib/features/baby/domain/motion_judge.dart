@@ -1,5 +1,6 @@
 import '../../../core/time/clock.dart';
 import '../../session/domain/sensitivity_level.dart';
+import 'scene_quiet.dart';
 
 const Map<SensitivityLevel, double> motionShareThresholds = {
   SensitivityLevel.low: 0.08,
@@ -7,14 +8,16 @@ const Map<SensitivityLevel, double> motionShareThresholds = {
   SensitivityLevel.high: 0.02,
 };
 
-const Duration motionIgnoreAfterChange = Duration(seconds: 3);
-
 class MotionJudge {
-  MotionJudge({required this.clock, required this.sensitivity});
+  MotionJudge({
+    required this.clock,
+    required this.sensitivity,
+    SceneQuiet? scene,
+  }) : scene = scene ?? SceneQuiet(clock);
 
   final Clock clock;
   SensitivityLevel sensitivity;
-  DateTime? _ignoredUntil;
+  final SceneQuiet scene;
   double? _prevShare;
   var _moving = false;
 
@@ -23,14 +26,13 @@ class MotionJudge {
   double get threshold => motionShareThresholds[sensitivity]!;
 
   void onSceneChange() {
-    _ignoredUntil = clock.now().add(motionIgnoreAfterChange);
+    scene.markChange();
     _prevShare = null;
     _moving = false;
   }
 
   void addShare(double share) {
-    final now = clock.now();
-    if (_ignoredUntil != null && now.isBefore(_ignoredUntil!)) {
+    if (scene.ignoring) {
       _prevShare = null;
       _moving = false;
       return;

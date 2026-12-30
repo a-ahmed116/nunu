@@ -47,7 +47,7 @@ class PeerLink {
   bool _offering = false;
   bool _socketOpen = true;
   bool _offerOpen = false;
-  DateTime? _offerOpenedAt;
+  Duration? _offerOpenedAt;
   String? _pendingOffer;
   bool _handlingOffer = false;
   int _gatherGeneration = 0;
@@ -204,7 +204,7 @@ class PeerLink {
     if (restart &&
         _offerOpen &&
         _offerOpenedAt != null &&
-        clock.now().difference(_offerOpenedAt!) < peerOfferHold) {
+        clock.uptime() - _offerOpenedAt! < peerOfferHold) {
       return;
     }
     _offering = true;
@@ -216,7 +216,7 @@ class PeerLink {
       final local = await media.readLocalSdp();
       if (_closed || local == null) return;
       _offerOpen = true;
-      _offerOpenedAt = clock.now();
+      _offerOpenedAt = clock.uptime();
       onOffer?.call(local, restart);
     } catch (_) {
     } finally {

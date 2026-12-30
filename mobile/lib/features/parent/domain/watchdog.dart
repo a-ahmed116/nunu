@@ -55,19 +55,21 @@ class Watchdog {
   final Set<void Function(WatchdogSnapshot)> _listeners = {};
   Timer? _timer;
   var _running = false;
-  DateTime? _lastStatusAt;
-  DateTime? _notLiveSince;
+  var _watching = false;
+  Duration? _lastStatusAt;
+  Duration? _notLiveSince;
   final Set<FaultKind> _reported = {};
   Set<FaultKind> _active = {};
   var _sirenNeeded = false;
   WatchdogSnapshot _snapshot = WatchdogSnapshot.idle;
+  LinkState _link = LinkState.connecting;
 
   void start() {
     if (_running) return;
     _running = true;
-    final now = clock.now();
-    _lastStatusAt = now;
-    _notLiveSince = now;
+    _watching = false;
+    _lastStatusAt = null;
+    _notLiveSince = null;
     _link = LinkState.connecting;
     _reported.clear();
     _active = {};
@@ -79,6 +81,7 @@ class Watchdog {
   void stop() {
     final wasActive = _snapshot != WatchdogSnapshot.idle;
     _running = false;
+    _watching = false;
     _timer?.cancel();
     _timer = null;
     _reported.clear();
@@ -88,22 +91,22 @@ class Watchdog {
     if (wasActive) _notify(WatchdogSnapshot.idle);
   }
 
-  LinkState _link = LinkState.connecting;
-
   void setLink(LinkState state) {
     if (!_running) return;
     _link = state;
     if (state == LinkState.live) {
+      _watching = true;
+      _lastStatusAt ??= clock.uptime();
       _notLiveSince = null;
-    } else {
-      _notLiveSince ??= clock.now();
+    } else if (_watching) {
+      _notLiveSince ??= clock.uptime();
     }
     tick();
   }
 
   void receiveStatus(Iterable<FaultKind> faults) {
     if (!_running) return;
-    _lastStatusAt = clock.now();
+    _lastStatusAt = clock.uptime();
     _reported
       ..clear()
       ..addAll(faults);
@@ -124,7 +127,7 @@ class Watchdog {
 
   void tick() {
     if (!_running) return;
-    final now = clock.now();
+    final now = clock.uptime();
     final next = <FaultKind>{..._reported};
     if (_isLost(now)) next.add(FaultKind.lost);
     for (final kind in next) {
@@ -147,10 +150,13 @@ class Watchdog {
     return () => _listeners.remove(listener);
   }
 
-  bool _isLost(DateTime now) {
-    final silent = now.difference(_lastStatusAt!) >= silenceLimit;
+  bool _isLost(Duration now) {
+    if (!_watching) return false;
+    final last = _lastStatusAt;
+    final silent = last != null && now - last >= silenceLimit;
+    final notLive = _notLiveSince;
     final linkLost = _link == LinkState.lost ||
-        (_notLiveSince != null && now.difference(_notLiveSince!) >= linkLimit);
+        (notLive != null && now - notLive >= linkLimit);
     return silent || linkLost;
   }
 

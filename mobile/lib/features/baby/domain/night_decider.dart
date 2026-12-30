@@ -34,12 +34,12 @@ class NightDecider {
   var _manualNight = false;
   var _hasManual = false;
   var _torchOn = false;
-  DateTime? _darkSince;
-  DateTime? _lightSince;
-  DateTime? _glowOnSince;
-  DateTime? _glowOffSince;
-  bool? _prevRoomDark;
-  bool? _prevRoomLight;
+  var _manualRoomDark = false;
+  var _manualRoomLight = false;
+  Duration? _darkSince;
+  Duration? _lightSince;
+  Duration? _glowOnSince;
+  Duration? _glowOffSince;
 
   NightDeciderState get state => NightDeciderState(
         nightOn: _nightOn,
@@ -65,6 +65,8 @@ class NightDecider {
     _hasManual = true;
     _manualNight = on;
     _nightOn = on;
+    _manualRoomDark = _roomDark;
+    _manualRoomLight = _roomLight;
     if (!on) {
       _glowOn = false;
       _glowOnSince = null;
@@ -73,7 +75,7 @@ class NightDecider {
   }
 
   void onLuma(int mean) {
-    final now = clock.now();
+    final now = clock.uptime();
     _updateRoom(mean, now);
     _applyManualRelease();
     if (_hasManual) {
@@ -90,10 +92,10 @@ class NightDecider {
     _updateGlow(mean, now);
   }
 
-  void _updateRoom(int mean, DateTime now) {
+  void _updateRoom(int mean, Duration now) {
     if (mean < nightDarkMean) {
       _darkSince ??= now;
-      if (now.difference(_darkSince!) >= nightDarkHold) {
+      if (now - _darkSince! >= nightDarkHold) {
         _roomDark = true;
         _roomLight = false;
         _lightSince = null;
@@ -103,7 +105,7 @@ class NightDecider {
     }
     if (!_torchOn && mean > nightLightMean) {
       _lightSince ??= now;
-      if (now.difference(_lightSince!) >= nightLightHold) {
+      if (now - _lightSince! >= nightLightHold) {
         _roomLight = true;
         _roomDark = false;
         _darkSince = null;
@@ -115,17 +117,12 @@ class NightDecider {
 
   void _applyManualRelease() {
     if (!_hasManual) return;
-    if (_prevRoomDark != null && _prevRoomDark != _roomDark) {
+    if (_roomDark != _manualRoomDark || _roomLight != _manualRoomLight) {
       _hasManual = false;
     }
-    if (_prevRoomLight != null && _prevRoomLight != _roomLight) {
-      _hasManual = false;
-    }
-    _prevRoomDark = _roomDark;
-    _prevRoomLight = _roomLight;
   }
 
-  void _updateGlow(int mean, DateTime now) {
+  void _updateGlow(int mean, Duration now) {
     if (!_nightOn || _torchOn) {
       _glowOn = false;
       _glowOnSince = null;
@@ -135,7 +132,7 @@ class NightDecider {
     if (_glowOn) {
       if (mean > nightGlowOffMean) {
         _glowOffSince ??= now;
-        if (now.difference(_glowOffSince!) >= nightGlowHold) {
+        if (now - _glowOffSince! >= nightGlowHold) {
           _glowOn = false;
           _glowOffSince = null;
         }
@@ -146,7 +143,7 @@ class NightDecider {
     }
     if (mean < nightGlowOnMean) {
       _glowOnSince ??= now;
-      if (now.difference(_glowOnSince!) >= nightGlowHold) {
+      if (now - _glowOnSince! >= nightGlowHold) {
         _glowOn = true;
         _glowOnSince = null;
       }
@@ -154,5 +151,4 @@ class NightDecider {
       _glowOnSince = null;
     }
   }
-
 }

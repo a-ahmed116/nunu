@@ -51,4 +51,32 @@ void main() {
     }
     expect(judge.crying, isFalse);
   });
+
+  test('one high score does not start a cry', () {
+    final clock = FakeClock();
+    final judge = CryJudge(
+      clock: clock,
+      platform: CryPlatform.android,
+      sensitivity: SensitivityLevel.medium,
+    );
+    judge.addScore(0.9);
+    expect(judge.crying, isFalse);
+  });
+
+  test('no score for 5 s ends a cry', () {
+    final clock = FakeClock();
+    final judge = CryJudge(
+      clock: clock,
+      platform: CryPlatform.android,
+      sensitivity: SensitivityLevel.medium,
+    );
+    for (var i = 0; i < 15; i++) {
+      judge.addScore(0.5);
+      clock.elapse(const Duration(milliseconds: 200));
+    }
+    expect(judge.crying, isTrue);
+    clock.elapse(const Duration(seconds: 5));
+    judge.tick();
+    expect(judge.crying, isFalse);
+  });
 }

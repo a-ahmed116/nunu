@@ -17,6 +17,8 @@ const Map<CryPlatform, Map<SensitivityLevel, double>> cryScoreThresholds = {
 };
 
 const Duration cryMeanWindow = Duration(seconds: 3);
+const Duration cryStartCover = Duration(milliseconds: 2500);
+const int cryStartMinSamples = 3;
 const Duration cryEndBelow = Duration(seconds: 5);
 
 class CryJudge {
@@ -31,17 +33,33 @@ class CryJudge {
   SensitivityLevel sensitivity;
   final List<_TimedScore> _samples = [];
   var _crying = false;
-  DateTime? _belowSince;
+  Duration? _belowSince;
+  Duration? _lastScoreAt;
 
   bool get crying => _crying;
 
-  double get threshold =>
-      cryScoreThresholds[platform]![sensitivity]!;
+  double get threshold => cryScoreThresholds[platform]![sensitivity]!;
 
   void addScore(double score) {
-    final now = clock.now();
+    final now = clock.uptime();
+    _lastScoreAt = now;
     _samples.add(_TimedScore(at: now, score: score));
     _trim(now);
+    _evaluate(now);
+  }
+
+  void tick() {
+    final now = clock.uptime();
+    final last = _lastScoreAt;
+    if (_crying && last != null && now - last >= cryEndBelow) {
+      _crying = false;
+      _belowSince = null;
+      return;
+    }
+    _evaluate(now);
+  }
+
+  void _evaluate(Duration now) {
     if (_crying) {
       _checkEnd(now);
     } else {
@@ -49,19 +67,20 @@ class CryJudge {
     }
   }
 
-  void _checkStart(DateTime now) {
-    final mean = _meanSince(now.subtract(cryMeanWindow), now);
+  void _checkStart(Duration now) {
+    if (!_coversStart(now)) return;
+    final mean = _meanSince(now - cryMeanWindow, now);
     if (mean != null && mean >= threshold) {
       _crying = true;
       _belowSince = null;
     }
   }
 
-  void _checkEnd(DateTime now) {
-    final mean = _meanSince(now.subtract(cryMeanWindow), now);
+  void _checkEnd(Duration now) {
+    final mean = _meanSince(now - cryMeanWindow, now);
     if (mean != null && mean < threshold) {
       _belowSince ??= now;
-      if (now.difference(_belowSince!) >= cryEndBelow) {
+      if (now - _belowSince! >= cryEndBelow) {
         _crying = false;
         _belowSince = null;
       }
@@ -70,12 +89,19 @@ class CryJudge {
     }
   }
 
-  double? _meanSince(DateTime from, DateTime to) {
+  bool _coversStart(Duration now) {
+    final from = now - cryMeanWindow;
+    final inWindow = _samples.where((sample) => sample.at >= from).toList();
+    if (inWindow.length < cryStartMinSamples) return false;
+    return inWindow.last.at - inWindow.first.at >= cryStartCover;
+  }
+
+  double? _meanSince(Duration from, Duration to) {
     var sum = 0.0;
     var count = 0;
     for (final sample in _samples) {
-      if (sample.at.isBefore(from)) continue;
-      if (sample.at.isAfter(to)) continue;
+      if (sample.at < from) continue;
+      if (sample.at > to) continue;
       sum += sample.score;
       count += 1;
     }
@@ -83,15 +109,15 @@ class CryJudge {
     return sum / count;
   }
 
-  void _trim(DateTime now) {
-    final keepFrom = now.subtract(cryEndBelow + cryMeanWindow);
-    _samples.removeWhere((sample) => sample.at.isBefore(keepFrom));
+  void _trim(Duration now) {
+    final keepFrom = now - cryEndBelow - cryMeanWindow;
+    _samples.removeWhere((sample) => sample.at < keepFrom);
   }
 }
 
 class _TimedScore {
   const _TimedScore({required this.at, required this.score});
 
-  final DateTime at;
+  final Duration at;
   final double score;
 }
