@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -19,6 +20,7 @@ class RoundIconButton extends StatelessWidget {
     this.iconSize,
     this.style = RoundIconStyle.outline,
     this.enabled = true,
+    this.sortKey,
   });
 
   final NunuGlyph glyph;
@@ -28,6 +30,7 @@ class RoundIconButton extends StatelessWidget {
   final double? iconSize;
   final RoundIconStyle style;
   final bool enabled;
+  final SemanticsSortKey? sortKey;
 
   @override
   Widget build(BuildContext context) {
@@ -40,6 +43,7 @@ class RoundIconButton extends StatelessWidget {
       label: semanticLabel,
       onPressed: onPressed,
       enabled: enabled,
+      sortKey: sortKey,
       child: SizedBox(
         width: hit,
         height: hit,

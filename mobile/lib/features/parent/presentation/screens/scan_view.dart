@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../../../../core/l10n/generated/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -61,21 +62,24 @@ class ScanView extends StatelessWidget {
               final areaTop = backBottom + 8;
               final areaBottom = titleTop - 16;
               side = math.min(designSide, math.max(0, areaBottom - areaTop));
-              frameTop = areaTop + math.max(0, (areaBottom - areaTop - side) / 2);
+              frameTop =
+                  areaTop + math.max(0, (areaBottom - areaTop - side) / 2);
             }
             return Stack(
               fit: StackFit.expand,
               children: [
                 VideoSurface(preview: preview),
-                CustomPaint(
-                  painter: _ScanFramePainter(
-                    frame: Rect.fromCenter(
-                      center: Offset(
-                        constraints.maxWidth / 2,
-                        frameTop + side / 2,
+                ExcludeSemantics(
+                  child: CustomPaint(
+                    painter: _ScanFramePainter(
+                      frame: Rect.fromCenter(
+                        center: Offset(
+                          constraints.maxWidth / 2,
+                          frameTop + side / 2,
+                        ),
+                        width: side,
+                        height: side,
                       ),
-                      width: side,
-                      height: side,
                     ),
                   ),
                 ),
@@ -87,6 +91,7 @@ class ScanView extends StatelessWidget {
                     semanticLabel: l10n.back,
                     onPressed: onBack,
                     style: RoundIconStyle.camera,
+                    sortKey: const OrdinalSortKey(0),
                   ),
                 ),
                 PositionedDirectional(
@@ -94,13 +99,16 @@ class ScanView extends StatelessWidget {
                   end: 40,
                   top: titleTop,
                   bottom: bottom,
-                  child: SingleChildScrollView(
-                    child: withDisplayTextScale(
-                      context,
-                      BalancedText(
-                        title,
-                        textAlign: TextAlign.center,
-                        style: titleStyle,
+                  child: Semantics(
+                    sortKey: const OrdinalSortKey(1),
+                    child: SingleChildScrollView(
+                      child: withDisplayTextScale(
+                        context,
+                        BalancedText(
+                          title,
+                          textAlign: TextAlign.center,
+                          style: titleStyle,
+                        ),
                       ),
                     ),
                   ),

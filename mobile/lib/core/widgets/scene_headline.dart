@@ -16,6 +16,7 @@ class SceneHeadline extends StatelessWidget {
     this.imageOpacity = 1,
     this.titleDirection,
     this.overlay,
+    this.announce = false,
   });
 
   final ImageProvider image;
@@ -24,6 +25,7 @@ class SceneHeadline extends StatelessWidget {
   final double imageOpacity;
   final TextDirection? titleDirection;
   final Widget? overlay;
+  final bool announce;
 
   @override
   Widget build(BuildContext context) {
@@ -34,72 +36,81 @@ class SceneHeadline extends StatelessWidget {
             children: [
               Flexible(
                 fit: FlexFit.loose,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: SizedBox(
-                    width: 300,
-                    height: 263,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      clipBehavior: Clip.none,
-                      children: [
-                        Opacity(
-                          opacity: imageOpacity,
-                          child: Image(image: image, fit: BoxFit.contain),
-                        ),
-                        Align(
-                          alignment: Alignment.topCenter,
-                          child: SizedBox(
-                            height: 40,
-                            width: 300,
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [
-                                    AppColors.groundDark,
-                                    AppColors.groundDark.withValues(alpha: 0),
-                                  ],
+                child: ExcludeSemantics(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: SizedBox(
+                      width: 300,
+                      height: 263,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        clipBehavior: Clip.none,
+                        children: [
+                          Opacity(
+                            opacity: imageOpacity,
+                            child: Image(image: image, fit: BoxFit.contain),
+                          ),
+                          Align(
+                            alignment: Alignment.topCenter,
+                            child: SizedBox(
+                              height: 40,
+                              width: 300,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      AppColors.groundDark,
+                                      AppColors.groundDark.withValues(alpha: 0),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                        ?overlay,
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 27),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 44),
-                  child: withDisplayTextScale(
-                    context,
-                    Directionality(
-                      textDirection:
-                          titleDirection ?? Directionality.of(context),
-                      child: BalancedText(
-                        title,
-                        textAlign: TextAlign.center,
-                        style: AppTextStyles.display(AppColors.inkDark),
+                          ?overlay,
+                        ],
                       ),
                     ),
                   ),
                 ),
               ),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 310),
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 3),
-                  child: BalancedText(
-                    isolateLatin(subtitle),
-                    textAlign: TextAlign.center,
-                    style: AppTextStyles.secondary(AppColors.softDark),
-                  ),
+              const SizedBox(height: 27),
+              Semantics(
+                liveRegion: announce,
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 44),
+                        child: withDisplayTextScale(
+                          context,
+                          Directionality(
+                            textDirection:
+                                titleDirection ?? Directionality.of(context),
+                            child: BalancedText(
+                              title,
+                              textAlign: TextAlign.center,
+                              style: AppTextStyles.display(AppColors.inkDark),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 310),
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 3),
+                        child: BalancedText(
+                          isolateLatin(subtitle),
+                          textAlign: TextAlign.center,
+                          style: AppTextStyles.secondary(AppColors.softDark),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],

@@ -48,6 +48,7 @@ class CameraBlockedView extends StatelessWidget {
         subtitle: body,
         imageOpacity: 0.35,
         overlay: FaultBadge(glyph: glyph),
+        announce: true,
       ),
       primary: PrimaryButton(
         label: l10n.openSettings,

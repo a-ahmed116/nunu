@@ -10,9 +10,8 @@ class VideoSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final preview = this.preview;
-    if (preview == null) {
-      return const ColoredBox(color: AppColors.black);
-    }
-    return preview;
+    return ExcludeSemantics(
+      child: preview ?? const ColoredBox(color: AppColors.black),
+    );
   }
 }

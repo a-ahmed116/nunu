@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../l10n/generated/app_localizations.dart';
 import '../theme/app_colors.dart';
@@ -37,36 +38,41 @@ class ConnectPage extends StatelessWidget {
             return Stack(
               fit: StackFit.expand,
               children: [
-                Column(
-                  children: [
-                    Expanded(
-                      child: Padding(
-                        padding: EdgeInsets.only(
-                          top: constraints.maxHeight * 158 / 844,
-                          bottom: 16,
+                Semantics(
+                  container: true,
+                  explicitChildNodes: true,
+                  sortKey: const OrdinalSortKey(1),
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.only(
+                            top: constraints.maxHeight * 158 / 844,
+                            bottom: 16,
+                          ),
+                          child: headline,
                         ),
-                        child: headline,
                       ),
-                    ),
-                    Padding(
-                      padding: EdgeInsetsDirectional.fromSTEB(
-                        24,
-                        0,
-                        24,
-                        _bottomPad(context),
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (primary != null) ...[
-                            primary!,
-                            const SizedBox(height: 16),
+                      Padding(
+                        padding: EdgeInsetsDirectional.fromSTEB(
+                          24,
+                          0,
+                          24,
+                          _bottomPad(context),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (primary != null) ...[
+                              primary!,
+                              const SizedBox(height: 16),
+                            ],
+                            secondary,
                           ],
-                          secondary,
-                        ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
                 EdgeRim(state: rim),
                 PositionedDirectional(
@@ -76,6 +82,7 @@ class ConnectPage extends StatelessWidget {
                     glyph: rtl ? NunuGlyph.arrowRight : NunuGlyph.arrowLeft,
                     semanticLabel: l10n.back,
                     onPressed: onBack,
+                    sortKey: const OrdinalSortKey(0),
                   ),
                 ),
               ],

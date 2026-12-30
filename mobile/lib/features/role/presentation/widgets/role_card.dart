@@ -6,6 +6,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/theme/large_text.dart';
+import '../../../../core/widgets/balanced_text.dart';
 import '../../../../core/widgets/nunu_icons.dart';
 import '../../../../core/widgets/nunu_tap.dart';
 import '../../../../core/widgets/round_icon_button.dart';
@@ -53,45 +54,62 @@ class RoleCard extends StatelessWidget {
     final artTop = large || short ? 0.0 : _artTop;
     final shortBlend = short ? math.max(0.0, artHeight - _blendFade) : blendTop;
 
+    final chevron = SizedBox(
+      width: 44,
+      height: 44,
+      child: OverflowBox(
+        maxWidth: AppSpacing.minTouch,
+        maxHeight: AppSpacing.minTouch,
+        child: RoundIconButton(
+          glyph: NunuGlyph.chevronForward,
+          semanticLabel: semanticLabel,
+          onPressed: onPressed,
+          size: 44,
+          iconSize: 22,
+          style: RoundIconStyle.filled,
+        ),
+      ),
+    );
     final text = Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 20, 14),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+      child: large
+          ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(title, style: AppTextStyles.headline(ink)),
-                Text(
-                  subtitle,
-                  maxLines: large ? null : 1,
-                  softWrap: large,
-                  style: AppTextStyles.labelRegular(ink),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(title, style: AppTextStyles.headline(ink)),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    chevron,
+                  ],
                 ),
+                BalancedText(subtitle, style: AppTextStyles.labelRegular(ink)),
+              ],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(title, style: AppTextStyles.headline(ink)),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: AppTextStyles.labelRegular(ink),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                chevron,
               ],
             ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          SizedBox(
-            width: 44,
-            height: 44,
-            child: OverflowBox(
-              maxWidth: AppSpacing.minTouch,
-              maxHeight: AppSpacing.minTouch,
-              child: RoundIconButton(
-                glyph: NunuGlyph.chevronForward,
-                semanticLabel: semanticLabel,
-                onPressed: onPressed,
-                size: 44,
-                iconSize: 22,
-                style: RoundIconStyle.filled,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
 
     final art = Image.asset(
