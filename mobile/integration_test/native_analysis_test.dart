@@ -15,8 +15,12 @@ void main() {
     final native = MethodChannelNunuNative();
     final seen = <NativeEvent>[];
     final sub = native.events.listen(seen.add);
+    final renderer = RTCVideoRenderer();
+    await renderer.initialize();
 
     final first = await openAv();
+    renderer.srcObject = first;
+    await tester.pump(const Duration(milliseconds: 200));
     final video = first.getVideoTracks().first;
     final audio = first.getAudioTracks().first;
     await native.startAnalysis(videoTrackId: video.id!, audioTrackId: audio.id!);
@@ -36,6 +40,8 @@ void main() {
     }
 
     final second = await openVideo();
+    renderer.srcObject = second;
+    await tester.pump(const Duration(milliseconds: 200));
     final secondVideo = second.getVideoTracks().first;
     await native.moveAnalysisToVideoTrack(secondVideo.id!);
     final lumaAfterMove = seen.whereType<LumaMeasured>().length;
@@ -58,6 +64,8 @@ void main() {
     await native.stopAnalysis();
     seen.clear();
     final again = await openAv();
+    renderer.srcObject = again;
+    await tester.pump(const Duration(milliseconds: 200));
     await native.startAnalysis(
       videoTrackId: again.getVideoTracks().first.id!,
       audioTrackId: again.getAudioTracks().first.id!,
@@ -66,6 +74,8 @@ void main() {
     expect(seen.whereType<CryDetectorUnavailable>(), isEmpty);
 
     await native.stopAnalysis();
+    renderer.srcObject = null;
+    await renderer.dispose();
     await first.dispose();
     await second.dispose();
     await again.dispose();
