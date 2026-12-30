@@ -45,6 +45,8 @@ final class PipFrameForwarder: NSObject, RTCVideoRenderer {
 final class PipController: NSObject, AVPictureInPictureControllerDelegate {
     var onModeChanged: ((Bool) -> Void)?
     var onFailure: ((String) -> Void)?
+    var onNote: ((String) -> Void)?
+    private var possibleWatch: NSKeyValueObservation?
 
     private var contentController: AVPictureInPictureVideoCallViewController?
     private var videoView: FlutterRTCVideoPlatformView?
@@ -84,6 +86,11 @@ final class PipController: NSObject, AVPictureInPictureControllerDelegate {
         let pip = AVPictureInPictureController(contentSource: source)
         pip.canStartPictureInPictureAutomaticallyFromInline = autoEnter
         pip.delegate = self
+        possibleWatch = pip.observe(\.isPictureInPicturePossible, options: [.initial, .new]) { [weak self] controller, _ in
+            self?.onNote?("window possible \(controller.isPictureInPicturePossible)")
+        }
+        onNote?("window supported \(Self.isSupported)")
+        onNote?("window attached")
 
         self.contentController = contentController
         self.trackId = trackId
@@ -99,6 +106,7 @@ final class PipController: NSObject, AVPictureInPictureControllerDelegate {
         controller?.stopPictureInPicture()
         controller?.contentSource = nil
         controller = nil
+        possibleWatch = nil
         if let forwarder { track?.remove(forwarder) }
         forwarder = nil
         videoView?.removeFromSuperview()
@@ -119,11 +127,17 @@ final class PipController: NSObject, AVPictureInPictureControllerDelegate {
         }
     }
 
+    func pictureInPictureControllerWillStartPictureInPicture(_ controller: AVPictureInPictureController) {
+        onNote?("window will start")
+    }
+
     func pictureInPictureControllerDidStartPictureInPicture(_ controller: AVPictureInPictureController) {
+        onNote?("window started")
         onModeChanged?(true)
     }
 
     func pictureInPictureControllerDidStopPictureInPicture(_ controller: AVPictureInPictureController) {
+        onNote?("window stopped")
         onModeChanged?(false)
     }
 
@@ -131,7 +145,9 @@ final class PipController: NSObject, AVPictureInPictureControllerDelegate {
         _ controller: AVPictureInPictureController,
         failedToStartPictureInPictureWithError error: Error
     ) {
-        onFailure?(error.localizedDescription)
+        let ns = error as NSError
+        onFailure?("\(ns.domain) \(ns.code)")
+        onNote?("window failed \(ns.domain) \(ns.code)")
     }
 
     func pictureInPictureController(

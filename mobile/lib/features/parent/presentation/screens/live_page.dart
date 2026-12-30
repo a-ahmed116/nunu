@@ -8,6 +8,7 @@ import 'package:nunu_native/nunu_native.dart';
 
 import '../../../settings/domain/app_settings.dart';
 
+import '../../../../core/diagnostics/diagnostics_log.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/time/clock.dart';
@@ -61,6 +62,8 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
     _bloc = LiveBloc(session: _sessionRepo, clock: _clock)
       ..add(const LiveEvent.started());
     _native = getIt<NunuNative>().events.listen((event) {
+      if (event is PipNote) DiagnosticsLog.add(event.line);
+      if (event is PipFailed) DiagnosticsLog.add('window failed ${event.reason}');
       if (event is PipChanged && mounted) {
         if (event.active) _reveal();
         setState(() => _inWindow = event.active);
@@ -103,10 +106,13 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
       await getIt<NunuNative>().detachPip();
       _attached = false;
     }
+    final supported = await getIt<NunuNative>().isPipSupported();
+    DiagnosticsLog.add('window supported $supported');
     await _sessionRepo.attachWindow(
       remoteTrackId: trackId,
       autoEnter: true,
     );
+    DiagnosticsLog.add('window attached');
     _attached = true;
     _attachedTrack = trackId;
   }

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -13,6 +14,7 @@ import '../../features/settings/domain/app_settings.dart';
 import '../../features/settings/presentation/bloc/settings_cubit.dart';
 import '../../features/settings/presentation/screens/settings_view.dart';
 import '../../features/spike/spike_screen.dart';
+import '../diagnostics/diagnostics_log.dart';
 import '../widgets/page_overlay.dart';
 import 'route_names.dart';
 
@@ -65,6 +67,10 @@ GoRouter createRouter({String initialLocation = RouteNames.role}) {
                   onFloatingWindow: cubit.setFloatingWindow,
                   onBack: () => context.pop(),
                   onPrivacy: () => context.push(RouteNames.privacy),
+                  onTitleLongPress:
+                      DiagnosticsLog.enabled || kDebugMode
+                      ? () => context.push(RouteNames.diagnostics)
+                      : null,
                 ),
               );
             },

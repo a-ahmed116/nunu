@@ -33,6 +33,10 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
     instance.pip.onFailure = { reason in
       instance.sink?(["type": "pipFailed", "reason": reason])
     }
+    instance.pip.onNote = { line in
+      instance.sink?(["type": "pipNote", "line": line])
+    }
+    instance.watchLeave()
   }
 
   public func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
@@ -43,6 +47,20 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
   public func onCancel(withArguments arguments: Any?) -> FlutterError? {
     sink = nil
     return nil
+  }
+
+  private func watchLeave() {
+    NotificationCenter.default.addObserver(
+      forName: UIApplication.willResignActiveNotification,
+      object: nil,
+      queue: .main
+    ) { [weak self] _ in
+      let session = AVAudioSession.sharedInstance()
+      self?.sink?([
+        "type": "pipNote",
+        "line": "audio \(session.category.rawValue) \(session.mode.rawValue)",
+      ])
+    }
   }
 
   public func detachFromEngine(for registrar: FlutterPluginRegistrar) {

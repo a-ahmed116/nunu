@@ -20,6 +20,11 @@ final class PipFailed extends NativeEvent {
   final String reason;
 }
 
+final class PipNote extends NativeEvent {
+  PipNote(this.line);
+  final String line;
+}
+
 final class BatteryChanged extends NativeEvent {
   BatteryChanged({required this.level, required this.charging});
   final double? level;
@@ -228,6 +233,7 @@ class MethodChannelNunuNative implements NunuNative {
     final event = switch (type) {
       'pipChanged' => PipChanged(map['active'] == true),
       'pipFailed' => PipFailed('${map['reason'] ?? ''}'),
+      'pipNote' => PipNote('${map['line'] ?? ''}'),
       'battery' => BatteryChanged(
           level: map['level'] is num ? (map['level'] as num).toDouble() : null,
           charging: map['charging'] == true,
