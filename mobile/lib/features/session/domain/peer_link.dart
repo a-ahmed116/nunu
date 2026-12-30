@@ -5,7 +5,6 @@ import 'link_state.dart';
 import 'peer_media.dart';
 import 'sdp_hosts.dart';
 
-const Duration peerGatherTimeout = Duration(seconds: 3);
 const Duration peerDisconnectGrace = Duration(seconds: 2);
 const Duration peerRestartEvery = Duration(seconds: 5);
 const Duration peerLostAfter = Duration(seconds: 10);
@@ -39,8 +38,6 @@ class PeerLink {
   Timer? _lost;
   Timer? _restart;
   Timer? _first;
-  Timer? _gather;
-  Completer<void>? _gatherWait;
   bool _closed = false;
   bool _liveSent = false;
   bool _iceUp = false;
@@ -50,7 +47,6 @@ class PeerLink {
   Duration? _offerOpenedAt;
   String? _pendingOffer;
   bool _handlingOffer = false;
-  int _gatherGeneration = 0;
 
   Future<void> start() async {
     _first = clock.once(peerFirstConnectTimeout, () {
@@ -122,11 +118,7 @@ class PeerLink {
     try {
       await media.acceptOffer(keepHostCandidates(sdp));
       if (_closed) return;
-      await media.makeAnswer();
-      if (_closed) return;
-      await _waitGathered();
-      if (_closed) return;
-      final local = await media.readLocalSdp();
+      final local = await media.makeAnswer();
       if (_closed || local == null) return;
       onAnswer?.call(local);
     } catch (_) {}
@@ -209,11 +201,7 @@ class PeerLink {
     }
     _offering = true;
     try {
-      await media.makeOffer(restart: restart);
-      if (_closed) return;
-      await _waitGathered();
-      if (_closed) return;
-      final local = await media.readLocalSdp();
+      final local = await media.makeOffer(restart: restart);
       if (_closed || local == null) return;
       _offerOpen = true;
       _offerOpenedAt = clock.uptime();
@@ -222,30 +210,6 @@ class PeerLink {
     } finally {
       _offering = false;
     }
-  }
-
-  Future<void> _waitGathered() async {
-    final generation = ++_gatherGeneration;
-    _gather?.cancel();
-    final previous = _gatherWait;
-    if (previous != null && !previous.isCompleted) previous.complete();
-    if (media.gatheringDone) return;
-    final wait = Completer<void>();
-    _gatherWait = wait;
-    late final StreamSubscription<void> sub;
-    sub = media.gathering.listen((_) {
-      if (!wait.isCompleted) wait.complete();
-    });
-    _gather = clock.once(peerGatherTimeout, () {
-      if (!wait.isCompleted) wait.complete();
-    });
-    if (media.gatheringDone && !wait.isCompleted) wait.complete();
-    await wait.future;
-    await sub.cancel();
-    if (generation != _gatherGeneration) return;
-    _gather?.cancel();
-    _gather = null;
-    if (identical(_gatherWait, wait)) _gatherWait = null;
   }
 
   void _setState(LinkState next) {
@@ -259,14 +223,9 @@ class PeerLink {
     _lost?.cancel();
     _restart?.cancel();
     _first?.cancel();
-    _gather?.cancel();
     _grace = null;
     _lost = null;
     _restart = null;
     _first = null;
-    _gather = null;
-    _gatherGeneration += 1;
-    final wait = _gatherWait;
-    if (wait != null && !wait.isCompleted) wait.complete();
   }
 }

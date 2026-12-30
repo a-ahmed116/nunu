@@ -14,7 +14,6 @@ class WakeJudge {
   final Clock clock;
   final SceneQuiet scene;
   final Duration _startedAt;
-  Duration? _lastMotionAt;
   final Map<int, bool> _secondMotion = {};
 
   bool get waking => _evaluate();
@@ -30,7 +29,6 @@ class WakeJudge {
     final active = share >= wakeMovementShareThreshold;
     final prev = _secondMotion[second];
     _secondMotion[second] = prev == true || active;
-    if (active) _lastMotionAt = now;
     _trim(now);
   }
 
@@ -50,16 +48,6 @@ class WakeJudge {
   bool _quietBefore(Duration windowStart) {
     final quietFrom = windowStart - wakeQuietRequired;
     if (_startedAt > quietFrom) return false;
-    final last = _lastMotionAt;
-    if (last != null && last >= windowStart && last > quietFrom) {
-      final motionInQuiet = _secondMotion.entries.any(
-        (entry) =>
-            entry.key >= quietFrom.inSeconds &&
-            entry.key < windowStart.inSeconds &&
-            entry.value,
-      );
-      if (motionInQuiet) return false;
-    }
     for (final entry in _secondMotion.entries) {
       if (entry.key < quietFrom.inSeconds) continue;
       if (entry.key >= windowStart.inSeconds) continue;

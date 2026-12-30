@@ -32,7 +32,7 @@ class ParentAlarms {
   final Watchdog watchdog;
   final AlertLimiter limiter;
 
-  void Function()? _unsub;
+  StreamSubscription<WatchdogSnapshot>? _watch;
   var inFront = true;
   var cleanEnd = false;
   var sirenPlaying = false;
@@ -44,8 +44,8 @@ class ParentAlarms {
     limiter.reset();
     firedBattery = [];
     watchdog.start();
-    _unsub?.call();
-    _unsub = watchdog.subscribe((_) {
+    unawaited(_watch?.cancel());
+    _watch = watchdog.changes.listen((_) {
       unawaited(_onWatch());
       onChange?.call();
     });
@@ -147,8 +147,8 @@ class ParentAlarms {
   }
 
   Future<void> close() async {
-    _unsub?.call();
-    _unsub = null;
+    await _watch?.cancel();
+    _watch = null;
     watchdog.stop();
     await guardNativeVoid(native.stopSiren);
     sirenPlaying = false;

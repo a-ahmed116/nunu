@@ -18,7 +18,7 @@ void main() {
 
   Future<void> startBaby({bool gather = true}) async {
     clock = FakeClock();
-    media = FakePeerMedia();
+    media = FakePeerMedia(clock);
     sentOffers = [];
     offerRestarts = [];
     liveCount = 0;
@@ -45,7 +45,7 @@ void main() {
 
   test('gather timeout is 3 s', () async {
     clock = FakeClock();
-    media = FakePeerMedia();
+    media = FakePeerMedia(clock);
     sentOffers = [];
     link = PeerLink(
       media: media,
@@ -152,7 +152,7 @@ void main() {
 
   test('first connect timeout is 15 s even while gathering', () async {
     clock = FakeClock();
-    media = FakePeerMedia();
+    media = FakePeerMedia(clock);
     link = PeerLink(media: media, clock: clock, baby: true);
     final started = link.start();
     await pumpEventQueue();
@@ -166,7 +166,7 @@ void main() {
 
   test('close during start does not leave the first-connect timer', () async {
     clock = FakeClock();
-    media = FakePeerMedia();
+    media = FakePeerMedia(clock);
     link = PeerLink(media: media, clock: clock, baby: true);
     final started = link.start();
     await pumpEventQueue();
@@ -201,7 +201,7 @@ void main() {
 
   test('two parent offers in a row both finish gathering', () async {
     clock = FakeClock();
-    media = FakePeerMedia();
+    media = FakePeerMedia(clock);
     final answers = <String>[];
     link = PeerLink(
       media: media,
@@ -226,7 +226,7 @@ void main() {
   test('an answer is ignored unless an offer is open, and a young offer stays',
       () async {
     clock = FakeClock();
-    media = FakePeerMedia();
+    media = FakePeerMedia(clock);
     link = PeerLink(media: media, clock: clock, baby: true);
     await link.handleAnswer('v=0 answer');
     expect(media.acceptedAnswers, isEmpty);
@@ -250,20 +250,17 @@ void main() {
 }
 
 class FakePeerMedia implements PeerMedia {
+  FakePeerMedia(this.clock);
+
+  final FakeClock clock;
   final _ice = StreamController<PeerIce>.broadcast();
-  final _gathering = StreamController<void>.broadcast();
-  bool _gatheringDone = false;
   String _sdp = 'v=0';
+  Completer<String?>? _gather;
+  Timer? _gatherTimer;
   final List<String> acceptedAnswers = [];
 
   @override
   Stream<PeerIce> get ice => _ice.stream;
-
-  @override
-  Stream<void> get gathering => _gathering.stream;
-
-  @override
-  bool get gatheringDone => _gatheringDone;
 
   @override
   bool get channelOpen => false;
@@ -280,10 +277,25 @@ class FakePeerMedia implements PeerMedia {
   void setIce(PeerIce value) => _ice.add(value);
 
   void completeGathering() {
-    _gatheringDone = true;
     _sdp =
         'v=0\r\na=candidate:1 1 UDP 2122260223 192.168.1.20 54321 typ host\r\n';
-    _gathering.add(null);
+    _finishGather();
+  }
+
+  Future<String?> _waitGathered() {
+    final wait = Completer<String?>();
+    _gather = wait;
+    _gatherTimer?.cancel();
+    _gatherTimer = clock.once(peerGatherTimeout, _finishGather);
+    return wait.future;
+  }
+
+  void _finishGather() {
+    _gatherTimer?.cancel();
+    _gatherTimer = null;
+    final wait = _gather;
+    _gather = null;
+    if (wait != null && !wait.isCompleted) wait.complete(_sdp);
   }
 
   @override
@@ -293,27 +305,24 @@ class FakePeerMedia implements PeerMedia {
   Future<void> openParent() async {}
 
   @override
-  Future<void> makeOffer({required bool restart}) async {
-    _gatheringDone = false;
+  Future<String?> makeOffer({required bool restart}) {
     _sdp = restart ? 'v=0 restart' : 'v=0';
+    return _waitGathered();
   }
 
   @override
   Future<void> acceptOffer(String sdp) async {}
 
   @override
-  Future<void> makeAnswer() async {
-    _gatheringDone = false;
+  Future<String?> makeAnswer() {
     _sdp = 'v=0 answer';
+    return _waitGathered();
   }
 
   @override
   Future<void> acceptAnswer(String sdp) async {
     acceptedAnswers.add(sdp);
   }
-
-  @override
-  Future<String?> readLocalSdp() async => _sdp;
 
   @override
   Future<void> applySenderLimits() async {}
@@ -329,7 +338,7 @@ class FakePeerMedia implements PeerMedia {
 
   @override
   Future<void> close() async {
+    _finishGather();
     if (!_ice.isClosed) await _ice.close();
-    if (!_gathering.isClosed) await _gathering.close();
   }
 }

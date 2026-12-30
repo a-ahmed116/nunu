@@ -125,8 +125,8 @@ void main() {
       const Duration(seconds: 20),
     );
 
-    final babySdp = await babyMedia.readLocalSdp();
-    final parentSdp = await parentMedia.readLocalSdp();
+    final babySdp = (await babyMedia.connection?.getLocalDescription())?.sdp;
+    final parentSdp = (await parentMedia.connection?.getLocalDescription())?.sdp;
     expect(babySdp, isNotNull);
     expect(parentSdp, isNotNull);
     expect(candidateTypesIn(babySdp!), isNotEmpty);

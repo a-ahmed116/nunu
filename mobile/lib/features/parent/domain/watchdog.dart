@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+
 import '../../../core/time/clock.dart';
 import '../../session/domain/fault_kind.dart';
 import '../../session/domain/link_state.dart';
@@ -20,20 +22,10 @@ class WatchdogSnapshot {
   bool operator ==(Object other) =>
       other is WatchdogSnapshot &&
       sirenNeeded == other.sirenNeeded &&
-      _listEquals(faults, other.faults);
+      listEquals(faults, other.faults);
 
   @override
   int get hashCode => Object.hash(sirenNeeded, Object.hashAll(faults));
-}
-
-bool _listEquals<T>(List<T> a, List<T> b) =>
-    a.length == b.length && _everyIndex(a, b);
-
-bool _everyIndex<T>(List<T> a, List<T> b) {
-  for (var i = 0; i < a.length; i++) {
-    if (a[i] != b[i]) return false;
-  }
-  return true;
 }
 
 List<FaultKind> sortFaults(Iterable<FaultKind> kinds) {
@@ -52,7 +44,7 @@ class Watchdog {
   Watchdog(this.clock);
 
   final Clock clock;
-  final Set<void Function(WatchdogSnapshot)> _listeners = {};
+  final _changes = StreamController<WatchdogSnapshot>.broadcast();
   Timer? _timer;
   var _running = false;
   var _watching = false;
@@ -63,6 +55,8 @@ class Watchdog {
   var _sirenNeeded = false;
   WatchdogSnapshot _snapshot = WatchdogSnapshot.idle;
   LinkState _link = LinkState.connecting;
+
+  Stream<WatchdogSnapshot> get changes => _changes.stream;
 
   void start() {
     if (_running) return;
@@ -88,7 +82,7 @@ class Watchdog {
     _active = {};
     _sirenNeeded = false;
     _snapshot = WatchdogSnapshot.idle;
-    if (wasActive) _notify(WatchdogSnapshot.idle);
+    if (wasActive) _emit(WatchdogSnapshot.idle);
   }
 
   void setLink(LinkState state) {
@@ -137,18 +131,13 @@ class Watchdog {
     _active = next;
     final faults = sortFaults(_active);
     final changed = _snapshot.sirenNeeded != _sirenNeeded ||
-        !_listEquals(_snapshot.faults, faults);
+        !listEquals(_snapshot.faults, faults);
     if (!changed) return;
     _snapshot = WatchdogSnapshot(faults: faults, sirenNeeded: _sirenNeeded);
-    _notify(_snapshot);
+    _emit(_snapshot);
   }
 
   WatchdogSnapshot get snapshot => _snapshot;
-
-  void Function() subscribe(void Function(WatchdogSnapshot) listener) {
-    _listeners.add(listener);
-    return () => _listeners.remove(listener);
-  }
 
   bool _isLost(Duration now) {
     if (!_watching) return false;
@@ -160,9 +149,7 @@ class Watchdog {
     return silent || linkLost;
   }
 
-  void _notify(WatchdogSnapshot value) {
-    for (final listener in _listeners.toList()) {
-      listener(value);
-    }
+  void _emit(WatchdogSnapshot value) {
+    if (!_changes.isClosed) _changes.add(value);
   }
 }

@@ -258,10 +258,8 @@ class LinkedMedia implements PeerMedia {
 
   LinkedMedia? peer;
   final _ice = StreamController<PeerIce>.broadcast();
-  final _gathering = StreamController<void>.broadcast();
   final _channel = StreamController<String>.broadcast();
   final _open = StreamController<bool>.broadcast();
-  var _gatheringDone = false;
   var _channelOpen = false;
   var _closed = false;
   String _sdp = 'v=0';
@@ -269,12 +267,6 @@ class LinkedMedia implements PeerMedia {
 
   @override
   Stream<PeerIce> get ice => _ice.stream;
-
-  @override
-  Stream<void> get gathering => _gathering.stream;
-
-  @override
-  bool get gatheringDone => _gatheringDone;
 
   @override
   bool get channelOpen => _channelOpen;
@@ -308,20 +300,18 @@ class LinkedMedia implements PeerMedia {
   Future<void> openParent() async {}
 
   @override
-  Future<void> makeOffer({required bool restart}) async {
-    _gatheringDone = false;
+  Future<String?> makeOffer({required bool restart}) async {
     _sdp = restart ? 'v=0 restart host' : 'v=0 offer host';
-    completeGathering();
+    return _sdp;
   }
 
   @override
   Future<void> acceptOffer(String sdp) async {}
 
   @override
-  Future<void> makeAnswer() async {
-    _gatheringDone = false;
+  Future<String?> makeAnswer() async {
     _sdp = 'v=0 answer host';
-    completeGathering();
+    return _sdp;
   }
 
   @override
@@ -329,9 +319,6 @@ class LinkedMedia implements PeerMedia {
     goLive();
     peer?.goLive();
   }
-
-  @override
-  Future<String?> readLocalSdp() async => _sdp;
 
   @override
   Future<void> applySenderLimits() async {}
@@ -355,17 +342,11 @@ class LinkedMedia implements PeerMedia {
     muteRemote = !enabled;
   }
 
-  void completeGathering() {
-    _gatheringDone = true;
-    if (!_gathering.isClosed) _gathering.add(null);
-  }
-
   @override
   Future<void> close() async {
     _closed = true;
     _channelOpen = false;
     if (!_ice.isClosed) await _ice.close();
-    if (!_gathering.isClosed) await _gathering.close();
     if (!_channel.isClosed) await _channel.close();
     if (!_open.isClosed) await _open.close();
   }

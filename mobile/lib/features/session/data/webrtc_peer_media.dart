@@ -2,20 +2,24 @@ import 'dart:async';
 
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
+import '../../../core/time/clock.dart';
 import '../domain/peer_media.dart';
 import '../domain/sdp_hosts.dart';
 
 class WebrtcPeerMedia implements PeerMedia {
-  WebrtcPeerMedia({this.localStream});
+  WebrtcPeerMedia({this.localStream, Clock? clock})
+      : clock = clock ?? const SystemClock();
 
   final MediaStream? localStream;
+  final Clock clock;
   RTCPeerConnection? _pc;
   RTCDataChannel? channel;
   final _ice = StreamController<PeerIce>.broadcast();
-  final _gathering = StreamController<void>.broadcast();
   final _channelMessages = StreamController<String>.broadcast();
   final _channelOpenChanges = StreamController<bool>.broadcast();
   bool _gatheringDone = false;
+  Completer<void>? _gatherWait;
+  Timer? _gatherTimer;
   MediaStream? _remoteStream;
 
   RTCPeerConnection? get connection => _pc;
@@ -25,12 +29,6 @@ class WebrtcPeerMedia implements PeerMedia {
 
   @override
   Stream<PeerIce> get ice => _ice.stream;
-
-  @override
-  Stream<void> get gathering => _gathering.stream;
-
-  @override
-  bool get gatheringDone => _gatheringDone;
 
   @override
   bool get channelOpen =>
@@ -62,9 +60,9 @@ class WebrtcPeerMedia implements PeerMedia {
   Future<void> openParent() => _open();
 
   @override
-  Future<void> makeOffer({required bool restart}) async {
+  Future<String?> makeOffer({required bool restart}) async {
     final pc = _pc;
-    if (pc == null) return;
+    if (pc == null) return null;
     _gatheringDone = false;
     final offer = await pc.createOffer({
       'iceRestart': restart,
@@ -72,6 +70,7 @@ class WebrtcPeerMedia implements PeerMedia {
       'offerToReceiveVideo': true,
     });
     await pc.setLocalDescription(offer);
+    return _gatheredSdp();
   }
 
   @override
@@ -82,12 +81,13 @@ class WebrtcPeerMedia implements PeerMedia {
   }
 
   @override
-  Future<void> makeAnswer() async {
+  Future<String?> makeAnswer() async {
     final pc = _pc;
-    if (pc == null) return;
+    if (pc == null) return null;
     _gatheringDone = false;
     final answer = await pc.createAnswer();
     await pc.setLocalDescription(answer);
+    return _gatheredSdp();
   }
 
   @override
@@ -97,8 +97,20 @@ class WebrtcPeerMedia implements PeerMedia {
     );
   }
 
-  @override
-  Future<String?> readLocalSdp() async {
+  Future<String?> _gatheredSdp() async {
+    if (!_gatheringDone) {
+      final wait = Completer<void>();
+      _gatherWait = wait;
+      _gatherTimer?.cancel();
+      _gatherTimer = clock.once(peerGatherTimeout, () {
+        if (!wait.isCompleted) wait.complete();
+      });
+      if (_gatheringDone && !wait.isCompleted) wait.complete();
+      await wait.future;
+      _gatherTimer?.cancel();
+      _gatherTimer = null;
+      if (identical(_gatherWait, wait)) _gatherWait = null;
+    }
     return (await _pc?.getLocalDescription())?.sdp;
   }
 
@@ -162,9 +174,11 @@ class WebrtcPeerMedia implements PeerMedia {
     await _pc?.close();
     _pc = null;
     await _ice.close();
-    await _gathering.close();
     await _channelMessages.close();
     await _channelOpenChanges.close();
+    _gatherTimer?.cancel();
+    final wait = _gatherWait;
+    if (wait != null && !wait.isCompleted) wait.complete();
     _remoteStream = null;
   }
 
@@ -194,7 +208,8 @@ class WebrtcPeerMedia implements PeerMedia {
     _pc!.onIceGatheringState = (state) {
       if (state == RTCIceGatheringState.RTCIceGatheringStateComplete) {
         _gatheringDone = true;
-        if (!_gathering.isClosed) _gathering.add(null);
+        final wait = _gatherWait;
+        if (wait != null && !wait.isCompleted) wait.complete();
       }
     };
     _pc!.onIceConnectionState = (state) {

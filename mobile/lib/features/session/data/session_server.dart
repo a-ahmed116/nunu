@@ -35,10 +35,12 @@ class SessionLeft {
   final bool bye;
 }
 
-class _HeldSession {
-  _HeldSession(this.parentId);
+class _Parent {
+  _Parent({required this.parentId, required this.sessionId});
 
   final String parentId;
+  final String sessionId;
+  SessionClientHandle? socket;
   DateTime? droppedAt;
 }
 
@@ -55,8 +57,8 @@ class SessionServer {
   final Random _random;
 
   HttpServer? _server;
-  final List<SessionClientHandle> _clients = [];
-  final Map<String, _HeldSession> _sessions = {};
+  final List<SessionClientHandle> _waiting = [];
+  final Map<String, _Parent> _parents = {};
   final _messages = StreamController<SessionInbound>.broadcast();
   final _left = StreamController<SessionLeft>.broadcast();
   final _forgotten = StreamController<String>.broadcast();
@@ -69,16 +71,11 @@ class SessionServer {
   Stream<SessionLeft> get left => _left.stream;
   Stream<String> get forgotten => _forgotten.stream;
   int get port => _server?.port ?? 0;
-  int get clientCount => _clients.length;
-  int get sessionCount => _sessions.length;
-  int get parentCount {
-    final ids = <String>{};
-    for (final client in _clients) {
-      final parentId = client.parentId;
-      if (client.sessionId != null && parentId != null) ids.add(parentId);
-    }
-    return ids.length;
-  }
+  int get clientCount =>
+      _waiting.length + _parents.values.where((p) => p.socket != null).length;
+  int get sessionCount => _parents.length;
+  int get parentCount =>
+      _parents.values.where((p) => p.socket != null).length;
 
   Future<void> start() async {
     if (_server != null) return;
@@ -99,14 +96,14 @@ class SessionServer {
     _generation += 1;
     _helloTimer?.cancel();
     _helloTimer = null;
-    for (final client in List<SessionClientHandle>.from(_clients)) {
+    for (final client in _sockets()) {
       client.left = true;
       try {
         await client.socket.close();
       } catch (_) {}
     }
-    _clients.clear();
-    _sessions.clear();
+    _waiting.clear();
+    _parents.clear();
     _pending = 0;
     await _server?.close(force: true);
     _server = null;
@@ -139,7 +136,7 @@ class SessionServer {
         !protocols.contains('nunu.v1') ||
         remote == null ||
         !addressCheck(remote) ||
-        _clients.length + _pending >= 8;
+        clientCount + _pending >= 8;
     if (refuse) {
       request.response.statusCode = HttpStatus.forbidden;
       await _closeRequest(request);
@@ -167,7 +164,7 @@ class SessionServer {
     }
     socket.pingInterval = const Duration(seconds: 5);
     final handle = SessionClientHandle(socket, remote);
-    _clients.add(handle);
+    _waiting.add(handle);
     socket.listen(
       (dynamic data) => _onData(handle, data),
       onDone: () => _onSocketGone(handle),
@@ -228,20 +225,21 @@ class SessionServer {
       return;
     }
     if (hello.session != null) {
-      final held = _sessions[hello.session!];
+      final held = _parents[hello.session!];
       if (held == null || held.parentId != hello.parentId) {
         send(handle, const SessionMessage.declined(reason: 'ended'));
         handle.socket.close();
         return;
       }
-      if (_connectedCountExcept(handle) >= 3 &&
-          !_isConnectedSession(hello.session!)) {
+      if (_connectedCountExcept(handle) >= 3 && held.socket == null) {
         send(handle, const SessionMessage.declined(reason: 'full'));
         handle.socket.close();
         return;
       }
       _replaceParent(handle, hello.parentId, hello.session);
+      _waiting.remove(handle);
       handle.sessionId = hello.session;
+      held.socket = handle;
       held.droppedAt = null;
       send(
         handle,
@@ -258,20 +256,23 @@ class SessionServer {
       return;
     }
     final session = _randomId();
+    _waiting.remove(handle);
     handle.sessionId = session;
-    _sessions[session] = _HeldSession(hello.parentId);
+    _parents[session] = _Parent(parentId: hello.parentId, sessionId: session)
+      ..socket = handle;
     send(handle, SessionMessage.welcome(session: session, name: deviceName));
     _messages.add(SessionInbound(handle, hello));
   }
 
   bool _takePlace() {
-    if (_sessions.length < 3) return true;
-    if (_connectedSessionCount() >= 3) return false;
+    if (_parents.length < 3) return true;
+    if (parentCount >= 3) return false;
     String? oldestId;
     DateTime? oldestAt;
-    for (final entry in _sessions.entries) {
-      if (_isConnectedSession(entry.key)) continue;
-      final droppedAt = entry.value.droppedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+    for (final entry in _parents.entries) {
+      if (entry.value.socket != null) continue;
+      final droppedAt =
+          entry.value.droppedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
       if (oldestAt == null || droppedAt.isBefore(oldestAt)) {
         oldestAt = droppedAt;
         oldestId = entry.key;
@@ -283,7 +284,7 @@ class SessionServer {
   }
 
   void _forgetParent(String parentId) {
-    final ids = _sessions.entries
+    final ids = _parents.entries
         .where((entry) => entry.value.parentId == parentId)
         .map((entry) => entry.key)
         .toList();
@@ -293,31 +294,18 @@ class SessionServer {
   }
 
   void _forget(String sessionId) {
-    if (_sessions.remove(sessionId) == null) return;
+    if (_parents.remove(sessionId) == null) return;
     if (!_forgotten.isClosed) _forgotten.add(sessionId);
   }
 
-  bool _isConnectedSession(String sessionId) {
-    return _clients.any((client) => client.sessionId == sessionId);
-  }
-
-  int _connectedSessionCount() {
-    final ids = <String>{};
-    for (final client in _clients) {
-      final sessionId = client.sessionId;
-      if (sessionId != null) ids.add(sessionId);
-    }
-    return ids.length;
-  }
-
   int _connectedCountExcept(SessionClientHandle handle) {
-    final ids = <String>{};
-    for (final client in _clients) {
-      if (identical(client, handle)) continue;
-      final parentId = client.parentId;
-      if (client.sessionId != null && parentId != null) ids.add(parentId);
+    var count = 0;
+    for (final parent in _parents.values) {
+      final socket = parent.socket;
+      if (socket == null || identical(socket, handle)) continue;
+      count += 1;
     }
-    return ids.length;
+    return count;
   }
 
   void _replaceParent(
@@ -325,8 +313,9 @@ class SessionServer {
     String parentId,
     String? sessionId,
   ) {
-    for (final other in List<SessionClientHandle>.from(_clients)) {
-      if (identical(other, handle)) continue;
+    for (final parent in _parents.values) {
+      final other = parent.socket;
+      if (other == null || identical(other, handle)) continue;
       final sameParent = other.parentId == parentId;
       final sameSession = sessionId != null && other.sessionId == sessionId;
       if (!sameParent && !sameSession) continue;
@@ -338,9 +327,8 @@ class SessionServer {
 
   void _enforceHello() {
     final now = DateTime.now();
-    for (final client in List<SessionClientHandle>.from(_clients)) {
-      if (!client.helloReceived &&
-          now.difference(client.openedAt) > const Duration(seconds: 5)) {
+    for (final client in List<SessionClientHandle>.from(_waiting)) {
+      if (now.difference(client.openedAt) > const Duration(seconds: 5)) {
         client.socket.close();
       }
     }
@@ -349,14 +337,24 @@ class SessionServer {
   void _onSocketGone(SessionClientHandle handle) {
     final sessionId = handle.sessionId;
     _drop(handle, bye: false);
-    if (sessionId != null && !_isConnectedSession(sessionId)) {
-      final held = _sessions[sessionId];
-      held?.droppedAt ??= DateTime.now();
+    if (sessionId == null) return;
+    final held = _parents[sessionId];
+    if (held == null) return;
+    if (held.socket == null || identical(held.socket, handle)) {
+      held.socket = null;
+      held.droppedAt ??= DateTime.now();
     }
   }
 
   void _drop(SessionClientHandle handle, {required bool bye}) {
-    _clients.remove(handle);
+    _waiting.remove(handle);
+    final sessionId = handle.sessionId;
+    if (sessionId != null) {
+      final held = _parents[sessionId];
+      if (held != null && identical(held.socket, handle)) {
+        held.socket = null;
+      }
+    }
     if (handle.left) return;
     if (!handle.helloReceived && !bye) return;
     handle.left = true;
@@ -368,6 +366,14 @@ class SessionServer {
         bye: bye,
       ),
     );
+  }
+
+  List<SessionClientHandle> _sockets() {
+    return [
+      ..._waiting,
+      for (final parent in _parents.values)
+        if (parent.socket != null) parent.socket!,
+    ];
   }
 
   List<String> _headerValues(HttpRequest request, String name) {
