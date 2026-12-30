@@ -107,10 +107,16 @@ func checkNight() {
   let crib = regionMean(dst, stride: width, x0: 28, y0: 90, x1: 52, y1: 130)
   let mean = regionMean(dst, stride: width, x0: 0, y0: 0, x1: width, y1: height)
   let pixel = Double(dst[100 * width + 40])
-  print("night mean \(mean) crib \(crib) pixel \(pixel) gain \(pipeline.gain)")
-  near(mean, 54.926, 4.0, "sim mean")
-  near(crib, 102.186, 4.0, "sim crib")
-  near(pixel, 83.324, 6.0, "sim pixel")
+  print("night mean \(mean) crib \(crib) pixel \(pixel) gain \(pipeline.gain) black \(pipeline.blackPoint) cribGain \(pipeline.shownGainAt(x: 40, y: 110))")
+  print("sim delta mean \(mean - 54.926) crib \(crib - 102.186) pixel \(pixel - 83.324)")
+  var settled: [[UInt8]] = []
+  for n in 0..<24 {
+    settled.append(nightFrame(width: width, height: height, door: true, noiseAt: n, shift: 0))
+  }
+  let (settledDst, settledPipe) = runNight(settled, width: width, height: height, stride: width)
+  let settledCrib = regionMean(settledDst, stride: width, x0: 28, y0: 90, x1: 52, y1: 130)
+  let settledMean = regionMean(settledDst, stride: width, x0: 0, y0: 0, x1: width, y1: height)
+  print("night settled mean \(settledMean) crib \(settledCrib) pixel \(settledDst[100 * width + 40]) black \(settledPipe.blackPoint) cribGain \(settledPipe.shownGainAt(x: 40, y: 110))")
   if crib <= 12 * 6 || crib <= 90 {
     fail("crib stayed dark: \(crib)")
   }

@@ -209,6 +209,7 @@ final class NightPipeline {
   private var colGain = [Int](repeating: FrameMath.toneScale, count: 16)
   private var alphaTable = [UInt16](repeating: 0, count: 512)
   var gain: Double = 1
+  var blackPoint: Int = 0
   var overBudget: Int = 0
   var skipTemporal: Bool = false
   var width: Int = 0
@@ -612,6 +613,7 @@ final class NightPipeline {
       }
       shownBlack = rawBlack
       toneReady = true
+      blackPoint = shownBlack
     } else {
       for i in 0..<count {
         let target = Int((smooth[i] * Double(FrameMath.toneScale)).rounded())
@@ -635,6 +637,7 @@ final class NightPipeline {
     var sum = 0
     for i in 0..<count { sum += shownMap[i] }
     gain = Double(sum) / Double(count * FrameMath.toneScale)
+    blackPoint = shownBlack
   }
 
   private func measureTiles(
