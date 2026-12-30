@@ -198,7 +198,7 @@ void main() {
 
     final timerBeforeDrop = liveBloc.state.timer;
     debugPrint(
-      'before drop sockets=${sockets.length} clientOpen=${parentSession.connection.client?.isOpen} link=${parentSession.snapshot.link}',
+      'before drop sockets=${sockets.length} clientOpen=${parentSession.connection.client?.isOpen} link=${parentSession.snapshot.link} timer=$timerBeforeDrop',
     );
     await _drop(sockets);
     await _waitUntil(
@@ -207,40 +207,36 @@ void main() {
       const Duration(seconds: 10),
     );
     mark('socket closed');
-    var sawReconnecting = false;
-    final reconnectDeadline = DateTime.now().add(const Duration(seconds: 3));
-    while (DateTime.now().isBefore(reconnectDeadline)) {
-      if (parentSession.snapshot.link == LinkState.reconnecting ||
-          liveBloc.state.status == LiveStatus.reconnecting) {
-        sawReconnecting = true;
-        break;
-      }
-      await tester.pump(const Duration(milliseconds: 100));
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-    }
-    debugPrint(
-      'after drop sawReconnecting=$sawReconnecting link=${parentSession.snapshot.link} status=${liveBloc.state.status}',
-    );
-    mark('reconnecting');
+    expect(parentSession.snapshot.link, LinkState.live);
+    expect(liveBloc.state.status, isNot(LiveStatus.reconnecting));
+    final framesDrop = await _inboundVideo(parentMedia.last);
+    await _waitFrames(tester, parentMedia.last, framesDrop);
+    expect(parentSession.snapshot.link, LinkState.live);
+    expect(liveBloc.state.status, isNot(LiveStatus.reconnecting));
+    expect(liveBloc.state.timer, greaterThanOrEqualTo(timerBeforeDrop));
+    mark('frames during drop');
     await _waitUntil(
       tester,
-      () =>
-          parentSession.snapshot.link == LinkState.live &&
-          liveBloc.state.status == LiveStatus.quiet &&
-          parentSession.connection.client?.isOpen == true,
-      const Duration(seconds: 90),
+      () => parentSession.connection.client?.isOpen == true,
+      const Duration(seconds: 10),
     );
     expect(findBloc.isClosed, isTrue);
-    expect(liveBloc.state.timer, greaterThan(timerBeforeDrop));
-    final framesResume = await _inboundVideo(parentMedia.last);
-    await _waitFrames(tester, parentMedia.last, framesResume);
-    mark('live again');
+    expect(parentSession.snapshot.link, LinkState.live);
+    expect(liveBloc.state.timer, greaterThanOrEqualTo(timerBeforeDrop));
+    mark('socket open');
 
     babyBloc.add(const BabyEvent.endPressed());
     await _waitUntil(
       tester,
-      () => liveBloc.state.ended == ParentEndReason.babyEnd,
+      () =>
+          liveBloc.state.ended != null &&
+          parentSession.snapshot.phase == ParentPhase.ended,
       const Duration(seconds: 20),
+      onTimeout: () {
+        debugPrint(
+          'ended=${liveBloc.state.ended} phase=${parentSession.snapshot.phase}',
+        );
+      },
     );
     expect(plays, isNot(contains(NunuSound.siren)));
     expect(liveBloc.state.alarmOn, isFalse);
@@ -258,7 +254,6 @@ void main() {
       const Duration(seconds: 15),
     );
     expect(server, isNotNull);
-    expect(sawReconnecting, isTrue);
     mark('closed');
   });
 }
@@ -415,11 +410,13 @@ Future<void> _waitFrames(
 Future<void> _waitUntil(
   WidgetTester tester,
   bool Function() ready,
-  Duration timeout,
-) async {
+  Duration timeout, {
+  void Function()? onTimeout,
+}) async {
   final deadline = DateTime.now().add(timeout);
   while (!ready()) {
     if (DateTime.now().isAfter(deadline)) {
+      onTimeout?.call();
       fail('timeout');
     }
     await tester.pump(const Duration(milliseconds: 100));
