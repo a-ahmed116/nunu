@@ -16,7 +16,7 @@ import 'package:nunu/features/parent/domain/parent_session_repository.dart';
 import 'package:nunu/features/parent/presentation/bloc/live_bloc.dart';
 import 'package:nunu/features/parent/presentation/screens/live_page.dart';
 import 'package:nunu/features/parent/presentation/screens/live_view.dart';
-import 'package:nunu/features/parent/presentation/widgets/live_end_sheet.dart';
+import 'package:nunu/core/widgets/end_sheet.dart';
 import 'package:nunu/features/parent/presentation/widgets/live_log_sheet.dart';
 import 'package:nunu/features/parent/presentation/widgets/live_pip_content.dart';
 import 'package:nunu/features/role/presentation/screens/role_view.dart';
@@ -300,7 +300,7 @@ void main() {
           label: () => 'log still open',
         );
       }
-      expect(find.byType(LiveEndSheet), findsNothing);
+      expect(find.byType(EndSheet), findsNothing);
       _step('log closed');
       alarms.check();
 
@@ -361,7 +361,7 @@ void main() {
       await _tapSemantics(tester, 'Close', 'إغلاق');
       await waitUntil(
         tester,
-        () => find.byType(LiveEndSheet).evaluate().isNotEmpty,
+        () => find.byType(EndSheet).evaluate().isNotEmpty,
         const Duration(seconds: 5),
         label: () => 'end sheet missing',
       );
@@ -370,7 +370,7 @@ void main() {
       await _tapLabel(tester, 'Keep watching', 'متابعة المراقبة');
       await waitUntil(
         tester,
-        () => find.byType(LiveEndSheet).evaluate().isEmpty,
+        () => find.byType(EndSheet).evaluate().isEmpty,
         const Duration(seconds: 5),
         label: () => 'end sheet stayed after keep',
       );
@@ -380,7 +380,7 @@ void main() {
       await _tapSemantics(tester, 'Close', 'إغلاق');
       await waitUntil(
         tester,
-        () => find.byType(LiveEndSheet).evaluate().isNotEmpty,
+        () => find.byType(EndSheet).evaluate().isNotEmpty,
         const Duration(seconds: 5),
         label: () => 'end sheet missing on second close',
       );
@@ -417,7 +417,7 @@ void _step(String text) {
 
 String _liveDump(WidgetTester tester) {
   final page = find.byType(LivePage);
-  final end = find.byType(LiveEndSheet).evaluate().isNotEmpty;
+  final end = find.byType(EndSheet).evaluate().isNotEmpty;
   final pip = find.byType(LivePipContent).evaluate().isNotEmpty;
   if (page.evaluate().isEmpty) {
     return 'LivePage missing endSheet=$end pip=$pip';

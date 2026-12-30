@@ -84,6 +84,7 @@
   "stopAlarm": "Stop alarm",
   "endTitle": "End monitoring?",
   "endBody": "Sound and picture will stop on this phone",
+  "babyEndBody": "Parents will no longer see or hear the baby",
   "keepWatching": "Keep watching",
   "endMonitoring": "End monitoring",
   "sound": "Sound",

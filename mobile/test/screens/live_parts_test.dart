@@ -12,7 +12,7 @@ import 'package:nunu/core/theme/app_theme.dart';
 import 'package:nunu/features/parent/domain/live_log.dart';
 import 'package:nunu/features/parent/domain/night_ribbon.dart';
 import 'package:nunu/features/parent/presentation/bloc/live_state.dart';
-import 'package:nunu/features/parent/presentation/widgets/live_end_sheet.dart';
+import 'package:nunu/core/widgets/end_sheet.dart';
 import 'package:nunu/features/parent/presentation/widgets/live_log_sheet.dart';
 import 'package:nunu/features/parent/presentation/widgets/live_pip_content.dart';
 import 'package:nunu/features/session/domain/event_kind.dart';
@@ -166,7 +166,11 @@ Widget _logSheet({
 );
 
 Widget _endSheet({VoidCallback? onConfirm, VoidCallback? onKeep}) =>
-    LiveEndSheet(onConfirm: onConfirm ?? () {}, onKeep: onKeep ?? () {});
+    EndSheet(
+      body: 'Sound and picture will stop on this phone',
+      onConfirm: onConfirm ?? () {},
+      onKeep: onKeep ?? () {},
+    );
 
 Widget _overFeed(Widget sheet, {bool dim = false}) => Scaffold(
   body: Stack(

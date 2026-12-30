@@ -6,6 +6,7 @@ import 'core/di/injection.dart';
 import 'core/l10n/generated/app_localizations.dart';
 import 'core/router/app_router.dart';
 import 'core/router/route_names.dart';
+import 'core/widgets/edge_back_swipe.dart';
 import 'core/theme/app_theme.dart';
 import 'features/parent/data/local_parent_alerts.dart';
 import 'features/parent/domain/parent_session_repository.dart';
@@ -69,6 +70,10 @@ class _NunuAppState extends State<NunuApp> {
               GlobalCupertinoLocalizations.delegate,
             ],
             routerConfig: _router,
+            builder: (context, child) => EdgeBackSwipe(
+              router: _router,
+              child: child ?? const SizedBox.shrink(),
+            ),
           );
         },
       ),
