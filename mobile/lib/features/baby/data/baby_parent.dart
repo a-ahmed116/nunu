@@ -29,6 +29,8 @@ class BabyParent {
     required this.scene,
     required this.cryPlatform,
     required this.sendSignal,
+    required this.onCommand,
+    required this.buildStatus,
   })  : cry = CryJudge(
           clock: clock,
           platform: cryPlatform,
@@ -70,8 +72,8 @@ class BabyParent {
   var moveWas = false;
   int? cryEventId;
   Duration? cryStartedAt;
-  void Function(PeerMessage message)? onCommand;
-  PeerMessage Function(bool crying)? buildStatus;
+  final void Function(PeerMessage message) onCommand;
+  final PeerMessage Function(bool crying) buildStatus;
 
   bool get connected => handle != null;
   bool get channelOpen => media?.channelOpen == true;
@@ -134,7 +136,7 @@ class BabyParent {
     this.link = link;
     channelSub = media.channelMessages.listen((text) {
       final message = protocol.read(text);
-      if (message != null) onCommand?.call(message);
+      if (message != null) onCommand(message);
     });
     openSub = media.channelOpenChanges.listen((open) {
       if (open) unawaited(sendStatus());
@@ -159,11 +161,7 @@ class BabyParent {
     } catch (_) {}
   }
 
-  Future<void> sendStatus() {
-    final build = buildStatus;
-    if (build == null) return Future.value();
-    return send(build(cry.crying));
-  }
+  Future<void> sendStatus() => send(buildStatus(cry.crying));
 
   Future<void> emitCryEdges() async {
     final now = cry.crying;
@@ -171,14 +169,7 @@ class BabyParent {
       cryWas = true;
       cryEventId = eventId++;
       cryStartedAt = clock.uptime();
-      await send(
-        PeerMessage.event(
-          id: cryEventId!,
-          kind: EventKind.cry,
-          at: atMs(),
-          ms: null,
-        ),
-      );
+      await _sendCry(cryEventId!, null);
       await sendStatus();
     } else if (cryWas && !now && cryEventId != null && cryStartedAt != null) {
       cryWas = false;
@@ -186,16 +177,20 @@ class BabyParent {
       final id = cryEventId!;
       cryEventId = null;
       cryStartedAt = null;
-      await send(
-        PeerMessage.event(
-          id: id,
-          kind: EventKind.cry,
-          at: atMs(),
-          ms: length < 0 ? 0 : length,
-        ),
-      );
+      await _sendCry(id, length < 0 ? 0 : length);
       await sendStatus();
     }
+  }
+
+  Future<void> _sendCry(int id, int? ms) {
+    return send(
+      PeerMessage.event(
+        id: id,
+        kind: EventKind.cry,
+        at: atMs(),
+        ms: ms,
+      ),
+    );
   }
 
   Future<void> emitMoveEdge() async {

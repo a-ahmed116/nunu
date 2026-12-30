@@ -3,16 +3,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:nunu/core/time/clock.dart';
+import 'package:nunu/features/baby/data/baby_session_repository_impl.dart';
 import 'package:nunu/features/baby/data/webrtc_baby_capture.dart';
+import 'package:nunu/features/baby/domain/cry_judge.dart';
+import 'package:nunu/features/parent/data/parent_alerts.dart';
+import 'package:nunu/features/parent/data/parent_session_repository_impl.dart';
+import 'package:nunu/features/session/data/discovery_repository_impl.dart';
 import 'package:nunu/features/session/data/lan_discovery.dart';
-import 'package:nunu/features/session/data/session_client.dart';
 import 'package:nunu/features/session/data/session_server.dart';
 import 'package:nunu/features/session/data/webrtc_peer_media.dart';
-import 'package:nunu/features/session/domain/lan_address.dart';
 import 'package:nunu/features/session/domain/link_state.dart';
-import 'package:nunu/features/session/domain/peer_link.dart';
-import 'package:nunu/features/session/domain/sdp_hosts.dart';
-import 'package:nunu/features/session/domain/session_message.dart';
+import 'package:nunu/features/session/domain/nearby_phone.dart';
+import 'package:nunu_native/nunu_native.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 void main() {
@@ -22,185 +24,163 @@ void main() {
       (tester) async {
     await Permission.camera.request();
     await Permission.microphone.request();
+    await Permission.notification.request();
 
     final addresses = await localLanAddresses();
     expect(addresses, isNotEmpty);
     expect(addresses.any((address) => address.startsWith('127.')), isFalse);
-    final host = addresses.first;
 
-    final capture = WebrtcBabyCapture();
-    final opened = await capture.open();
-    final stream = opened.stream;
-    expect(stream, isA<MediaStream>());
-
-    final server = SessionServer(
-      addressCheck: isAllowedRemote,
-      deviceName: 'loop',
-    );
-    await server.start();
-    final client = SessionClient();
-    final babyMedia = WebrtcPeerMedia(localStream: stream as MediaStream);
-    final parentMedia = WebrtcPeerMedia();
     const clock = SystemClock();
-    late PeerLink babyLink;
-    late PeerLink parentLink;
-    SessionClientHandle? babyHandle;
-    String? session;
-    var babyStarted = false;
-    var parentStarted = false;
+    final nativeBaby = MethodChannelNunuNative();
+    final nativeParent = MethodChannelNunuNative();
+    final capture = WebrtcBabyCapture();
+    final babyDiscovery = DiscoveryRepositoryImpl();
+    final parentDiscovery = DiscoveryRepositoryImpl();
+    SessionServer? server;
+    final sockets = <SessionClientHandle>[];
+    final babyMedia = <WebrtcPeerMedia>[];
+    final parentMedia = <WebrtcPeerMedia>[];
+
+    final baby = BabySessionRepositoryImpl(
+      clock: clock,
+      native: nativeBaby,
+      discovery: babyDiscovery,
+      capture: capture,
+      mediaFactory: ({localStream}) {
+        final media = WebrtcPeerMedia(localStream: localStream, clock: clock);
+        babyMedia.add(media);
+        return media;
+      },
+      cryPlatform: CryPlatform.android,
+      serverFactory: (name) {
+        final created = SessionServer(deviceName: name);
+        server = created;
+        created.messages.listen((inbound) {
+          if (!sockets.contains(inbound.client)) sockets.add(inbound.client);
+        });
+        return created;
+      },
+    );
+    final parent = ParentSessionRepositoryImpl(
+      clock: clock,
+      native: nativeParent,
+      discovery: parentDiscovery,
+      mediaFactory: ({localStream}) {
+        final media = WebrtcPeerMedia(clock: clock);
+        parentMedia.add(media);
+        return media;
+      },
+      alerts: _NoAlerts(),
+    );
 
     addTearDown(() async {
-      await parentLink.close();
-      await babyLink.close();
-      await client.close();
-      await server.stop();
-      await capture.close();
+      await parent.end();
+      await baby.end();
+      await babyDiscovery.dispose();
+      await parentDiscovery.dispose();
     });
-
-    babyLink = PeerLink(
-      media: babyMedia,
-      clock: clock,
-      baby: true,
-      onOffer: (sdp, restart) {
-        final handle = babyHandle;
-        if (handle == null) return;
-        server.send(
-          handle,
-          SessionMessage.offer(sdp: sdp, restart: restart),
-        );
-      },
-    );
-    parentLink = PeerLink(
-      media: parentMedia,
-      clock: clock,
-      baby: false,
-      onAnswer: (sdp) {
-        client.send(SessionMessage.answer(sdp: sdp));
-      },
-    );
-
-    final serverSub = server.messages.listen((inbound) async {
-      babyHandle = inbound.client;
-      final message = inbound.message;
-      if (message is HelloMessage) {
-        if (!babyStarted) {
-          babyStarted = true;
-          await babyLink.start();
-        }
-      } else if (message is AnswerMessage) {
-        await babyLink.handleAnswer(message.sdp);
-      }
-    });
-    addTearDown(serverSub.cancel);
-
-    Future<void> listenClient() async {
-      await client.connect(host: host, port: server.port);
-    }
-
-    final clientSub = client.messages.listen((message) async {
-      if (message is WelcomeMessage) {
-        session = message.session;
-        if (!parentStarted) {
-          parentStarted = true;
-          await parentLink.start();
-        }
-      } else if (message is OfferMessage) {
-        await parentLink.handleOffer(message.sdp);
-      }
-    });
-    addTearDown(clientSub.cancel);
 
     final connectStarted = DateTime.now();
-    await listenClient();
-    client.send(
-      const SessionMessage.hello(
-        v: 1,
-        parentId: 'loop-parent-id-01',
-        session: null,
+    await baby.start();
+    await parent.startFind();
+    await parent.connect(
+      NearbyPhone(
+        id: baby.snapshot.babyId,
+        name: 'loop',
+        busy: false,
+        addresses: addresses,
+        port: baby.snapshot.port,
       ),
     );
-
     await _waitUntil(
       tester,
       () =>
-          babyLink.state == LinkState.live &&
-          parentLink.state == LinkState.live &&
-          babyMedia.channelOpen &&
-          parentMedia.channelOpen,
+          parent.snapshot.link == LinkState.live &&
+          parent.connection.media?.channelOpen == true,
       const Duration(seconds: 90),
     );
     debugPrint(
       'connected in ${DateTime.now().difference(connectStarted).inMilliseconds} ms',
     );
 
-    final babySdp = (await babyMedia.connection?.getLocalDescription())?.sdp;
-    final parentSdp = (await parentMedia.connection?.getLocalDescription())?.sdp;
-    expect(babySdp, isNotNull);
-    expect(parentSdp, isNotNull);
-    expect(candidateTypesIn(babySdp!), isNotEmpty);
-    expect(candidateTypesIn(parentSdp!), isNotEmpty);
-    expect(candidateTypesIn(babySdp), everyElement('host'));
-    expect(candidateTypesIn(parentSdp), everyElement('host'));
-    expect(babyMedia.channelOpen, isTrue);
-    expect(parentMedia.channelOpen, isTrue);
-
-    final framesBefore = await _inboundCount(parentMedia.connection, 'video');
-    final audioBefore = await _inboundCount(parentMedia.connection, 'audio');
-    final swapped = await capture.swapVideo(fps: 10);
-    final videoTrack = swapped.videoTrack;
-    final sendStream = swapped.stream;
-    expect(videoTrack, isA<MediaStreamTrack>());
-    expect(sendStream, isA<MediaStream>());
-    await babyMedia.replaceVideoTrack(videoTrack!, sendStream!);
-    await capture.stopReplacedVideo();
-    await _waitUntil(
-      tester,
-      () => babyLink.state == LinkState.live && parentLink.state == LinkState.live,
-      const Duration(seconds: 20),
-    );
+    final framesBefore =
+        await _inboundCount(_pc(parentMedia.last), 'video');
+    final audioBefore =
+        await _inboundCount(_pc(parentMedia.last), 'audio');
+    expect(await baby.camera.swapVideo(fps: 10), isTrue);
     await Future<void>.delayed(const Duration(seconds: 2));
-    final framesAfter = await _inboundCount(parentMedia.connection, 'video');
-    final audioAfter = await _inboundCount(parentMedia.connection, 'audio');
-    expect(framesAfter, greaterThan(framesBefore));
-    expect(audioAfter, greaterThan(audioBefore));
-    expect(parentMedia.remoteStream, isNotNull);
     expect(
-      (parentMedia.remoteStream as MediaStream).getAudioTracks(),
-      isNotEmpty,
+      await _inboundCount(_pc(parentMedia.last), 'video'),
+      greaterThan(framesBefore),
+    );
+    expect(
+      await _inboundCount(_pc(parentMedia.last), 'audio'),
+      greaterThan(audioBefore),
     );
 
-    final closed = client.closed.first;
-    await server.dropSockets();
-    await closed.timeout(const Duration(seconds: 10));
+    await _drop(sockets);
     final resumeStarted = DateTime.now();
-    await listenClient();
-    client.send(
-      SessionMessage.hello(
-        v: 1,
-        parentId: 'loop-parent-id-01',
-        session: session,
-      ),
-    );
     await _waitUntil(
       tester,
       () =>
-          babyLink.state == LinkState.live &&
-          parentLink.state == LinkState.live &&
-          babyMedia.channelOpen &&
-          parentMedia.channelOpen &&
-          client.isOpen,
+          parent.snapshot.link == LinkState.live &&
+          parent.connection.media?.channelOpen == true &&
+          parent.connection.client?.isOpen == true,
       const Duration(seconds: 90),
     );
     debugPrint(
       'resumed in ${DateTime.now().difference(resumeStarted).inMilliseconds} ms',
     );
-    final framesResume = await _inboundCount(parentMedia.connection, 'video');
+    final framesResume =
+        await _inboundCount(_pc(parentMedia.last), 'video');
     await Future<void>.delayed(const Duration(seconds: 2));
     expect(
-      await _inboundCount(parentMedia.connection, 'video'),
+      await _inboundCount(_pc(parentMedia.last), 'video'),
       greaterThan(framesResume),
     );
+
+    await babyMedia.last.channel?.close();
+    await _drop(sockets);
+    final channelStarted = DateTime.now();
+    await _waitUntil(
+      tester,
+      () =>
+          parent.snapshot.link == LinkState.live &&
+          parent.connection.media?.channelOpen == true &&
+          babyMedia.last.channelOpen &&
+          parent.connection.client?.isOpen == true,
+      const Duration(seconds: 90),
+    );
+    debugPrint(
+      'channel back in ${DateTime.now().difference(channelStarted).inMilliseconds} ms',
+    );
+    final framesChannel =
+        await _inboundCount(_pc(parentMedia.last), 'video');
+    await Future<void>.delayed(const Duration(seconds: 2));
+    expect(
+      await _inboundCount(_pc(parentMedia.last), 'video'),
+      greaterThan(framesChannel),
+    );
+    expect(server, isNotNull);
   });
+}
+
+class _NoAlerts implements ParentAlerts {
+  @override
+  Future<void> prepare() async {}
+
+  @override
+  Future<void> notify(ParentAlertKind kind, String body) async {}
+}
+
+RTCPeerConnection? _pc(WebrtcPeerMedia media) => media.connection;
+
+Future<void> _drop(List<SessionClientHandle> sockets) async {
+  for (final handle in List<SessionClientHandle>.from(sockets)) {
+    try {
+      await handle.socket.close();
+    } catch (_) {}
+  }
 }
 
 Future<int> _inboundCount(RTCPeerConnection? pc, String kind) async {

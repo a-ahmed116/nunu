@@ -6,7 +6,6 @@ import '../../../core/time/clock.dart';
 import '../../session/data/native_guard.dart';
 import '../../session/data/session_server.dart';
 import '../../session/domain/discovery_repository.dart';
-import '../../session/domain/event_kind.dart';
 import '../../session/domain/peer_media_factory.dart';
 import '../../session/domain/peer_message.dart';
 import '../../session/domain/session_message.dart';
@@ -14,9 +13,9 @@ import '../../session/domain/torch_state.dart';
 import '../domain/baby_session_repository.dart';
 import '../domain/cry_judge.dart';
 import '../domain/scene_quiet.dart';
-import '../domain/wake_judge.dart';
 import 'baby_camera.dart';
 import 'baby_capture.dart';
+import 'baby_events.dart';
 import 'baby_parent.dart';
 import 'night_control.dart';
 
@@ -41,6 +40,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
         mediaAllowed = mediaAllowed ?? _alwaysAllowed,
         _scene = SceneQuiet(clock),
         camera = BabyCamera(clock: clock, capture: capture, native: native) {
+    babyEvents = BabyEvents(clock: clock, scene: _scene);
     night = NightControl(clock: clock, native: native, camera: camera);
     camera.onVideoSwapped = _replaceVideo;
     camera.onReopened = _relinkParents;
@@ -63,7 +63,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
   final SceneQuiet _scene;
   final BabyCamera camera;
   late final NightControl night;
-  late WakeJudge _wake;
+  late final BabyEvents babyEvents;
 
   final _snapshots = StreamController<BabySessionSnapshot>.broadcast();
   BabySessionSnapshot _snapshot = BabySessionSnapshot.idle;
@@ -82,7 +82,6 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
   var _charging = false;
   var _level = 0.0;
   var _autoNight = true;
-  var _wakeWas = false;
   String _babyId = '';
   String _name = 'Nunu';
   String _qr = '';
@@ -109,7 +108,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     if (generation != _generation) return;
     _startFault = null;
     night.reset();
-    _wake = WakeJudge(clock, scene: _scene);
+    babyEvents.reset();
     _running = true;
     try {
       await _startBody(generation);
@@ -224,9 +223,8 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
       sendSignal: (client, message) async {
         await _server?.send(client, message);
       },
-    );
-    parent.onCommand = (command) => _onCommand(parent!, command);
-    parent.buildStatus = (crying) => PeerMessage.status(
+      onCommand: (command) => _onCommand(_parents[sessionId]!, command),
+      buildStatus: (crying) => PeerMessage.status(
           battery: _battery,
           charging: _charging,
           camera: camera.cameraOk,
@@ -237,7 +235,8 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
           night: night.state.nightOn,
           nightAuto: _autoNight,
           crying: crying,
-        );
+        ),
+    );
     _parents[sessionId] = parent;
     camera.setWatching(_parents.isNotEmpty);
     await camera.ensureOpen();
@@ -331,16 +330,11 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     if (!_running) return;
     switch (event) {
       case CryMeasured(:final score):
-        for (final parent in _parents.values) {
-          parent.cry.addScore(score);
-        }
-        unawaited(_emitCryEdges());
+        babyEvents.addCry(_parents.values, score);
+        unawaited(babyEvents.emitCry(_parents.values));
       case MotionMeasured(:final share):
-        for (final parent in _parents.values) {
-          parent.motion.addShare(share);
-        }
-        _wake.addShare(share);
-        unawaited(_emitMotionEdges());
+        babyEvents.addMotion(_parents.values, share);
+        unawaited(babyEvents.emitMotion(_connected));
       case LumaMeasured(:final mean):
         night.onLuma(mean.round());
       case LoudnessMeasured(:final level):
@@ -360,37 +354,8 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
   }
 
   void _tickCries() {
-    for (final parent in _parents.values) {
-      parent.cry.tick();
-    }
-    unawaited(_emitCryEdges());
-  }
-
-  Future<void> _emitCryEdges() async {
-    for (final parent in List<BabyParent>.from(_parents.values)) {
-      await parent.emitCryEdges();
-    }
-  }
-
-  Future<void> _emitMotionEdges() async {
-    for (final parent in List<BabyParent>.from(_connected)) {
-      await parent.emitMoveEdge();
-    }
-    final waking = _wake.waking;
-    if (!_wakeWas && waking) {
-      _wakeWas = true;
-      for (final parent in List<BabyParent>.from(_connected)) {
-        await parent.send(
-          PeerMessage.event(
-            id: parent.eventId++,
-            kind: EventKind.wake,
-            at: parent.atMs(),
-            ms: null,
-          ),
-        );
-      }
-    }
-    _wakeWas = waking;
+    babyEvents.tick(_parents.values);
+    unawaited(babyEvents.emitCry(_parents.values));
   }
 
   void _broadcastStatus() {
@@ -410,10 +375,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
   Future<void> _setTorch(bool on) async {
     await camera.setTorch(on);
     _scene.markChange();
-    for (final parent in List<BabyParent>.from(_parents.values)) {
-      parent.motion.onSceneChange();
-    }
-    _wake.onSceneChange();
+    babyEvents.sceneChange(_parents.values);
     _broadcastStatus();
     emit();
   }

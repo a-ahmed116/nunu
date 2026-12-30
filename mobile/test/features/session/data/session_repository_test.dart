@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nunu/features/baby/data/baby_session_repository_impl.dart';
 import 'package:nunu/features/baby/domain/cry_judge.dart';
@@ -61,6 +63,9 @@ class _Harness {
           addressCheck: isAllowedRemoteOrLoopback,
           deviceName: name,
         );
+        _socketWatch = server.messages.listen((inbound) {
+          if (!sockets.contains(inbound.client)) sockets.add(inbound.client);
+        });
         return server;
       },
     );
@@ -91,6 +96,8 @@ class _Harness {
   late final BabySessionRepositoryImpl baby;
   late final ParentSessionRepositoryImpl parent;
   late SessionServer server;
+  final sockets = <SessionClientHandle>[];
+  StreamSubscription<SessionInbound>? _socketWatch;
 
   NearbyPhone get phone => NearbyPhone(
         id: baby.snapshot.babyId,
@@ -107,7 +114,16 @@ class _Harness {
     await _waitUntil(clock, () => parent.snapshot.link == LinkState.live);
   }
 
+  Future<void> dropFromServer() async {
+    for (final handle in List<SessionClientHandle>.from(sockets)) {
+      try {
+        await handle.socket.close();
+      } catch (_) {}
+    }
+  }
+
   Future<void> dispose() async {
+    await _socketWatch?.cancel();
     await parent.end();
     await baby.end();
     await nativeBaby.close();
@@ -193,7 +209,7 @@ void main() {
     addTearDown(again.dispose);
     await again.connect();
     again.parent.connection.sessionId = 'missing-session-id';
-    await again.server.dropSockets();
+    await again.dropFromServer();
     await _waitUntil(
       again.clock,
       () => again.parent.snapshot.sirenNeeded,
@@ -207,7 +223,7 @@ void main() {
     addTearDown(harness.dispose);
     await harness.connect();
     final opens = harness.clientOpens;
-    await harness.server.dropSockets();
+    await harness.dropFromServer();
     await _pump(harness.clock, steps: 2);
     harness.clock.elapse(const Duration(seconds: 2));
     await _waitUntil(
@@ -226,7 +242,7 @@ void main() {
     await harness.connect();
     final babies = harness.pairing.babies.length;
     final parents = harness.pairing.parents.length;
-    await harness.server.dropSockets();
+    await harness.dropFromServer();
     await _pump(harness.clock, steps: 2);
     expect(harness.parent.connection.client?.isOpen, isNot(true));
     harness.clock.elapse(const Duration(seconds: 2));
@@ -302,7 +318,7 @@ void main() {
     await harness.parent.startFind();
     final connecting = harness.parent.connect(harness.phone);
     await Future<void>.delayed(const Duration(milliseconds: 20));
-    await harness.server.dropSockets();
+    await harness.dropFromServer();
     await connecting;
     await Future<void>.delayed(const Duration(milliseconds: 120));
     expect(harness.baby.snapshot.watching, 0);
@@ -331,7 +347,7 @@ void main() {
       await extra.connect(harness.phone);
     }
     await _waitUntil(harness.clock, () => harness.baby.snapshot.watching == 3);
-    await harness.server.dropSockets();
+    await harness.dropFromServer();
     final replacement = ParentSessionRepositoryImpl(
       clock: harness.clock,
       native: FakeNative(),
@@ -492,7 +508,7 @@ void main() {
     addTearDown(harness.dispose);
     await harness.connect();
     harness.pairing.babies.last.closeChannel();
-    await harness.server.dropSockets();
+    await harness.dropFromServer();
     await _pump(harness.clock, steps: 2);
     harness.clock.elapse(const Duration(seconds: 2));
     await _waitUntil(
@@ -517,7 +533,7 @@ void main() {
     await harness.connect();
     harness.pairing.parents.last.failIce();
     harness.pairing.babies.last.closeChannel();
-    await harness.server.dropSockets();
+    await harness.dropFromServer();
     await _pump(harness.clock, steps: 2);
     harness.clock.elapse(const Duration(seconds: 2));
     await _waitUntil(

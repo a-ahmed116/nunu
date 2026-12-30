@@ -115,14 +115,6 @@ class SessionServer {
     } catch (_) {}
   }
 
-  Future<void> dropSockets() async {
-    for (final client in _sockets()) {
-      try {
-        await client.socket.close();
-      } catch (_) {}
-    }
-  }
-
   Future<void> _onRequest(HttpRequest request) async {
     try {
       await _handleRequest(request);
