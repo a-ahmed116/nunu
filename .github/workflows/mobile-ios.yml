@@ -29,6 +29,18 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - name: Check native maths
+        working-directory: mobile
+        run: |
+          SRC=packages/nunu_native/ios/nunu_native/Sources/nunu_native
+          swiftc -O -parse-as-library "$SRC/AnalysisNumbers.swift" "$SRC/FrameMath.swift" "$SRC/AudioMath.swift" packages/nunu_native/ios/nunu_math_check.swift -o /tmp/nunu_math_check
+          /tmp/nunu_math_check
+      - name: Check SoundAnalysis cry scores
+        working-directory: mobile
+        run: |
+          SRC=packages/nunu_native/ios/nunu_native/Sources/nunu_native
+          swiftc -O -parse-as-library "$SRC/AnalysisNumbers.swift" "$SRC/AudioMath.swift" "$SRC/LoudnessWindow.swift" "$SRC/AudioChunk.swift" "$SRC/MicSession.swift" packages/nunu_native/ios/nunu_cry_check.swift -o /tmp/nunu_cry_check
+          /tmp/nunu_cry_check packages/nunu_native/check_audio/baby_cry.wav packages/nunu_native/check_audio/speech.wav
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.47.2

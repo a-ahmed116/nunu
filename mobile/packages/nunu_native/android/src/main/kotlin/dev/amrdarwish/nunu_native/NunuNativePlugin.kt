@@ -38,6 +38,8 @@ class NunuNativePlugin :
     private var siren: MediaPlayer? = null
     private var oneshot: MediaPlayer? = null
     private var batteryReceiver: BroadcastReceiver? = null
+    private var frames: FrameProcessor? = null
+    private var mic: MicProcessor? = null
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         appContext = binding.applicationContext
@@ -55,6 +57,10 @@ class NunuNativePlugin :
         events.setStreamHandler(null)
         stopSounds()
         stopBattery()
+        frames?.stop()
+        frames = null
+        mic?.stop()
+        mic = null
         PipController.listener = null
         appContext = null
     }
@@ -148,8 +154,38 @@ class NunuNativePlugin :
                 appContext?.let { MonitorService.stop(it) }
                 result.success(null)
             }
-            "startAnalysis", "moveAnalysisToVideoTrack", "stopAnalysis", "setNightProcessing" ->
-                result.notImplemented()
+            "startAnalysis" -> {
+                val videoTrackId = call.argument<String>("videoTrackId").orEmpty()
+                val audioTrackId = call.argument<String>("audioTrackId").orEmpty()
+                if (!processor().start(videoTrackId)) {
+                    result.error("no_track", "local video track missing", null)
+                    return
+                }
+                if (!microphone().start(audioTrackId)) {
+                    frames?.stopKeepingNight()
+                    result.error("no_track", "local audio track missing", null)
+                    return
+                }
+                result.success(null)
+            }
+            "moveAnalysisToVideoTrack" -> {
+                val videoTrackId = call.argument<String>("videoTrackId").orEmpty()
+                if (!processor().moveTo(videoTrackId)) {
+                    result.error("no_track", "local video track missing", null)
+                    return
+                }
+                result.success(null)
+            }
+            "stopAnalysis" -> {
+                frames?.stop()
+                mic?.stop()
+                result.success(null)
+            }
+            "setNightProcessing" -> {
+                val enabled = call.argument<Boolean>("enabled") ?: false
+                processor().setNight(enabled)
+                result.success(null)
+            }
             "setNightExposure" -> result.success(false)
             "play" -> {
                 playSound(call.argument<String>("sound").orEmpty())
@@ -197,8 +233,30 @@ class NunuNativePlugin :
                 }
                 result.success(null)
             }
+            "isLocalNetworkDenied" -> result.success(false)
             else -> result.notImplemented()
         }
+    }
+
+    private fun processor(): FrameProcessor {
+        val existing = frames
+        if (existing != null) return existing
+        val created = FrameProcessor { payload ->
+            sink?.success(payload)
+        }
+        frames = created
+        return created
+    }
+
+    private fun microphone(): MicProcessor {
+        val existing = mic
+        if (existing != null) return existing
+        val context = appContext ?: throw IllegalStateException("no context")
+        val created = MicProcessor(context) { payload ->
+            sink?.success(payload)
+        }
+        mic = created
+        return created
     }
 
     private fun playSound(sound: String) {

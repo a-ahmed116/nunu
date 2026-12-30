@@ -1,5 +1,6 @@
 import AVFoundation
 import Flutter
+import Network
 import UIKit
 
 public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
@@ -11,6 +12,12 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
   private var oneshot: AVAudioPlayer?
   private var batteryObserver: NSObjectProtocol?
   private var savedBrightness: CGFloat?
+  private var localNetworkBrowser: NWBrowser?
+  private var localNetworkTimer: DispatchWorkItem?
+  private var localNetworkWaiters: [FlutterResult] = []
+  private var localNetworkRunning = false
+  private var frames: FrameProcessor?
+  private var mic: MicProcessor?
 
   public static func register(with registrar: FlutterPluginRegistrar) {
     let instance = NunuNativePlugin()
@@ -36,6 +43,14 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
   public func onCancel(withArguments arguments: Any?) -> FlutterError? {
     sink = nil
     return nil
+  }
+
+  public func detachFromEngine(for registrar: FlutterPluginRegistrar) {
+    NightExposure.restoreIfNeeded()
+    frames?.stop()
+    mic?.stop()
+    frames = nil
+    mic = nil
   }
 
   public func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
@@ -73,10 +88,40 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
       result(nil)
     case "startService", "stopService":
       result(nil)
-    case "startAnalysis", "moveAnalysisToVideoTrack", "stopAnalysis", "setNightProcessing":
-      result(FlutterMethodNotImplemented)
+    case "startAnalysis":
+      let args = call.arguments as? [String: Any] ?? [:]
+      let videoTrackId = args["videoTrackId"] as? String ?? ""
+      let audioTrackId = args["audioTrackId"] as? String ?? ""
+      if !processor().start(videoTrackId) {
+        result(FlutterError(code: "no_track", message: "local video track missing", details: nil))
+        return
+      }
+      if !microphone().start(audioTrackId) {
+        frames?.stopKeepingNight()
+        result(FlutterError(code: "no_track", message: "local audio track missing", details: nil))
+        return
+      }
+      result(nil)
+    case "moveAnalysisToVideoTrack":
+      let args = call.arguments as? [String: Any] ?? [:]
+      let videoTrackId = args["videoTrackId"] as? String ?? ""
+      if !processor().moveTo(videoTrackId) {
+        result(FlutterError(code: "no_track", message: "local video track missing", details: nil))
+        return
+      }
+      result(nil)
+    case "stopAnalysis":
+      NightExposure.restoreIfNeeded()
+      frames?.stop()
+      mic?.stop()
+      result(nil)
+    case "setNightProcessing":
+      let args = call.arguments as? [String: Any] ?? [:]
+      processor().setNight(args["enabled"] as? Bool ?? false)
+      result(nil)
     case "setNightExposure":
-      result(false)
+      let args = call.arguments as? [String: Any] ?? [:]
+      result(NightExposure.set(args["enabled"] as? Bool ?? false))
     case "play":
       let args = call.arguments as? [String: Any] ?? [:]
       play(args["sound"] as? String ?? "")
@@ -110,8 +155,76 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
         UIApplication.shared.open(url)
       }
       result(nil)
+    case "isLocalNetworkDenied":
+      checkLocalNetwork(result)
     default:
       result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func emitEvent(_ payload: [String: Any]) {
+    DispatchQueue.main.async { [weak self] in
+      self?.sink?(payload)
+    }
+  }
+
+  private func processor() -> FrameProcessor {
+    if let frames { return frames }
+    let created = FrameProcessor { [weak self] payload in
+      self?.emitEvent(payload)
+    }
+    frames = created
+    return created
+  }
+
+  private func microphone() -> MicProcessor {
+    if let mic { return mic }
+    let created = MicProcessor { [weak self] payload in
+      self?.emitEvent(payload)
+    }
+    mic = created
+    return created
+  }
+
+  private func checkLocalNetwork(_ result: @escaping FlutterResult) {
+    localNetworkWaiters.append(result)
+    if localNetworkRunning { return }
+    localNetworkRunning = true
+    let browser = NWBrowser(for: .bonjour(type: "_nunu._tcp", domain: nil), using: .tcp)
+    localNetworkBrowser = browser
+    browser.stateUpdateHandler = { [weak self] state in
+      guard let self else { return }
+      switch state {
+      case .ready:
+        self.finishLocalNetwork(false)
+      case .waiting(let error):
+        if case .dns(let code) = error, code == -65570 {
+          self.finishLocalNetwork(true)
+        }
+      default:
+        break
+      }
+    }
+    browser.start(queue: .main)
+    let timer = DispatchWorkItem { [weak self] in
+      self?.finishLocalNetwork(false)
+    }
+    localNetworkTimer = timer
+    DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: timer)
+  }
+
+  private func finishLocalNetwork(_ denied: Bool) {
+    if !localNetworkRunning { return }
+    localNetworkRunning = false
+    localNetworkBrowser?.stateUpdateHandler = nil
+    localNetworkBrowser?.cancel()
+    localNetworkBrowser = nil
+    localNetworkTimer?.cancel()
+    localNetworkTimer = nil
+    let waiters = localNetworkWaiters
+    localNetworkWaiters = []
+    for waiter in waiters {
+      waiter(denied)
     }
   }
 
