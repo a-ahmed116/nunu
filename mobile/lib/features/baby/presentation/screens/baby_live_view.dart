@@ -10,6 +10,7 @@ import '../../../../core/widgets/edge_rim.dart';
 import '../../../../core/widgets/secondary_button.dart';
 import '../../../../core/widgets/video_surface.dart';
 import '../bloc/baby_state.dart';
+import '../widgets/baby_camera_scrims.dart';
 
 class BabyLiveView extends StatelessWidget {
   const BabyLiveView({
@@ -43,48 +44,7 @@ class BabyLiveView extends StatelessWidget {
             children: [
               if (!state.glow) ...[
                 VideoSurface(preview: preview),
-                const Align(
-                  alignment: Alignment.topCenter,
-                  child: SizedBox(
-                    height: 150,
-                    width: double.infinity,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Color(0xC7000000),
-                            Color(0x8C000000),
-                            Color(0x00000000),
-                          ],
-                          stops: [0, 0.6, 1],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const Align(
-                  alignment: Alignment.bottomCenter,
-                  child: SizedBox(
-                    height: 220,
-                    width: double.infinity,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.bottomCenter,
-                          end: Alignment.topCenter,
-                          colors: [
-                            Color(0xD1000000),
-                            Color(0x99000000),
-                            Color(0x00000000),
-                          ],
-                          stops: [0, 0.55, 1],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+                const BabyCameraScrims(),
               ],
               PositionedDirectional(
                 start: 28,

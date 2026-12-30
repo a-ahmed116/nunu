@@ -92,6 +92,8 @@ Every control has a semantic label from the `.arb` files and a touch area of at 
 
 **Changing text over video**: keep the scrims from the metrics so white text stays readable on a bright picture.
 
+BabyWaiting shows the camera full screen with the BabyLive scrims, and Ready with the waiting line sits 24 px above the QR button.
+
 ## 6. Screenshot harness
 
 `test/screens/screens_test.dart` renders each picture in `design/screens/` with the real widgets and writes `mobile/build/screens/<Name>.png`. It works without a device.

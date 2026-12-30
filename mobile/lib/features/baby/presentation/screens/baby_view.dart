@@ -20,10 +20,12 @@ class BabyView extends StatelessWidget {
     required this.onOpenSettings,
     required this.onRetry,
     this.preview,
+    this.cameraOk = true,
   });
 
   final BabyState state;
   final Widget? preview;
+  final bool cameraOk;
   final VoidCallback onBack;
   final VoidCallback onQr;
   final VoidCallback onHideQr;
@@ -36,11 +38,17 @@ class BabyView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return switch (state.phase) {
-      BabyPhase.waiting => BabyWaitingView(onBack: onBack, onQr: onQr),
+      BabyPhase.waiting => BabyWaitingView(
+        onBack: onBack,
+        onQr: onQr,
+        preview: preview,
+        cameraOk: cameraOk,
+      ),
       BabyPhase.qr => BabyQrView(
         qr: state.qr,
         onBack: onBack,
         onHide: onHideQr,
+        preview: preview,
       ),
       BabyPhase.live => BabyLiveView(
         state: state,

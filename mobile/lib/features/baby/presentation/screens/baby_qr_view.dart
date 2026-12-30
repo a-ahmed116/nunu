@@ -11,6 +11,7 @@ import '../../../../core/widgets/balanced_text.dart';
 import '../../../../core/widgets/edge_rim.dart';
 import '../../../../core/widgets/page_back_button.dart';
 import '../../../../core/widgets/secondary_button.dart';
+import '../../../../core/widgets/video_surface.dart';
 
 class BabyQrView extends StatelessWidget {
   const BabyQrView({
@@ -18,11 +19,13 @@ class BabyQrView extends StatelessWidget {
     required this.qr,
     required this.onBack,
     required this.onHide,
+    this.preview,
   });
 
   final String qr;
   final VoidCallback onBack;
   final VoidCallback onHide;
+  final Widget? preview;
 
   @override
   Widget build(BuildContext context) {
@@ -33,12 +36,16 @@ class BabyQrView extends StatelessWidget {
         : 48.0;
     return AlwaysDark(
       child: Material(
-        color: AppColors.groundDark,
+        color: AppColors.black,
         child: LayoutBuilder(
           builder: (context, constraints) {
             return Stack(
               fit: StackFit.expand,
               children: [
+                Positioned.fill(child: VideoSurface(preview: preview)),
+                const Positioned.fill(
+                  child: ColoredBox(color: Color(0x99000000)),
+                ),
                 Semantics(
                   container: true,
                   explicitChildNodes: true,

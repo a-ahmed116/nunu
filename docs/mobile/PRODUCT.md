@@ -97,7 +97,7 @@ Pictures are in `design/screens/`. Every name below is a file there.
 
 ### Baby phone
 
-- Opening `/baby` asks for camera and microphone, then shows BabyWaiting. Camera and microphone are off until a parent connects. A refusal shows CameraBlocked.
+- Opening `/baby` asks for camera and microphone, then shows BabyWaiting with the camera picture. A refusal shows CameraBlocked.
 - "QR code" shows BabyQr; "Hide code" returns.
 - A parent connecting is accepted automatically and opens BabyLive. "متصل" / "Connected", timer, and the number of phones watching.
 - After 30 s without a touch: BabyDim, true black, minimum brightness, with an icon, a title and a sub line centred on the screen. A tap brings BabyLive back.
