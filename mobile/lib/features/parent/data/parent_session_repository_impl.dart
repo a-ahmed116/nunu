@@ -285,13 +285,7 @@ class ParentSessionRepositoryImpl implements ParentSessionRepository {
       return;
     }
     if (message is ByeMessage) {
-      _phase = ParentPhase.ended;
-      _endReason = ParentEndReason.bye;
-      alarms.markClean();
-      await connection.close();
-      await guardNativeVoid(native.stopService);
-      await guardNativeVoid(native.detachPip);
-      emit();
+      await _babyEnded();
     }
   }
 
@@ -346,18 +340,19 @@ class ParentSessionRepositoryImpl implements ParentSessionRepository {
       return;
     }
     if (message is EndMessage) {
-      _phase = ParentPhase.ended;
-      _endReason = ParentEndReason.babyEnd;
-      alarms.markClean();
-      unawaited(_cleanBabyEnd());
-      emit();
+      unawaited(_babyEnded());
     }
   }
 
-  Future<void> _cleanBabyEnd() async {
+  Future<void> _babyEnded() async {
+    if (_phase == ParentPhase.ended) return;
+    _phase = ParentPhase.ended;
+    _endReason = ParentEndReason.babyEnd;
+    alarms.markClean();
     await connection.close();
     await guardNativeVoid(native.stopService);
     await guardNativeVoid(native.detachPip);
+    emit();
   }
 
   void emit() {
