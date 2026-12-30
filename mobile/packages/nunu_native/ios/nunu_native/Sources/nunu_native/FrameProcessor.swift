@@ -234,7 +234,7 @@ private final class LumaPlane {
   let height: Int
   let stride: Int
   private let pixelBuffer: CVPixelBuffer?
-  private let i420: RTCI420Buffer?
+  private let i420: RTCI420BufferProtocol?
 
   init?(pixelBuffer: CVPixelBuffer) {
     CVPixelBufferLockBaseAddress(pixelBuffer, .readOnly)
@@ -260,7 +260,7 @@ private final class LumaPlane {
     i420 = nil
   }
 
-  init(i420: RTCI420Buffer) {
+  init(i420: RTCI420BufferProtocol) {
     ptr = UnsafePointer(i420.dataY)
     width = Int(i420.width)
     height = Int(i420.height)
