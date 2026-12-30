@@ -524,7 +524,7 @@ final class NightPipeline {
       hist[FrameMath.roundedState(Int(shown[i]))] += 1
     }
     let rawBlack = FrameMath.percentile(hist, total: count, fraction: AnalysisNumbers.nightBlackPercentile)
-    measureTiles(shown, width: width, height: height, black: toneReady ? shownBlack : rawBlack)
+    measureTiles(shown, width: width, height: height, black: rawBlack)
     buildGains()
     holdMap(rawBlack: rawBlack)
     let tileW = max(1, width / tilesX)
@@ -554,31 +554,38 @@ final class NightPipeline {
   ) {
     let den = max(1, tileW * 2)
     var x = 0
-    while x < width && 2 * x + 1 - tileW <= 0 {
-      writeGain(shown, y: y, x: x, width: width, black: black, local: colGain[0], row: row)
-      x += 1
-    }
     var x0 = 0
-    while x0 < tilesX - 1 && x < width {
-      let g0 = colGain[x0]
-      let span = colGain[x0 + 1] - g0
-      var frac = 2 * x + 1 - tileW - x0 * den
-      var local = g0 + span * frac / den
-      var rem = span * frac - (local - g0) * den
-      while x < width {
-        let num = 2 * x + 1 - tileW
-        if num >= (tilesX - 1) * den { break }
-        if num > 0 && num / den != x0 { break }
-        writeGain(shown, y: y, x: x, width: width, black: black, local: local, row: row)
-        x += 1
-        rem += span * 2
-        local += rem / den
-        rem = rem % den
-      }
-      x0 += 1
-    }
+    var local = colGain[0]
+    var step = 0
+    var rem = 0
     while x < width {
-      writeGain(shown, y: y, x: x, width: width, black: black, local: colGain[tilesX - 1], row: row)
+      let num = 2 * x + 1 - tileW
+      if num <= 0 {
+        local = colGain[0]
+      } else if num >= (tilesX - 1) * den {
+        local = colGain[tilesX - 1]
+      } else {
+        let next = min(num / den, tilesX - 2)
+        if x == 0 || next != x0 || num - next * den < 2 {
+          x0 = next
+          let frac = num - x0 * den
+          let span = colGain[x0 + 1] - colGain[x0]
+          local = colGain[x0] + span * frac / den
+          step = span * 2 / den
+          rem = (span * 2) % den
+        } else {
+          local += step
+          rem += (colGain[x0 + 1] - colGain[x0]) * 2 - step * den
+          if rem >= den {
+            local += 1
+            rem -= den
+          } else if rem <= -den {
+            local -= 1
+            rem += den
+          }
+        }
+      }
+      writeGain(shown, y: y, x: x, width: width, black: black, local: local, row: row)
       x += 1
     }
   }
