@@ -102,6 +102,8 @@ class FakeNative implements NunuNative {
   }
 
   var torchAdjustable = true;
+  var torchOk = true;
+  Duration torchDelay = Duration.zero;
   final torchLevels = <double>[];
 
   @override
@@ -109,8 +111,11 @@ class FakeNative implements NunuNative {
 
   @override
   Future<bool> setTorchLevel(double level) async {
+    if (torchDelay > Duration.zero) {
+      await Future<void>.delayed(torchDelay);
+    }
     torchLevels.add(level);
-    return true;
+    return torchOk;
   }
 
   @override
@@ -170,16 +175,17 @@ class FakeCapture implements BabyCapture {
   }
 
   var torchPresent = true;
+  var torchOk = true;
 
   @override
   Future<bool> hasTorch() async => torchPresent;
 
   @override
   Future<bool> setTorch(bool on, {double level = 1}) async {
-    torch = on;
-    torchLevel = on ? level : 0;
+    torch = on && torchOk;
+    torchLevel = torch ? level : 0;
     torchLevels.add(torchLevel);
-    return true;
+    return torchOk;
   }
 
   @override

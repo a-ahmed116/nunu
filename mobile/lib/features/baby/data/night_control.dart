@@ -143,7 +143,6 @@ class NightControl {
   Future<void> _setExposure(bool night) async {
     final exposure = await guardNative(() => native.setNightExposure(night));
     if (exposure == true) scene.markChange();
-    if (camera.torchOn) await camera.setTorch(true);
   }
 
   Future<void> close() async {

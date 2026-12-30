@@ -226,7 +226,68 @@ void main() {
       ),
     );
     final bar = tester.getRect(find.byType(LiveLightBar));
-    await tester.tapAt(Offset(bar.center.dx - 110 + 8, bar.center.dy));
+    await tester.tapAt(Offset(bar.center.dx - 110 + 18, bar.center.dy));
     expect(picked, greaterThan(0.8));
+  });
+
+  testWidgets('light bar thumb stays after release', (tester) async {
+    final level = ValueNotifier(0.1);
+    addTearDown(level.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Stack(
+            children: [
+              ValueListenableBuilder<double>(
+                valueListenable: level,
+                builder: (context, value, _) =>
+                    LiveLightBar(level: value, onLevel: (_) {}),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final bar = find.byType(LiveLightBar);
+    final gesture = await tester.startGesture(tester.getCenter(bar));
+    await gesture.moveBy(const Offset(40, 0));
+    await gesture.up();
+    await tester.pump();
+    final held = tester.getSemantics(find.bySemanticsLabel('Flash strength')).value;
+    level.value = 0.1;
+    await tester.pump();
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Flash strength')).value,
+      held,
+    );
+    expect(held, isNot('10%'));
+  });
+
+  testWidgets('light bar thumb sits under the finger at both ends', (
+    tester,
+  ) async {
+    final sent = <double>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Stack(
+            children: [LiveLightBar(level: 0.4, onLevel: sent.add)],
+          ),
+        ),
+      ),
+    );
+    final bar = tester.getRect(find.byType(LiveLightBar));
+    await tester.tapAt(Offset(bar.center.dx - 110 + 18, bar.center.dy));
+    expect(sent, hasLength(1));
+    expect(sent.single, closeTo(0.05, 0.02));
+    await tester.tapAt(Offset(bar.center.dx + 110 - 18, bar.center.dy));
+    expect(sent, hasLength(2));
+    expect(sent.last, closeTo(1.0, 0.02));
   });
 }

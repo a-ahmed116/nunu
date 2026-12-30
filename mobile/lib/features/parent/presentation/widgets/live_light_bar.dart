@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/l10n/generated/app_localizations.dart';
@@ -8,6 +10,9 @@ import '../bloc/live_state.dart';
 import '../screens/live_chrome.dart';
 
 const lightSendEvery = Duration(milliseconds: 150);
+const lightBarWidth = 220.0;
+const lightBarInset = 18.0;
+const lightHold = Duration(seconds: 1);
 
 bool liveLightBarVisible(LiveState state) {
   return state.torch == TorchState.on &&
@@ -37,14 +42,33 @@ class LiveLightBar extends StatefulWidget {
 
 class _LiveLightBarState extends State<LiveLightBar> {
   double? _drag;
+  double? _held;
   DateTime? _sentAt;
+  Timer? _holdTimer;
 
-  double get _level => _drag ?? widget.level;
+  double get _level => _drag ?? _held ?? widget.level;
 
   DateTime _now() => widget.now?.call() ?? DateTime.now();
 
+  @override
+  void didUpdateWidget(LiveLightBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final held = _held;
+    if (held != null && (widget.level - held).abs() <= 0.01) {
+      _held = null;
+      _holdTimer?.cancel();
+    }
+  }
+
+  @override
+  void dispose() {
+    _holdTimer?.cancel();
+    super.dispose();
+  }
+
   double _fromDx(double dx, double width, bool rtl) {
-    final t = (dx / width).clamp(0.0, 1.0);
+    final inner = width - lightBarInset * 2;
+    final t = ((dx - lightBarInset) / inner).clamp(0.0, 1.0);
     final along = rtl ? 1 - t : t;
     return 0.05 + along * 0.95;
   }
@@ -61,9 +85,27 @@ class _LiveLightBarState extends State<LiveLightBar> {
     widget.onLevel(level);
   }
 
+  void _hold(double level) {
+    _held = level;
+    _holdTimer?.cancel();
+    _holdTimer = Timer(lightHold, () {
+      if (!mounted) return;
+      setState(() => _held = null);
+    });
+  }
+
   void _end() {
     final level = _drag;
-    if (level != null) widget.onLevel(level);
+    if (level != null) {
+      widget.onLevel(level);
+      _hold(level);
+    }
+    setState(() => _drag = null);
+  }
+
+  void _tap(double level) {
+    widget.onLevel(level);
+    _hold(level);
     setState(() => _drag = null);
   }
 
@@ -73,6 +115,7 @@ class _LiveLightBarState extends State<LiveLightBar> {
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final bottom = liveBottomPad(context) + 78 + 12;
     final level = _level.clamp(0.05, 1.0);
+    final percent = (level * 100).round();
     return Positioned(
       left: 0,
       right: 0,
@@ -81,54 +124,52 @@ class _LiveLightBarState extends State<LiveLightBar> {
         child: Semantics(
           slider: true,
           label: l10n.flashStrength,
-          value: level.toStringAsFixed(2),
-          increasedValue: (level + 0.1).clamp(0.05, 1.0).toStringAsFixed(2),
-          decreasedValue: (level - 0.1).clamp(0.05, 1.0).toStringAsFixed(2),
+          value: '$percent%',
+          increasedValue: '${((level + 0.1).clamp(0.05, 1.0) * 100).round()}%',
+          decreasedValue: '${((level - 0.1).clamp(0.05, 1.0) * 100).round()}%',
           onIncrease: () => widget.onLevel((level + 0.1).clamp(0.05, 1.0)),
           onDecrease: () => widget.onLevel((level - 0.1).clamp(0.05, 1.0)),
           child: SizedBox(
-            width: 220,
             height: 48,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final width = constraints.maxWidth;
-                return GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTapDown: (details) {
-                    _move(
-                      _fromDx(details.localPosition.dx, width, rtl),
-                      force: true,
-                    );
-                    _end();
-                  },
-                  onHorizontalDragStart: (details) {
-                    _move(
-                      _fromDx(details.localPosition.dx, width, rtl),
-                      force: true,
-                    );
-                  },
-                  onHorizontalDragUpdate: (details) {
-                    _move(
-                      _fromDx(details.localPosition.dx, width, rtl),
-                      force: false,
-                    );
-                  },
-                  onHorizontalDragEnd: (_) => _end(),
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 2),
-                        child: LiveLightIcons(),
-                      ),
-                      CustomPaint(
-                        painter: _LightPainter(level: level, rtl: rtl),
-                        child: const SizedBox.expand(),
-                      ),
-                    ],
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const LiveLightIcon(dim: true),
+                SizedBox(
+                  width: lightBarWidth,
+                  height: 48,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final width = constraints.maxWidth;
+                      return GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTapUp: (details) {
+                          _tap(_fromDx(details.localPosition.dx, width, rtl));
+                        },
+                        onHorizontalDragStart: (details) {
+                          _move(
+                            _fromDx(details.localPosition.dx, width, rtl),
+                            force: true,
+                          );
+                        },
+                        onHorizontalDragUpdate: (details) {
+                          _move(
+                            _fromDx(details.localPosition.dx, width, rtl),
+                            force: false,
+                          );
+                        },
+                        onHorizontalDragEnd: (_) => _end(),
+                        onHorizontalDragCancel: _end,
+                        child: CustomPaint(
+                          painter: _LightPainter(level: level, rtl: rtl),
+                          child: const SizedBox.expand(),
+                        ),
+                      );
+                    },
                   ),
-                );
-              },
+                ),
+                const LiveLightIcon(dim: false),
+              ],
             ),
           ),
         ),
@@ -146,11 +187,14 @@ class _LightPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final along = ((level - 0.05) / 0.95).clamp(0.0, 1.0);
-    final thumbX = rtl ? size.width * (1 - along) : size.width * along;
+    final inner = size.width - lightBarInset * 2;
+    final thumbX = rtl
+        ? lightBarInset + inner * (1 - along)
+        : lightBarInset + inner * along;
     final track = RRect.fromLTRBR(
-      18,
+      lightBarInset,
       size.height / 2 - 3,
-      size.width - 18,
+      size.width - lightBarInset,
       size.height / 2 + 3,
       const Radius.circular(3),
     );
@@ -159,7 +203,7 @@ class _LightPainter extends CustomPainter {
       Paint()..color = AppColors.cream.withValues(alpha: 0.35),
     );
     canvas.drawCircle(
-      Offset(thumbX.clamp(18, size.width - 18), size.height / 2),
+      Offset(thumbX, size.height / 2),
       12,
       Paint()..color = AppColors.cream,
     );
@@ -170,20 +214,16 @@ class _LightPainter extends CustomPainter {
       oldDelegate.level != level || oldDelegate.rtl != rtl;
 }
 
-class LiveLightIcons extends StatelessWidget {
-  const LiveLightIcons({super.key});
+class LiveLightIcon extends StatelessWidget {
+  const LiveLightIcon({super.key, required this.dim});
+
+  final bool dim;
 
   @override
   Widget build(BuildContext context) {
-    return const Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Opacity(
-          opacity: 0.45,
-          child: NunuIcon(NunuGlyph.flash, size: 16, color: AppColors.cream),
-        ),
-        NunuIcon(NunuGlyph.flash, size: 16, color: AppColors.cream),
-      ],
+    return Opacity(
+      opacity: dim ? 0.45 : 1,
+      child: const NunuIcon(NunuGlyph.flash, size: 16, color: AppColors.cream),
     );
   }
 }

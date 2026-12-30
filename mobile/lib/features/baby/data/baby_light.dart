@@ -23,11 +23,24 @@ class BabyLight {
 
   var adjustable = false;
   var hasFlash = false;
-  var on = false;
   var flashOn = false;
   var lampOn = false;
   var level = 0.1;
   double? lampLevelNow;
+
+  bool get on => flashOn || lampOn;
+
+  var _wantOn = false;
+  var _wantLevel = 0.1;
+  var _appliedOn = false;
+  var _appliedLevel = 0.1;
+  var _appliedOnce = false;
+  Future<void>? _running;
+
+  bool get _caughtUp =>
+      _appliedOnce &&
+      _appliedOn == _wantOn &&
+      (!_wantOn || _appliedLevel == _wantLevel);
 
   Future<void> prepare() async {
     try {
@@ -38,49 +51,83 @@ class BabyLight {
     hasFlash = await capture.hasTorch();
   }
 
-  Future<void> set(bool wantOn, double wantLevel) async {
-    if (!lightLevelOk(wantLevel)) wantLevel = level;
+  Future<void> set(bool wantOn, double wantLevel) {
+    if (!lightLevelOk(wantLevel)) wantLevel = _wantLevel;
+    _wantOn = wantOn;
+    _wantLevel = wantLevel;
     level = wantLevel;
-    on = wantOn;
+    return _kick();
+  }
+
+  Future<void> clear() {
+    _wantOn = false;
+    return _kick();
+  }
+
+  Future<void> _kick() async {
+    while (!_caughtUp) {
+      final run = _running ??= _run();
+      await run;
+    }
+  }
+
+  Future<void> _run() async {
+    try {
+      while (true) {
+        final wantOn = _wantOn;
+        final wantLevel = _wantLevel;
+        await _apply(wantOn, wantLevel);
+        _appliedOn = wantOn;
+        _appliedLevel = wantLevel;
+        _appliedOnce = true;
+        if (wantOn == _wantOn && wantLevel == _wantLevel) return;
+      }
+    } finally {
+      _running = null;
+    }
+  }
+
+  Future<void> _apply(bool wantOn, double wantLevel) async {
+    level = wantLevel;
     if (!wantOn) {
-      await clear();
+      await _off();
       return;
     }
     if (adjustable) {
       await _lamp(false);
-      flashOn = await _flash(true, level);
+      final ok = await native.setTorchLevel(wantLevel);
+      flashOn = ok;
       return;
     }
     final flash =
-        hasFlash && (flashOn ? level >= lampStayUntil : level >= lampUntil);
+        hasFlash && (flashOn ? wantLevel >= lampStayUntil : wantLevel >= lampUntil);
     if (flash) {
       await _lamp(false);
-      flashOn = await _flash(true, 1);
+      flashOn = await capture.setTorch(true, level: 1);
+      if (!flashOn) await _lamp(true, full: true);
       return;
     }
     if (flashOn) {
-      await _flash(false, 0);
+      await capture.setTorch(false, level: 0);
       flashOn = false;
     }
     await _lamp(true);
   }
 
-  Future<void> clear() async {
-    on = false;
+  Future<void> _off() async {
     if (flashOn) {
-      await _flash(false, 0);
+      if (adjustable) {
+        await native.setTorchLevel(0);
+      } else {
+        await capture.setTorch(false, level: 0);
+      }
       flashOn = false;
     }
     await _lamp(false);
   }
 
-  Future<bool> _flash(bool want, double value) async {
-    if (adjustable) return native.setTorchLevel(want ? value : 0);
-    return capture.setTorch(want, level: want ? 1 : 0);
-  }
-
-  Future<void> _lamp(bool want) async {
+  Future<void> _lamp(bool want, {bool full = false}) async {
     lampOn = want;
-    lampLevelNow = want ? lampBrightness(level) : null;
+    lampLevelNow = want ? (full ? 1.0 : lampBrightness(level)) : null;
   }
 }
