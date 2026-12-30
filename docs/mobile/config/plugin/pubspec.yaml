@@ -1,0 +1,27 @@
+name: nunu_native
+description: Native camera, sound, floating window and background services for Nunu.
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ^3.13.2
+  flutter: ">=3.47.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_webrtc: 1.8.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: 6.0.0
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: dev.amrdarwish.nunu_native
+        pluginClass: NunuNativePlugin
+      ios:
+        pluginClass: NunuNativePlugin

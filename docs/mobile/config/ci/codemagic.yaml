@@ -1,0 +1,23 @@
+workflows:
+  ios-ipa:
+    name: Nunu unsigned IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 40
+    working_directory: mobile
+    environment:
+      flutter: 3.47.2
+      xcode: latest
+    scripts:
+      - name: Dependencies
+        script: flutter pub get
+      - name: Generated code
+        script: dart run build_runner build
+      - name: Build
+        script: flutter build ios --release --no-codesign --dart-define=NUNU_DIAGNOSTICS=true
+      - name: Package IPA
+        script: |
+          mkdir -p build/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
+          cd build/ipa && zip -qry Nunu.ipa Payload
+    artifacts:
+      - mobile/build/ipa/Nunu.ipa

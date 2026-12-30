@@ -1,0 +1,53 @@
+name: Mobile iOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: compile checks the build only, ipa uploads an installable file
+        type: choice
+        options:
+          - compile
+          - ipa
+        default: compile
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.2
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: dart run build_runner build
+      - run: flutter build ios --release --no-codesign --dart-define=NUNU_DIAGNOSTICS=${{ inputs.kind == 'ipa' }}
+      - name: Package IPA
+        if: inputs.kind == 'ipa'
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
+          cd build/ipa
+          zip -qry Nunu.ipa Payload
+      - uses: actions/upload-artifact@v7
+        if: inputs.kind == 'ipa'
+        with:
+          name: Nunu-ipa
+          path: mobile/build/ipa/Nunu.ipa
+          retention-days: 3
+          if-no-files-found: error
