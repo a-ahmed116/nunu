@@ -347,8 +347,8 @@ final class NightPipeline {
         let g0 = colGain[min(x0, tilesX - 1)]
         let g1 = colGain[min(x0 + 1, tilesX - 1)]
         let local = g0 + (((g1 - g0) * mapFx[x] + 512) >> 10)
-        let lifted = max(0, FrameMath.roundedState(Int(src[x])) - shownBlack)
-        let gained = (lifted * local + FrameMath.toneScale / 2) / FrameMath.toneScale
+        let lifted = max(0, Int(src[x]) - (shownBlack << FrameMath.stateShift))
+        let gained = (lifted * local + (FrameMath.toneScale << FrameMath.stateShift) / 2) / (FrameMath.toneScale << FrameMath.stateShift)
         row[x] = shoulder[min(8191, max(0, gained))]
       }
     }
@@ -526,8 +526,8 @@ final class NightPipeline {
         let g0 = colGain[min(x0, tilesX - 1)]
         let g1 = colGain[min(x0 + 1, tilesX - 1)]
         let local = g0 + (((g1 - g0) * mapFx[x] + 512) >> 10)
-        let lifted = max(0, FrameMath.roundedState(Int(src[x])) - black)
-        let gained = (lifted * local + FrameMath.toneScale / 2) / FrameMath.toneScale
+        let lifted = max(0, Int(src[x]) - (black << FrameMath.stateShift))
+        let gained = (lifted * local + (FrameMath.toneScale << FrameMath.stateShift) / 2) / (FrameMath.toneScale << FrameMath.stateShift)
         row[x] = shoulder[min(8191, max(0, gained))]
       }
     }
