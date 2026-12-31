@@ -24,41 +24,65 @@ class LivePipContent extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final scale = constraints.maxWidth / 158;
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            VideoSurface(preview: video),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: border + 26 * scale - 40 * scale,
-              height: 80 * scale,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  if (crying)
-                    Positioned.fill(
-                      child: SoundArcs(
-                        pairs: 2,
-                        radii: [38 * scale, 52 * scale],
-                        color: AppColors.amber,
+        final moon = 17 * scale;
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(22 * scale),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Padding(
+                padding: EdgeInsets.all(border),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(22 * scale - border),
+                  child: VideoSurface(preview: video),
+                ),
+              ),
+              Positioned(
+                left: border,
+                bottom: border + 4 * scale,
+                width: 152 * scale,
+                height: 64 * scale,
+                child: ClipRect(
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      if (crying)
+                        Positioned(
+                          left: -4 * scale,
+                          top: -38 * scale,
+                          width: 160 * scale,
+                          height: 160 * scale,
+                          child: RepaintBoundary(
+                            child: SoundArcs(
+                              pairs: 2,
+                              radii: [38 * scale, 52 * scale],
+                              color: AppColors.amber,
+                            ),
+                          ),
+                        ),
+                      Positioned(
+                        left: 76 * scale - moon * 1.1,
+                        top: 42 * scale - moon * 1.1,
+                        child: RepaintBoundary(
+                          child: MoonFace(
+                            radius: moon,
+                            mood: liveMood(status),
+                            style: MoonStyle.badge,
+                          ),
+                        ),
                       ),
-                    ),
-                  MoonFace(
-                    radius: 17 * scale,
-                    mood: liveMood(status),
-                    style: MoonStyle.badge,
+                    ],
                   ),
-                ],
+                ),
               ),
-            ),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                border: Border.all(color: color, width: border),
-                borderRadius: BorderRadius.circular(22 * scale),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border.all(color: color, width: border),
+                  borderRadius: BorderRadius.circular(22 * scale),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         );
       },
     );

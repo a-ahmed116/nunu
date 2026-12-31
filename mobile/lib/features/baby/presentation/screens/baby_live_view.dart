@@ -43,7 +43,7 @@ class BabyLiveView extends StatelessWidget {
             showCamera: !state.glow && !state.lamp,
             preview: preview,
             panel: [
-              const SizedBox(height: 4),
+              const SizedBox(height: 7),
               Wrap(
                 alignment: WrapAlignment.center,
                 crossAxisAlignment: WrapCrossAlignment.center,

@@ -45,7 +45,7 @@ class LivePanel extends StatelessWidget {
           ? AppColors.amber
           : null,
       child: Padding(
-        padding: EdgeInsets.only(top: 2, bottom: 22 + bottomExtra(context)),
+        padding: EdgeInsets.only(top: 2, bottom: 19 + bottomExtra(context)),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -59,7 +59,7 @@ class LivePanel extends StatelessWidget {
                 onNight: held ? null : onNight,
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 9),
             LiveStatusRow(state: state),
           ],
         ),
