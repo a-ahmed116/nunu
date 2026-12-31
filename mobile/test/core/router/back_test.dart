@@ -183,6 +183,7 @@ void main() {
 
     clock.elapse(const Duration(seconds: 30));
     await tester.pump();
+    await tester.pump();
     expect(find.byType(BabyDimView), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pump();
