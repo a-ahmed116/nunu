@@ -420,6 +420,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
       torchOn: camera.torchOn,
       lamp: camera.lampOn,
       cameraOk: camera.cameraOk,
+      cameraOpen: capture.current?.stream != null,
       port: _port,
       babyId: _babyId,
       qr: _qr,

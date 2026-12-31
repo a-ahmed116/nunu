@@ -151,6 +151,7 @@ class BabyBloc extends Bloc<BabyEvent, BabyState> {
         dimY: phase == BabyPhase.dim ? _shifts[_shiftStep].$2 : 0,
         lamp: snap.lamp,
         cameraOk: snap.cameraOk,
+        cameraOpen: snap.cameraOpen,
       ),
     );
   }

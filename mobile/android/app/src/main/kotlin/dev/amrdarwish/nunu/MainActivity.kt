@@ -4,7 +4,6 @@ import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
 import dev.amrdarwish.nunu_native.CameraFormat
 import dev.amrdarwish.nunu_native.PipController
-import dev.amrdarwish.nunu_native.activityInPip
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -21,19 +20,6 @@ class MainActivity : FlutterActivity() {
                     result.notImplemented()
                 }
             }
-    }
-
-    override fun onPause() {
-        super.onPause()
-        if (activityInPip(this)) PipController.onModeChanged(true)
-        window.decorView.postDelayed({
-            if (activityInPip(this)) PipController.onModeChanged(true)
-        }, 400)
-    }
-
-    override fun onResume() {
-        super.onResume()
-        if (!activityInPip(this)) PipController.onModeChanged(false)
     }
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {

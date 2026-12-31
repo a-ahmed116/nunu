@@ -284,9 +284,6 @@ class _TestNative implements NunuNative {
   Future<bool> isPipSupported() => inner.isPipSupported();
 
   @override
-  Future<bool> isPipActive() => inner.isPipActive();
-
-  @override
   Future<bool> attachPip({
     required String remoteTrackId,
     required bool autoEnter,

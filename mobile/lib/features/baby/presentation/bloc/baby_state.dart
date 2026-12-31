@@ -16,5 +16,6 @@ abstract class BabyState with _$BabyState {
     @Default(0) int dimY,
     @Default(false) bool lamp,
     @Default(true) bool cameraOk,
+    @Default(false) bool cameraOpen,
   }) = _BabyState;
 }

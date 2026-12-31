@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:nunu/app.dart';
 import 'package:nunu/core/di/injection.dart';
@@ -501,10 +502,15 @@ void main() {
       final baby = getIt<BabySessionRepository>();
       await waitUntil(
         tester,
-        () =>
-            baby.previewStream != null &&
-            baby.snapshot.cameraOk &&
-            find.byType(VideoSurface).evaluate().isNotEmpty,
+        () {
+          final hasStream = find.byType(VideoSurface).evaluate().any(
+            (element) => (element.widget as VideoSurface).stream != null,
+          );
+          return baby.previewStream != null &&
+              baby.snapshot.cameraOk &&
+              hasStream &&
+              find.byType(RTCVideoView).evaluate().isNotEmpty;
+        },
         const Duration(seconds: 15),
         label: () =>
             'baby camera missing on the waiting page preview=${baby.previewStream != null} cameraOk=${baby.snapshot.cameraOk}',

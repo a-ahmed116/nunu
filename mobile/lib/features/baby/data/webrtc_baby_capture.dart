@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:nunu_native/nunu_native.dart';
 
@@ -10,6 +12,8 @@ class WebrtcBabyCapture implements BabyCapture {
   MediaStream? _audioStream;
   MediaStream? _videoStream;
   MediaStream? _sendStream;
+  RTCPeerConnection? _hold;
+  RTCPeerConnection? _holdRemote;
   CapturedMedia? _current;
 
   @override
@@ -45,6 +49,7 @@ class WebrtcBabyCapture implements BabyCapture {
           : video.getVideoTracks().first;
       if (videoTrack != null) await _sendStream!.addTrack(videoTrack);
       _videoStream = video;
+      await _startSending(_sendStream!);
       _current = CapturedMedia(
         stream: _sendStream,
         videoTrackId: videoTrack?.id,
@@ -57,6 +62,40 @@ class WebrtcBabyCapture implements BabyCapture {
       rethrow;
     }
     return _current!;
+  }
+
+  Future<void> _startSending(MediaStream stream) async {
+    final hold = await createPeerConnection({
+      'iceServers': <Object>[],
+      'sdpSemantics': 'unified-plan',
+    });
+    final remote = await createPeerConnection({
+      'iceServers': <Object>[],
+      'sdpSemantics': 'unified-plan',
+    });
+    _hold = hold;
+    _holdRemote = remote;
+    hold.onIceCandidate = (candidate) {
+      if (candidate.candidate != null) remote.addCandidate(candidate);
+    };
+    remote.onIceCandidate = (candidate) {
+      if (candidate.candidate != null) hold.addCandidate(candidate);
+    };
+    remote.onTrack = (event) {
+      final track = event.track;
+      if (track.kind != 'audio') return;
+      track.enabled = false;
+      unawaited(Helper.setVolume(0, track));
+    };
+    for (final track in stream.getTracks()) {
+      await hold.addTrack(track, stream);
+    }
+    final offer = await hold.createOffer();
+    await hold.setLocalDescription(offer);
+    await remote.setRemoteDescription(offer);
+    final answer = await remote.createAnswer();
+    await remote.setLocalDescription(answer);
+    await hold.setRemoteDescription(answer);
   }
 
   MediaStreamTrack? _audioTrack(MediaStream? audio) {
@@ -95,10 +134,20 @@ class WebrtcBabyCapture implements BabyCapture {
     final video = _videoStream;
     final audio = _audioStream;
     final send = _sendStream;
+    final hold = _hold;
+    final remote = _holdRemote;
     _videoStream = null;
     _audioStream = null;
     _sendStream = null;
+    _hold = null;
+    _holdRemote = null;
     _current = null;
+    try {
+      await hold?.close();
+    } catch (_) {}
+    try {
+      await remote?.close();
+    } catch (_) {}
     await _releaseStreams([send, video, audio]);
   }
 

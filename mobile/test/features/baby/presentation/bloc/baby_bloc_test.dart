@@ -35,6 +35,20 @@ void main() {
   );
 
   blocTest<BabyBloc, BabyState>(
+    'the state changes when the camera opens',
+    build: () => BabyBloc(session: session, clock: clock),
+    act: (bloc) async {
+      bloc.add(const BabyEvent.started());
+      await Future<void>.delayed(Duration.zero);
+      session.push(watching: 0, cameraOpen: true);
+    },
+    expect: () => [
+      isA<BabyState>().having((s) => s.cameraOpen, 'cameraOpen', isFalse),
+      isA<BabyState>().having((s) => s.cameraOpen, 'cameraOpen', isTrue),
+    ],
+  );
+
+  blocTest<BabyBloc, BabyState>(
     'media refusal shows blocked',
     build: () => BabyBloc(session: session, clock: clock),
     act: (bloc) async {
@@ -127,7 +141,7 @@ class _FakeBaby implements BabySessionRepository {
   @override
   void setInFront(bool inFront) {}
 
-  void push({required int watching}) {
+  void push({required int watching, bool cameraOpen = false}) {
     _snapshot = BabySessionSnapshot(
       running: true,
       watching: watching,
@@ -135,6 +149,7 @@ class _FakeBaby implements BabySessionRepository {
       glow: false,
       nightOn: false,
       torchOn: false,
+      cameraOpen: cameraOpen,
       port: 9,
       babyId: 'baby',
       qr: 'qr',

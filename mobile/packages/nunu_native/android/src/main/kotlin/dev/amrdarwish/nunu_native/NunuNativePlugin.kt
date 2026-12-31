@@ -110,7 +110,6 @@ class NunuNativePlugin :
                 val current = activity
                 result.success(current != null && PipController.isSupported(current))
             }
-            "isPipActive" -> result.success(activityInPip(activity))
             "attachPip" -> {
                 val current = activity
                 if (current == null) {
@@ -398,13 +397,4 @@ class NunuNativePlugin :
             ),
         )
     }
-}
-
-fun activityInPip(activity: Activity?): Boolean {
-    if (activity == null || !activity.isInPictureInPictureMode) return false
-    val width = activity.window.decorView.width
-    val size = android.graphics.Point()
-    @Suppress("DEPRECATION")
-    activity.windowManager.defaultDisplay.getRealSize(size)
-    return width in 1 until (size.x * 3 / 4)
 }

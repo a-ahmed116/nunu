@@ -187,9 +187,10 @@ void main() {
         (widget) => widget is VideoSurface && widget.key is GlobalKey,
       ),
     );
-    (getIt<NunuNative>() as FakeNative).emit(PipChanged(true));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     await tester.pump();
     expect(find.byType(LivePipContent), findsOneWidget);
+    expect(find.byType(LiveView), findsNothing);
     final after = tester.state(
       find.byWidgetPredicate(
         (widget) => widget is VideoSurface && widget.key is GlobalKey,
@@ -197,7 +198,11 @@ void main() {
     );
     expect(identical(before, after), isTrue);
 
-    final bloc = tester.element(find.byType(LivePipContent)).read<LiveBloc>();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(find.byType(LiveView), findsOneWidget);
+
+    final bloc = tester.element(find.byType(LiveView)).read<LiveBloc>();
     await tester.runAsync(() => bloc.close());
   });
 

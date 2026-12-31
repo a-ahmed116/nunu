@@ -10,6 +10,7 @@ class BabySessionSnapshot {
     required this.torchOn,
     this.lamp = false,
     this.cameraOk = true,
+    this.cameraOpen = false,
     required this.port,
     required this.babyId,
     required this.qr,
@@ -24,6 +25,7 @@ class BabySessionSnapshot {
   final bool torchOn;
   final bool lamp;
   final bool cameraOk;
+  final bool cameraOpen;
   final int port;
   final String babyId;
   final String qr;
@@ -38,6 +40,7 @@ class BabySessionSnapshot {
     torchOn: false,
     lamp: false,
     cameraOk: true,
+    cameraOpen: false,
     port: 0,
     babyId: '',
     qr: '',
