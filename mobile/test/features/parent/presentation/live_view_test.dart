@@ -76,6 +76,36 @@ void main() {
     });
   }
 
+  testWidgets('swipe up opens the night log', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var opened = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: LiveView(
+          state: _lost(LiveOverlay.none).copyWith(status: LiveStatus.quiet),
+          level: ValueNotifier(0),
+          video: const SizedBox.expand(),
+          onPictureTap: () {},
+          onSound: () {},
+          onFlash: () {},
+          onNight: () {},
+          onSheet: () => opened++,
+          onClose: () {},
+          onSheetClose: () {},
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.fling(find.byType(LiveView), const Offset(0, -240), 800);
+    await tester.pump();
+    expect(opened, 1);
+  });
+
   testWidgets('no sound keeps the controls and shows no fault bar', (
     tester,
   ) async {

@@ -89,6 +89,15 @@ class _LiveScreen extends StatelessWidget {
               : sheet != null
               ? null
               : view.onPictureTap,
+          onVerticalDragEnd: sheet != null ||
+                  fault ||
+                  state.status == LiveStatus.reconnecting
+              ? null
+              : (details) {
+                  if ((details.primaryVelocity ?? 0) < 0) {
+                    view.onSheet();
+                  }
+                },
           child: Semantics(
             button: true,
             label: chrome ? null : l10n.showControls,

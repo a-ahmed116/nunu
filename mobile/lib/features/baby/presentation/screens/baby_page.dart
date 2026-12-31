@@ -124,6 +124,7 @@ class _BabyPageState extends State<BabyPage> with WidgetsBindingObserver {
                 cameraOk: state.cameraOk,
                 preview:
                     state.phase == BabyPhase.waiting ||
+                        state.phase == BabyPhase.qr ||
                         state.phase == BabyPhase.live
                     ? VideoSurface(
                         key: _previewKey,

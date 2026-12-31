@@ -27,27 +27,31 @@ class LiveMoon extends StatelessWidget {
       clipBehavior: Clip.none,
       children: [
         Positioned.fill(
-          child: ValueListenableBuilder<double>(
-            valueListenable: level,
-            builder: (context, value, _) {
-              final loud = value.clamp(0.0, 1.0);
-              final pairs = switch (state.status) {
-                LiveStatus.crying => 1 + 3 * loud,
-                LiveStatus.quiet when state.pictureShown => loud,
-                _ => 0.0,
-              };
-              return SoundArcs(
-                pairs: pairs,
-                radii: const [38, 52, 66, 80],
-                color: AppColors.amber,
-              );
-            },
+          child: RepaintBoundary(
+            child: ValueListenableBuilder<double>(
+              valueListenable: level,
+              builder: (context, value, _) {
+                final loud = value.clamp(0.0, 1.0);
+                final pairs = switch (state.status) {
+                  LiveStatus.crying => 1 + 3 * loud,
+                  LiveStatus.quiet when state.pictureShown => loud,
+                  _ => 0.0,
+                };
+                return SoundArcs(
+                  pairs: pairs,
+                  radii: const [38, 52, 66, 80],
+                  color: AppColors.amber,
+                );
+              },
+            ),
           ),
         ),
-        MoonFace(
-          radius: radius,
-          mood: liveMood(state.status, pictureShown: state.pictureShown),
-          style: MoonStyle.badge,
+        RepaintBoundary(
+          child: MoonFace(
+            radius: radius,
+            mood: liveMood(state.status, pictureShown: state.pictureShown),
+            style: MoonStyle.badge,
+          ),
         ),
       ],
     );
