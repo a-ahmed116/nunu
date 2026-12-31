@@ -7,8 +7,10 @@ enum NightTorch {
   private static var lit = false
 
   static func adjustable() -> Bool {
-    guard let device = currentDevice() else { return false }
-    return device.hasTorch && device.isTorchAvailable && device.isTorchModeSupported(.on)
+    guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) else {
+      return false
+    }
+    return device.hasTorch && device.isTorchModeSupported(.on)
   }
 
   static func set(_ level: Double) -> Bool {
