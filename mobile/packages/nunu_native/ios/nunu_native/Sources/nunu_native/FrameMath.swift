@@ -322,7 +322,7 @@ final class NightPipeline {
   ) {
     ensure(width: width, height: height)
     guard let shown, let mapX0, let mapFx, let mapY0, let mapFy else { return }
-    for i in 0..<(width * height) { shown[i] = Int32(12 << FrameMath.stateShift) }
+    for i in 0..<(width * height) { shown[i] = Int32(8 << FrameMath.stateShift) }
     let mid = tilesX / 2
     for ty in 0..<tilesY {
       for tx in 0..<tilesX {
