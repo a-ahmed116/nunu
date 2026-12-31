@@ -161,6 +161,16 @@ func checkNight() {
     cooked += " \(quiet[stillY0 * width + x])"
   }
   print("night still row\(raw) ->\(cooked)")
+  var lo = 255
+  var hi = 0
+  for y in stillY0..<stillY1 {
+    for x in stillX0..<stillX1 {
+      let v = Int(quiet[y * width + x])
+      lo = min(lo, v)
+      hi = max(hi, v)
+    }
+  }
+  print("night still range \(lo) \(hi)")
   if outStd > scaled * 0.5 {
     fail("still noise \(outStd) above half of \(scaled)")
   }
