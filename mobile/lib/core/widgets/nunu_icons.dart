@@ -79,15 +79,8 @@ class _NunuIconPainter extends CustomPainter {
           : 2.2
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
-    final fill = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill;
     for (final part in _parts[glyph]!) {
-      if (part.fill) {
-        canvas.drawPath(part.path, fill);
-      } else {
-        canvas.drawPath(part.path, stroke);
-      }
+      canvas.drawPath(part.path, stroke);
     }
     canvas.restore();
   }
@@ -99,9 +92,8 @@ class _NunuIconPainter extends CustomPainter {
 }
 
 class _IconPart {
-  const _IconPart(this.path, {this.fill = false});
+  const _IconPart(this.path);
   final Path path;
-  final bool fill;
 }
 
 final Map<NunuGlyph, List<_IconPart>> _parts = {

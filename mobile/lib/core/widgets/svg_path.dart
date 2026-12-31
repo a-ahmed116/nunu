@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/painting.dart';
+import 'package:flutter/widgets.dart';
 
 Path svgPath(String d) {
   final path = Path();
