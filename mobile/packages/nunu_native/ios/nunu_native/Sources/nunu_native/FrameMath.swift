@@ -216,6 +216,8 @@ final class NightPipeline {
   private var alphaTable = [UInt16](repeating: 0, count: 4096)
   var gain: Double = 1
   var blackPoint: Int = 0
+  var movingShare: Double = 0
+  var noiseLevel: Double = 2
   var overBudget: Int = 0
   var skipTemporal: Bool = false
   var width: Int = 0
@@ -428,9 +430,14 @@ final class NightPipeline {
     noise = 0.9 * noise + 0.1 * max(0.5, 1.4826 * median)
     FrameMath.boxSigned(halfDiff, halfWork, width: halfW, height: halfH, radius: 2, tmp: halfScratch)
     fillAlphaTable()
+    var moving = 0
+    let cut = UInt16((AnalysisNumbers.nightBlurAlpha * Double(FrameMath.alphaOne)).rounded())
     for i in 0..<halfCount {
       halfAlpha[i] = alphaTable[min(4095, abs(Int(halfWork[i])))]
+      if halfAlpha[i] > cut { moving += 1 }
     }
+    movingShare = Double(moving) / Double(halfCount)
+    noiseLevel = noise
   }
 
   private func fillAlphaTable() {

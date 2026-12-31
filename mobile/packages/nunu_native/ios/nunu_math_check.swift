@@ -144,7 +144,8 @@ func checkNight() {
     still.append(nightFrame(width: width, height: height, door: false, noiseAt: n, shift: 0))
   }
   let inputStd = regionStd(still[0], stride: width, x0: 8, y0: 8, x1: 40, y1: 40)
-  let (quiet, _) = runNight(still, width: width, height: height, stride: width)
+  let (quiet, quietPipe) = runNight(still, width: width, height: height, stride: width)
+  print("night still moving \(quietPipe.movingShare) noise \(quietPipe.noiseLevel)")
   let outStd = regionStd(quiet, stride: width, x0: 8, y0: 8, x1: 40, y1: 40)
   let inMean = regionMean(still[0], stride: width, x0: 8, y0: 8, x1: 40, y1: 40)
   let outMean = regionMean(quiet, stride: width, x0: 8, y0: 8, x1: 40, y1: 40)
@@ -187,7 +188,7 @@ func checkNight() {
     }
   }
 
-  var big = nightFrame(width: width, height: height, door: false, noiseAt: 1, shift: 0)
+  let big = nightFrame(width: width, height: height, door: false, noiseAt: 1, shift: 0)
   let pipelineBig = NightPipeline()
   var bigDst = [UInt8](repeating: 0, count: width * height)
   var total = 0.0
