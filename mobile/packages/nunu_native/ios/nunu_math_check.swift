@@ -154,6 +154,13 @@ func checkNight() {
   let outMean = regionMean(quiet, stride: width, x0: stillX0, y0: stillY0, x1: stillX1, y1: stillY1)
   let scaled = inputStd * outMean / max(inMean, 1)
   print("night still noise \(outStd) of \(scaled)")
+  var raw = ""
+  var cooked = ""
+  for x in stillX0..<(stillX0 + 8) {
+    raw += " \(still[9][stillY0 * width + x])"
+    cooked += " \(quiet[stillY0 * width + x])"
+  }
+  print("night still row\(raw) ->\(cooked)")
   if outStd > scaled * 0.5 {
     fail("still noise \(outStd) above half of \(scaled)")
   }
