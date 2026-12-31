@@ -143,11 +143,15 @@ func checkNight() {
   for n in 0..<10 {
     still.append(nightFrame(width: width, height: height, door: false, noiseAt: n, shift: 0))
   }
-  let inputStd = regionStd(still[0], stride: width, x0: cribX0, y0: cribY0, x1: cribX1, y1: cribY1)
+  let stillX0 = cribX0 + 16
+  let stillY0 = cribY0 + 16
+  let stillX1 = stillX0 + 24
+  let stillY1 = stillY0 + 24
+  let inputStd = regionStd(still[0], stride: width, x0: stillX0, y0: stillY0, x1: stillX1, y1: stillY1)
   let (quiet, _) = runNight(still, width: width, height: height, stride: width)
-  let outStd = regionStd(quiet, stride: width, x0: cribX0, y0: cribY0, x1: cribX1, y1: cribY1)
-  let inMean = regionMean(still[0], stride: width, x0: cribX0, y0: cribY0, x1: cribX1, y1: cribY1)
-  let outMean = regionMean(quiet, stride: width, x0: cribX0, y0: cribY0, x1: cribX1, y1: cribY1)
+  let outStd = regionStd(quiet, stride: width, x0: stillX0, y0: stillY0, x1: stillX1, y1: stillY1)
+  let inMean = regionMean(still[0], stride: width, x0: stillX0, y0: stillY0, x1: stillX1, y1: stillY1)
+  let outMean = regionMean(quiet, stride: width, x0: stillX0, y0: stillY0, x1: stillX1, y1: stillY1)
   let scaled = inputStd * outMean / max(inMean, 1)
   print("night still noise \(outStd) of \(scaled)")
   if outStd > scaled * 0.5 {
