@@ -25,8 +25,6 @@ void main() {
       await configureDependencies();
       await tester.pumpWidget(const NunuApp());
       await tester.pump();
-      final semantics = tester.ensureSemantics();
-      addTearDown(semantics.dispose);
       expect(find.byType(NunuApp), findsOneWidget);
       await _waitUntil(
         tester,
