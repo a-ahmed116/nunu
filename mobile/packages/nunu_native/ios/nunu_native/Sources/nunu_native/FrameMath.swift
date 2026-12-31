@@ -222,6 +222,7 @@ final class NightPipeline {
   var height: Int = 0
   var hasPrev: Bool = false
   private var noise = 2.0
+  private var tableNoise = -1.0
   private var dropBlur = false
   private var slowMotion = false
   private var frameIndex = 0
@@ -407,6 +408,7 @@ final class NightPipeline {
     gain = 1
     hasPrev = false
     noise = 2
+    tableNoise = -1
     frameIndex = 0
     toneReady = false
     shownBlack = 0
@@ -432,7 +434,10 @@ final class NightPipeline {
     let median = FrameMath.medianAbs(absHist, total: halfCount)
     noise = 0.9 * noise + 0.1 * max(0.5, 1.4826 * median)
     FrameMath.boxSigned(halfDiff, halfWork, width: halfW, height: halfH, radius: 2, tmp: halfScratch)
-    fillAlphaTable()
+    if abs(noise - tableNoise) > 0.02 {
+      fillAlphaTable()
+      tableNoise = noise
+    }
     for i in 0..<halfCount {
       halfAlpha[i] = alphaTable[min(4095, abs(Int(halfWork[i])))]
     }
