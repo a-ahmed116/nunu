@@ -183,8 +183,8 @@ void main() {
       await waitUntil(
         tester,
         () =>
-            find.bySemanticsLabel('Sound').evaluate().isEmpty &&
-            find.bySemanticsLabel('الصوت').evaluate().isEmpty,
+            find.semantics.byLabel('Sound').evaluate().isEmpty &&
+            find.semantics.byLabel('الصوت').evaluate().isEmpty,
         const Duration(seconds: 5),
         label: () => 'controls still visible after picture tap',
       );
@@ -209,8 +209,8 @@ void main() {
       await waitUntil(
         tester,
         () =>
-            find.bySemanticsLabel('Sound').evaluate().isNotEmpty ||
-            find.bySemanticsLabel('الصوت').evaluate().isNotEmpty,
+            find.semantics.byLabel('Sound').evaluate().isNotEmpty ||
+            find.semantics.byLabel('الصوت').evaluate().isNotEmpty,
         const Duration(seconds: 5),
         label: () => 'controls did not return',
       );
