@@ -37,6 +37,7 @@ final class FrameProcessor: NSObject, ExternalVideoProcessingDelegate {
 
   init(emit: @escaping ([String: Any]) -> Void) {
     self.emit = emit
+    super.init()
     Self.current = self
   }
 
