@@ -7,6 +7,8 @@ import com.cloudwebrtc.webrtc.FlutterWebRTCPlugin
 import com.cloudwebrtc.webrtc.video.LocalVideoTrack
 import org.webrtc.JavaI420Buffer
 import org.webrtc.VideoFrame
+import org.webrtc.VideoSink
+import org.webrtc.VideoTrack
 import java.nio.ByteBuffer
 
 class FrameProcessor(
@@ -39,6 +41,8 @@ class FrameProcessor(
     @Volatile private var lastNightMs = 0L
     @Volatile private var untouched = 0
     private var track: LocalVideoTrack? = null
+    private var held: VideoTrack? = null
+    private val keepFrames = VideoSink { }
     private val watch = object : Runnable {
         override fun run() {
             if (!running) return
@@ -63,6 +67,11 @@ class FrameProcessor(
         stoppedSent = false
         hasMotion = false
         found.addProcessor(this)
+        val video = found.track as? VideoTrack
+        if (video != null) {
+            video.addSink(keepFrames)
+            held = video
+        }
         main.removeCallbacks(watch)
         main.postDelayed(watch, 500)
         return true
@@ -198,6 +207,8 @@ class FrameProcessor(
     }
 
     private fun detach() {
+        held?.removeSink(keepFrames)
+        held = null
         track?.removeProcessor(this)
         track = null
     }
