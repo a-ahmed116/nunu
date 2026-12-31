@@ -29,6 +29,8 @@ class RoleView extends StatelessWidget {
   final VoidCallback onSettings;
 
   static const double _headerHeight = 109;
+  static const double _logoHeight = 66;
+  static const double _logoWidth = 66 * 380 / 352;
 
   @override
   Widget build(BuildContext context) {
@@ -57,37 +59,49 @@ class RoleView extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                l10n.appName,
-                                style: AppTextStyles.heading(
-                                  palette.ink,
-                                  34,
-                                  height: 1.3,
+                        SizedBox(
+                          height: 48,
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Row(
+                                children: [
+                                  const Spacer(),
+                                  SizedBox(
+                                    width: context.largeText ? null : 102,
+                                    child: PillButton(
+                                      label: l10n.languageName,
+                                      onPressed: onLanguage,
+                                      fill: palette.pill,
+                                      ink: palette.ink,
+                                      height: 48,
+                                      size: 16,
+                                      weight: 500,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  RoundIconButton(
+                                    glyph: NunuGlyph.settings,
+                                    semanticLabel: l10n.settings,
+                                    onPressed: onSettings,
+                                  ),
+                                ],
+                              ),
+                              PositionedDirectional(
+                                start: 0,
+                                top: -6,
+                                child: Image.asset(
+                                  Theme.of(context).brightness ==
+                                          Brightness.dark
+                                      ? 'assets/images/logo_night.png'
+                                      : 'assets/images/logo_day.png',
+                                  width: _logoWidth,
+                                  height: _logoHeight,
+                                  semanticLabel: l10n.appName,
                                 ),
                               ),
-                            ),
-                            SizedBox(
-                              width: context.largeText ? null : 102,
-                              child: PillButton(
-                                label: l10n.languageName,
-                                onPressed: onLanguage,
-                                fill: palette.pill,
-                                ink: palette.ink,
-                                height: 48,
-                                size: 16,
-                                weight: 500,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            RoundIconButton(
-                              glyph: NunuGlyph.settings,
-                              semanticLabel: l10n.settings,
-                              onPressed: onSettings,
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                         const SizedBox(height: 16),
                         withDisplayTextScale(

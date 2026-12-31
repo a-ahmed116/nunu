@@ -8,6 +8,8 @@ The approved design is House and moon: the house shows the connection, and the m
 
 **Build natively in Flutter. Never convert or embed the HTML.** When two sources disagree: picture first, then HTML.
 
+The approved pictures differ from the home screen only in the logo: the header shows `logo_day.png` in the light theme and `logo_night.png` in the dark theme instead of the app name text.
+
 ## 1. Tokens
 
 `lib/core/theme/app_colors.dart`

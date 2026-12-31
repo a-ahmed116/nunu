@@ -254,6 +254,18 @@ Future<void> _pump(
       ),
     ),
   );
+  await tester.runAsync(() async {
+    final context = tester.element(find.byKey(const ValueKey('shot')));
+    await precacheImage(
+      const AssetImage('assets/images/logo_day.png'),
+      context,
+    );
+    await precacheImage(
+      const AssetImage('assets/images/logo_night.png'),
+      context,
+    );
+  });
+  await tester.pump();
   if (shot.feed) {
     await tester.runAsync(() async {
       final context = tester.element(find.byKey(const ValueKey('shot')));
