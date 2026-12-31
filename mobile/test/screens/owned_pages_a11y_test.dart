@@ -308,14 +308,6 @@ void main() {
         await tester.pump();
         await tester.runAsync(() async {
           final context = tester.element(find.byType(MaterialApp));
-          for (final asset in const [
-            'assets/images/role-parent.png',
-            'assets/images/role-baby.png',
-            'assets/images/role-parent-light.png',
-            'assets/images/role-baby-light.png',
-          ]) {
-            await precacheImage(AssetImage(asset), context);
-          }
           if (page.name.startsWith('Scan')) {
             await precacheImage(_scanPreview, context);
           }

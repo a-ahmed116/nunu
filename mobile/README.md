@@ -62,11 +62,11 @@ flutter test
 Screen pictures:
 
 ```bash
-flutter test test/screens/screens_test.dart
+flutter test test/screens/house_pictures_test.dart
 flutter test test/screens/live_parts_test.dart
 ```
 
-The pictures are written to `build/screens/`.
+The House pictures are written to `build/house/`.
 
 Device tests need a running emulator or a phone:
 

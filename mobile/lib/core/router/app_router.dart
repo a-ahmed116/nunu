@@ -131,35 +131,3 @@ GoRouter createRouter({String initialLocation = RouteNames.role}) {
     errorPageBuilder: (context, state) => _page(state, _roleView(context)),
   );
 }
-
-class PlaceholderScaffold extends StatelessWidget {
-  const PlaceholderScaffold({
-    super.key,
-    required this.title,
-    this.onTitleLongPress,
-  });
-
-  final String title;
-  final VoidCallback? onTitleLongPress;
-
-  @override
-  Widget build(BuildContext context) {
-    return PageOverlay(
-      darkGround: Theme.of(context).brightness == Brightness.dark,
-      child: Scaffold(
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsetsDirectional.all(24),
-            child: GestureDetector(
-              onLongPress: onTitleLongPress,
-              child: Text(
-                title,
-                style: Theme.of(context).textTheme.headlineMedium,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}

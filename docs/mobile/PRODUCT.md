@@ -14,7 +14,7 @@ Owner decisions are marked **[owner]**. They are fixed. Do not reopen them, soft
 6. No accounts, no analytics, no crash reporting service, no server, no recording. Nothing about a session is kept after it ends.
 7. Arabic (right to left) and English (left to right) are both complete. First launch follows the phone language; anything other than English opens in Arabic. Digits are always Western (0-9).
 8. Every fault is named on the screen. **[owner]** There is no siren.
-9. Red is only for faults. Amber is for attention. Mint is for live and working.
+9. Coral is only for faults. Amber is for attention. The moon shows quiet, crying, waiting and lost.
 
 ## Roles
 
@@ -25,21 +25,21 @@ Owner decisions are marked **[owner]**. They are fixed. Do not reopen them, soft
 
 ## Screens
 
-Pictures are in `design/screens/`. Every name below is a file there.
+Pictures are in `design/house-and-moon/screens/`. Every name below is a file there, except NetworkBlocked and SettingsEnglish, which have no approved picture.
 
 | Route | Screen | Pictures |
 |---|---|---|
-| `/` | Choose phone | Role, RoleLight, RoleEnglish |
-| `/settings` | Settings | Settings, SettingsLight, SettingsEnglish |
-| `/privacy` | Privacy | Privacy, PrivacyLight, PrivacyEnglish |
+| `/` | Choose phone | Main, RoleEnglish, RoleNight |
+| `/settings` | Settings | Settings, SettingsNight |
+| `/privacy` | Privacy | Privacy |
 | `/parent` | Find the baby phone | Searching, Nearby, NearbyMany, Unreachable |
-| `/parent/scan` | Scan QR | Scan |
-| `/parent/live` | Live view | Live, LiveNightOff, LiveCrying, LiveClean, LiveCleanCrying, LiveBattery, LiveReconnecting, LiveLost, LiveSheet, LiveEnd, LiveEnglish, LivePip, LivePipCrying |
-| `/baby` | Baby phone | BabyWaiting, BabyQr, BabyLive, BabyDim, CameraBlocked |
+| `/parent/scan` | Scan QR | Scan, CameraBlocked |
+| `/parent/live` | Live view | Live, LiveCrying, LiveCleanCrying, LiveFlash, LiveNoSound, LiveReconnecting, LiveLost, LiveSheet, LiveEnd, LivePip |
+| `/baby` | Baby phone | BabyWaiting, BabyQr, BabyLive, BabyDim, BabyNoMic |
 
 ### Choose phone
 
-- Tapping "Parent phone" opens `/parent`. Tapping "Baby phone" opens `/baby`.
+- The parent room opens `/parent`. The baby room opens `/baby`. Each room is one button labelled "name. line".
 - Language pill switches language at once. Settings circle opens Settings.
 - The role is not remembered. The app always opens here.
 
@@ -50,7 +50,7 @@ Pictures are in `design/screens/`. Every name below is a file there.
 - Connect shows a spinner-free pending state: primary button text becomes "جارٍ الاتصال" / "Connecting" and is disabled. Live opens on the first decoded video frame. No live link after 15 s shows Unreachable.
 - "Try again" on Unreachable retries the same phone; if it is gone, returns to Searching.
 - "QR code" opens Scan.
-- If iPhone local network access is off (discovery reports a policy denial), show the CameraBlocked layout with the wifi-off icon, title "الوصول إلى الشبكة مغلق" / "Network access is off", sub "اسمح لنونو بالوصول إلى الشبكة المحلية" / "Allow Nunu to use the local network", primary opens system settings, secondary tries again.
+- If iPhone local network access is off (discovery reports a policy denial), show the moon with a sleep mask and a wifi-off badge, title "الوصول إلى الشبكة مغلق" / "Network access is off", sub "اسمح لنونو بالوصول إلى الشبكة المحلية" / "Allow Nunu to use the local network", primary opens system settings, secondary tries again.
 
 ### Scan QR
 
@@ -61,30 +61,30 @@ Pictures are in `design/screens/`. Every name below is a file there.
 
 **[owner]** Text on the live view is only: status, timer of the whole connection, baby phone battery percent. No phone name. Small text; the picture comes first. The status, timer and battery sit centred at the bottom and hide with the other controls.
 
-| Status | Arabic | English | Rim |
+| Status | Arabic | English | Moon |
 |---|---|---|---|
-| Quiet | هادئ | Quiet | mint sound bars |
-| Crying | بكاء | Crying | amber, bars climbing both sides |
-| Reconnecting | إعادة الاتصال | Reconnecting | travelling cream segment |
-| Lost | انقطع الاتصال | Connection lost | solid red with a gap |
+| Quiet | هادئ | Quiet | asleep moon, arcs follow the loudness |
+| Crying | بكاء | Crying | crying moon, amber panel edge |
+| Reconnecting | إعادة الاتصال | Reconnecting | waiting moon, picture dimmed 45% |
+| Lost | انقطع الاتصال | Connection lost | grey moon, coral panel edge |
 | Camera stopped | توقفت الكاميرا | Camera stopped | as lost |
-| No sound from the baby phone | بلا صوت | No sound | quiet, amber word. Not a fault |
+| No sound from the baby phone | بلا صوت | No sound | waiting moon, amber word. Not a fault |
 
 - Timer starts at the first live frame, keeps running through reconnecting, freezes while lost, and continues when the link returns. It resets only when the session ends.
 - **[owner]** One tap on the picture hides all controls and all text and leaves only the video. A second tap brings them back. They do not hide by themselves.
-- Hidden state: the quiet rim hides too. If crying starts, only the amber rim returns. If a fault starts, everything returns once.
+- Hidden state: the quiet moon hides too. If crying starts, only the small crying moon with arcs returns. If a fault starts, everything returns once.
 - Controls, from the start edge: sound, flash, night mode. **[owner]** There is no floating window button; the window opens by itself.
   - Sound: mutes and unmutes the baby. Alerts still sound while muted.
   - **[owner]** Flash is a main button. It turns the baby phone's light on or off and switches itself off after 60 s. The first use is 0.1. While the light is on, a swipe bar above the buttons sets the strength from weak to full; the last strength is remembered until the session ends. A phone that cannot change the flash strength uses the screen as a warm lamp below 0.8 and the full flash from 0.8. A phone without a flash uses the screen for the whole bar. An older baby phone that sends no strength shows no bar.
   - **[owner]** Night mode is one toggle. No brightness control exists anywhere. See Night mode.
-- The handle (tap or swipe up) opens the night sheet: loudness ribbon, events with time, kind and length, and a Settings row. An amber dot sits by the handle while there are events the parent has not seen.
+- The moon (tap or swipe up) opens the night sheet: loudness ribbon, events with time, kind and length, and a Settings row. An amber 10 px dot sits at the moon's upper end side while there are events the parent has not seen.
 - Close asks for confirmation (LiveEnd). Android back does the same. "End" ends the session on this phone and returns to `/`.
 - The screen stays on while Live is open.
 
 ### Picture in picture
 
 - Opens when the parent leaves the app during a live session (setting "Floating window on exit", on by default). This is the only way in.
-- The window shows only video and the coloured rim: mint 3 quiet, amber 5 crying, red 5 fault. No text, no buttons of ours.
+- The window shows video, a 3 px quiet or 5 px amber / coral border, and a small moon at the bottom. Arcs appear only while crying. No text, no buttons of ours.
 - Returning opens the live view as it was.
 - With the setting off, sound and alerts keep working in the background without the window.
 
@@ -100,7 +100,7 @@ Pictures are in `design/screens/`. Every name below is a file there.
 - Opening `/baby` asks for camera and microphone, then shows BabyWaiting with the camera picture. A refused camera shows CameraBlocked. A refused or silent microphone (tested for up to 4 s before a parent connects) shows a warning with "Skip" / "تخطّي"; a connecting parent sees "No sound".
 - "QR code" shows BabyQr; "Hide code" returns.
 - A parent connecting is accepted automatically and opens BabyLive. "متصل" / "Connected", timer, and the number of phones watching.
-- After 30 s without a touch: BabyDim, true black, minimum brightness, with an icon, a title and a sub line centred on the screen. A tap brings BabyLive back.
+- After 30 s without a touch: BabyDim, true black, minimum brightness, with a moon outline, a title and a line centred on the screen. A tap brings BabyLive back.
 - The centred group on BabyDim moves by at most 4 points every 2 min to protect the screen. It must always look centred.
 - "End" ends the session for all parents and returns to BabyWaiting. Back from BabyWaiting returns to `/`.
 - When the last parent leaves cleanly the phone returns to BabyWaiting. When a parent drops, the baby phone keeps the session open for 10 min so that phone can return, then goes to BabyWaiting.
@@ -109,17 +109,17 @@ Pictures are in `design/screens/`. Every name below is a file there.
 
 ### Settings
 
-Language, theme (auto, dark, light), crying sensitivity (default medium), movement sensitivity (default low), automatic night mode (default on), floating window on exit (default on), privacy. Changes apply at once, including to a running session. Theme affects only Choose phone, Settings and Privacy; all other screens are always dark.
+Language, theme (auto, dark, light), crying sensitivity (default medium), movement sensitivity (default low), automatic night mode (default on), floating window on exit (default on), privacy. Changes apply at once, including to a running session. The two switches have no body lines. Day and night follow the theme setting on choose phone, settings, privacy, finding pages, unreachable, blocked, no microphone and baby QR. Live view, scan, baby waiting, baby live and dim always use the night colours.
 
 ## Alerts
 
 | Kind | Trigger | Parent phone | Repeats |
 |---|---|---|---|
-| Crying | detector on the baby phone | chime, amber rim, status "Crying", log entry, notification when the app is not in front | same kind at most once per 60 s |
+| Crying | detector on the baby phone | chime, crying moon, status "Crying", log entry, notification when the app is not in front | same kind at most once per 60 s |
 | Movement | detector | chime, log entry, notification when not in front | same |
 | Waking | quiet for 10 min, then movement in at least 60% of seconds over 20 s | as movement, kind "قد يكون مستيقظًا" / "May be awake" | same |
 | Battery low | baby battery crosses 20, 10, 5% while not charging | battery chime, amber battery reading for 15 s, notification when not in front | once per level; re-arms 5 points above it or when charging starts |
-| Fault | connection lost 10 s, camera stopped | red rim, named status, a silent notification when not in front | notified once when each fault appears |
+| Fault | connection lost 10 s, camera stopped | grey moon, coral panel edge, named status, a silent notification when not in front | notified once when each fault appears |
 
 - A missing microphone is not a fault: no red, no notification. The status reads "بلا صوت" / "No sound".
 - Notification tap opens the live view.

@@ -8,7 +8,6 @@ import 'package:nunu/core/router/app_router.dart';
 import 'package:nunu/core/router/route_names.dart';
 import 'package:nunu/core/theme/app_theme.dart';
 import 'package:nunu/core/time/clock.dart';
-import 'package:nunu/core/widgets/edge_rim.dart';
 import 'package:nunu/core/widgets/video_surface.dart';
 import 'package:nunu/features/parent/domain/parent_session_repository.dart';
 import 'package:nunu/features/parent/presentation/bloc/live_bloc.dart';
@@ -232,20 +231,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 20));
     expect(find.text('جارٍ الاتصال'), findsOneWidget);
     expect(find.text('هادئ'), findsNothing);
-    expect(
-      tester.widget<EdgeRim>(find.byType(EdgeRim)).state,
-      EdgeRimState.reconnecting,
-    );
 
     final bloc = tester.element(find.byType(LiveView)).read<LiveBloc>();
     bloc.add(const LiveEvent.firstFrame());
     await tester.pump();
+    await tester.pump();
     expect(find.text('هادئ'), findsOneWidget);
     expect(find.text('جارٍ الاتصال'), findsNothing);
-    expect(
-      tester.widget<EdgeRim>(find.byType(EdgeRim)).state,
-      EdgeRimState.quiet,
-    );
 
     session.push(
       phase: ParentPhase.live,

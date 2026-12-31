@@ -3,9 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nunu/core/l10n/generated/app_localizations.dart';
 import 'package:nunu/features/parent/domain/live_log.dart';
 import 'package:nunu/features/parent/presentation/bloc/live_state.dart';
-import 'package:nunu/features/parent/presentation/screens/live_chrome.dart';
 import 'package:nunu/features/parent/presentation/screens/live_view.dart';
+import 'package:nunu/features/parent/presentation/widgets/live_controls.dart';
 import 'package:nunu/features/parent/presentation/widgets/live_light_bar.dart';
+import 'package:nunu/features/parent/presentation/widgets/live_lost_lines.dart';
 import 'package:nunu/features/session/domain/torch_state.dart';
 
 
@@ -69,7 +70,7 @@ void main() {
       );
       expect(find.text('Connection lost'), findsOneWidget);
       expect(find.text('Stop alarm'), findsNothing);
-      expect(find.bySemanticsLabel('Sound'), findsNothing);
+      expect(find.bySemanticsLabel('Sound'), findsOneWidget);
       await tester.tapAt(size.center(Offset.zero));
       expect(taps, 1);
     });
@@ -88,7 +89,7 @@ void main() {
     expect(find.text('No sound'), findsOneWidget);
     expect(find.text('78%'), findsOneWidget);
     expect(find.byType(LiveControls), findsOneWidget);
-    expect(find.byType(LiveFaultBar), findsNothing);
+    expect(find.byType(LiveLostLines), findsNothing);
   });
 
   testWidgets('light bar hides when torchLevel is null', (tester) async {
@@ -176,8 +177,13 @@ void main() {
         ),
       ),
     );
-    final bar = tester.getRect(find.byType(LiveLightBar));
-    await tester.tapAt(Offset(bar.center.dx - 110 + 18, bar.center.dy));
+    final track = tester.getRect(
+      find.descendant(
+        of: find.byType(LiveLightBar),
+        matching: find.byType(GestureDetector),
+      ),
+    );
+    await tester.tapAt(Offset(track.left + 1, track.center.dy));
     expect(picked, greaterThan(0.8));
   });
 
@@ -233,11 +239,16 @@ void main() {
         ),
       ),
     );
-    final bar = tester.getRect(find.byType(LiveLightBar));
-    await tester.tapAt(Offset(bar.center.dx - 110 + 18, bar.center.dy));
+    final track = tester.getRect(
+      find.descendant(
+        of: find.byType(LiveLightBar),
+        matching: find.byType(GestureDetector),
+      ),
+    );
+    await tester.tapAt(Offset(track.left + 1, track.center.dy));
     expect(sent, hasLength(1));
     expect(sent.single, closeTo(0.05, 0.02));
-    await tester.tapAt(Offset(bar.center.dx + 110 - 18, bar.center.dy));
+    await tester.tapAt(Offset(track.right - 1, track.center.dy));
     expect(sent, hasLength(2));
     expect(sent.last, closeTo(1.0, 0.02));
   });

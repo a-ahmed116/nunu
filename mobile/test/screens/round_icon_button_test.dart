@@ -18,7 +18,7 @@ void main() {
               glyph: NunuGlyph.close,
               semanticLabel: 'Close',
               size: 44,
-              style: RoundIconStyle.close,
+              style: RoundIconStyle.pill,
               onPressed: () => taps++,
             ),
           ),
