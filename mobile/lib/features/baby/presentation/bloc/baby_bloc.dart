@@ -177,7 +177,7 @@ class BabyBloc extends Bloc<BabyEvent, BabyState> {
     if (snap.startFault == BabyStartFault.media) return BabyPhase.blocked;
     if (watching) return _dimmed ? BabyPhase.dim : BabyPhase.live;
     if (_noMic(snap)) return BabyPhase.noMic;
-    if (_qr && snap.running) return BabyPhase.qr;
+    if (_qr && snap.running && snap.qr.isNotEmpty) return BabyPhase.qr;
     return BabyPhase.waiting;
   }
 

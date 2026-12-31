@@ -49,6 +49,7 @@ class BabyCamera {
   var paused = false;
   var _stoppedWhilePaused = false;
   var _awaitingPicture = false;
+  Duration? _openFrom;
   void Function()? onChange;
   void Function(bool on)? onTorch;
   Future<void> Function()? onReopened;
@@ -122,6 +123,10 @@ class BabyCamera {
     await testMic();
   }
 
+  void beginOpenClock() {
+    _openFrom = clock.uptime();
+  }
+
   Future<void> ensureOpen() {
     _wanted = true;
     return _enqueue(_open);
@@ -169,11 +174,24 @@ class BabyCamera {
     final relink = _faultSince != null;
     try {
       final opened = await capture.open(microphone: microphoneAllowed);
+      final openFrom = _openFrom;
+      if (openFrom != null) {
+        _openFrom = null;
+        DiagnosticsLog.add(
+          'camera open ${clock.uptime().inMilliseconds - openFrom.inMilliseconds} ms',
+        );
+      }
       if (!_wanted) {
         await light.clear();
         await capture.close();
         return;
       }
+      if (!relink) {
+        cameraOk = true;
+        micOk = true;
+        _micSilent = false;
+      }
+      onChange?.call();
       await light.prepare();
       torchAvailable = true;
       if (!_wanted) {
@@ -182,11 +200,6 @@ class BabyCamera {
         return;
       }
       if (paused) await capture.setVideoEnabled(false);
-      if (!relink) {
-        cameraOk = true;
-        micOk = true;
-        _micSilent = false;
-      }
       final video = opened.videoTrackId;
       final audio = opened.audioTrackId;
       if (video != null) {

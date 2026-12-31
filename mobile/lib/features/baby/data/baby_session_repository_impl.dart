@@ -144,6 +144,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     }
     if (generation != _generation) return;
     _startFault = null;
+    camera.beginOpenClock();
     camera.microphoneAllowed = access.microphone;
     night.reset();
     babyEvents.reset();
@@ -163,6 +164,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     await guardNativeVoid(() => native.setKeepScreenOn(true));
     if (!await _stillStarting(generation)) return;
     _nativeEvents = native.events.listen(_onNative);
+    unawaited(camera.ensureOpen());
     await guardNativeVoid(() => native.watchBattery(true));
     if (!await _stillStarting(generation)) return;
     _name = await discovery.deviceName();
@@ -205,7 +207,6 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
       _broadcastLevel,
     );
     _cryTimer = clock.periodic(cryTickEvery, _tickCries);
-    unawaited(camera.ensureOpen());
     emit();
   }
 

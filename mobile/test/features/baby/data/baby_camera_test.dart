@@ -599,6 +599,86 @@ void main() {
     }
     await _waitUntil(clock, () => baby.snapshot.glow);
   });
+
+  test('the camera opens while the broadcast is still waiting', () async {
+    final clock = FakeClock();
+    final native = FakeNative();
+    final capture = FakeCapture();
+    final discovery = _HungBroadcast();
+    final baby = BabySessionRepositoryImpl(
+      clock: clock,
+      native: native,
+      discovery: discovery,
+      capture: capture,
+      mediaFactory: ({localStream}) => MediaPairing().baby(
+        localStream: localStream ?? capture.current?.stream,
+      ),
+      cryPlatform: CryPlatform.android,
+      serverFactory: (name) => SessionServer(
+        addressCheck: isAllowedRemoteOrLoopback,
+        deviceName: name,
+      ),
+    );
+    addTearDown(() async {
+      if (!discovery.hold.isCompleted) discovery.hold.complete();
+      await baby.end();
+      await native.close();
+      await discovery.dispose();
+    });
+    final starting = baby.start();
+    await _waitUntil(clock, () => capture.current != null);
+    expect(baby.snapshot.cameraOpen, isTrue);
+    expect(baby.snapshot.qr, isEmpty);
+    discovery.hold.complete();
+    await starting;
+    expect(baby.snapshot.qr, isNotEmpty);
+  });
+
+  test('end while the start is waiting closes the camera', () async {
+    final clock = FakeClock();
+    final native = FakeNative();
+    final capture = FakeCapture();
+    final discovery = _HungBroadcast();
+    final baby = BabySessionRepositoryImpl(
+      clock: clock,
+      native: native,
+      discovery: discovery,
+      capture: capture,
+      mediaFactory: ({localStream}) => MediaPairing().baby(
+        localStream: localStream ?? capture.current?.stream,
+      ),
+      cryPlatform: CryPlatform.android,
+      serverFactory: (name) => SessionServer(
+        addressCheck: isAllowedRemoteOrLoopback,
+        deviceName: name,
+      ),
+    );
+    addTearDown(() async {
+      if (!discovery.hold.isCompleted) discovery.hold.complete();
+      await baby.end();
+      await native.close();
+      await discovery.dispose();
+    });
+    final starting = baby.start();
+    await _waitUntil(clock, () => capture.current != null);
+    await baby.end();
+    expect(capture.current, isNull);
+    discovery.hold.complete();
+    await starting;
+    expect(capture.current, isNull);
+  });
+}
+
+class _HungBroadcast extends FakeDiscovery {
+  final hold = Completer<void>();
+
+  @override
+  Future<void> startBroadcast({
+    required String id,
+    required String name,
+    required int port,
+    required bool busy,
+  }) => hold.future;
 }
 
 class _AnalysisNative extends FakeNative {

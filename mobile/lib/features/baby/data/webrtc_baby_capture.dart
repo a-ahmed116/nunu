@@ -21,8 +21,10 @@ class WebrtcBabyCapture implements BabyCapture {
     await close();
     try {
       _sendStream = await createLocalMediaStream('nunu-baby');
-      final audioTrack = microphone ? await _openAudio(_sendStream!) : null;
-      final video = await navigator.mediaDevices.getUserMedia({
+      final audioFuture = microphone
+          ? _openAudio(_sendStream!)
+          : Future<MediaStreamTrack?>.value(null);
+      final videoFuture = navigator.mediaDevices.getUserMedia({
         'audio': false,
         'video': {
           'facingMode': 'environment',
@@ -31,11 +33,25 @@ class WebrtcBabyCapture implements BabyCapture {
           'frameRate': 24,
         },
       });
-      final videoTrack = video.getVideoTracks().isEmpty
+      MediaStream? video;
+      Object? videoError;
+      StackTrace? videoStack;
+      try {
+        video = await videoFuture;
+      } catch (error, stack) {
+        videoError = error;
+        videoStack = stack;
+      }
+      final audioTrack = await audioFuture;
+      if (videoError != null) {
+        Error.throwWithStackTrace(videoError, videoStack!);
+      }
+      final openedVideo = video!;
+      final videoTrack = openedVideo.getVideoTracks().isEmpty
           ? null
-          : video.getVideoTracks().first;
+          : openedVideo.getVideoTracks().first;
       if (videoTrack != null) await _sendStream!.addTrack(videoTrack);
-      _videoStream = video;
+      _videoStream = openedVideo;
       _current = CapturedMedia(
         stream: _sendStream,
         videoTrackId: videoTrack?.id,
