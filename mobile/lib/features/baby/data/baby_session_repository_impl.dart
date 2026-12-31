@@ -65,8 +65,12 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     );
     camera.onReopened = _relinkParents;
     camera.canReopen = _canReopenDead;
-    camera.onChange = _broadcastStatus;
-    camera.onTorch = night.setTorch;
+    camera.onChange = () {
+      night.setLamp(camera.lampBrightness);
+      night.setTorch(camera.torchOn);
+      _broadcastStatus();
+      emit();
+    };
     night.onChange = () {
       _broadcastStatus();
       emit();
@@ -103,6 +107,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
   var _charging = false;
   var _level = 0.0;
   var _autoNight = true;
+  var _inFront = true;
   String _babyId = '';
   String _name = 'Nunu';
   String _qr = '';
@@ -189,7 +194,22 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
       _broadcastLevel,
     );
     _cryTimer = clock.periodic(cryTickEvery, _tickCries);
+    unawaited(camera.ensureOpen());
     emit();
+  }
+
+  @override
+  void setDimmed(bool dimmed) => night.setDimmed(dimmed);
+
+  @override
+  void setInFront(bool inFront) {
+    if (_inFront == inFront) return;
+    _inFront = inFront;
+    unawaited(() async {
+      await camera.setPaused(!inFront);
+      _broadcastStatus();
+    }());
+    _broadcastStatus();
   }
 
   @override
@@ -255,6 +275,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
   }
 
   bool _canReopenDead() {
+    if (parents.all.isEmpty) return true;
     final now = clock.uptime();
     for (final parent in parents.all) {
       final since = parent.liveSince;
@@ -271,6 +292,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
   }
 
   bool _cameraOk(BabyParent parent) {
+    if (camera.paused) return true;
     if (camera.cameraOk) return true;
     if (capture.current == null) return false;
     return !_settled(parent);
@@ -294,6 +316,8 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
         night: night.state.nightOn,
         nightAuto: _autoNight,
         crying: crying,
+        paused: camera.paused,
+        torchLevel: camera.torchLevel,
       );
 
   void _onCommand(BabyParent parent, PeerMessage message) {
@@ -303,7 +327,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
       _autoNight = message.autoNight;
       night.setAutoNight(message.autoNight);
     } else if (message is TorchMessage) {
-      unawaited(_setTorch(message.on));
+      unawaited(_setTorch(message.on, message.level));
     } else if (message is NightMessage) {
       night.setManualNight(message.on);
     }
@@ -326,6 +350,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
         babyEvents.addCry(parents.all, score);
         unawaited(babyEvents.emitCry(parents.all));
       case MotionMeasured(:final share):
+        if (camera.paused) break;
         babyEvents.addMotion(parents.all, share);
         unawaited(babyEvents.emitMotion(parents.connected));
       case LumaMeasured(:final mean):
@@ -365,8 +390,8 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     });
   }
 
-  Future<void> _setTorch(bool on) async {
-    await camera.setTorch(on);
+  Future<void> _setTorch(bool on, double level) async {
+    await camera.setTorch(on, level: level);
     _scene.markChange();
     babyEvents.sceneChange(parents.all);
     _broadcastStatus();
@@ -390,9 +415,11 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
       running: _running,
       watching: parents.connected.length,
       held: parents.length - parents.connected.length,
-      glow: night.state.glowOn,
+      glow: parents.connected.isNotEmpty && night.state.glowOn,
       nightOn: night.state.nightOn,
       torchOn: camera.torchOn,
+      lamp: camera.lampOn,
+      cameraOk: camera.cameraOk,
       port: _port,
       babyId: _babyId,
       qr: _qr,
@@ -424,7 +451,6 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     _server = null;
     await guardNativeVoid(native.stopService);
     await guardNativeVoid(() => native.setKeepScreenOn(false));
-    await guardNativeVoid(() => native.setScreenBrightness(null));
     await guardNativeVoid(() => native.watchBattery(false));
     _busyNow = null;
     _snapshot = BabySessionSnapshot.idle;

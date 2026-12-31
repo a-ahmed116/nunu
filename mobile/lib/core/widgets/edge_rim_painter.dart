@@ -96,15 +96,6 @@ class EdgeRimPainter extends CustomPainter {
         _crown(canvas, size);
       case EdgeRimState.attention:
         _gapped(canvas, size, color: AppColors.amberDark, stroke: 4, gap: 96);
-      case EdgeRimState.searching:
-        _plain(
-          canvas,
-          size,
-          color: AppColors.searchLine,
-          stroke: 1.5,
-          inset: 6,
-          corner: radius,
-        );
       case EdgeRimState.babyLive:
         _babyLive(canvas, size, t, sound);
       case EdgeRimState.dim:

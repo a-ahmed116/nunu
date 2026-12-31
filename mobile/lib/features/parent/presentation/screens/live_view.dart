@@ -7,6 +7,7 @@ import '../../../../core/widgets/always_dark.dart';
 import '../../../../core/widgets/edge_rim.dart';
 import '../../../../core/widgets/video_surface.dart';
 import '../bloc/live_state.dart';
+import '../widgets/live_light_bar.dart';
 import 'live_chrome.dart';
 
 class LiveView extends StatelessWidget {
@@ -18,6 +19,7 @@ class LiveView extends StatelessWidget {
     required this.onPictureTap,
     required this.onSound,
     required this.onFlash,
+    this.onFlashLevel,
     required this.onNight,
     required this.onSheet,
     required this.onClose,
@@ -32,6 +34,7 @@ class LiveView extends StatelessWidget {
   final VoidCallback onPictureTap;
   final VoidCallback onSound;
   final VoidCallback onFlash;
+  final ValueChanged<double>? onFlashLevel;
   final VoidCallback onNight;
   final VoidCallback onSheet;
   final VoidCallback onClose;
@@ -76,7 +79,8 @@ class _LiveScreen extends StatelessWidget {
     final pictureDim = switch (state.status) {
       LiveStatus.lost ||
       LiveStatus.cameraStopped ||
-      LiveStatus.microphoneStopped => 0.75,
+      LiveStatus.microphoneStopped ||
+      LiveStatus.videoPaused => 0.75,
       LiveStatus.reconnecting => 0.45,
       _ => 0.0,
     };
@@ -84,6 +88,7 @@ class _LiveScreen extends StatelessWidget {
         ? Duration.zero
         : const Duration(milliseconds: 180);
     final reconnecting = state.status == LiveStatus.reconnecting;
+    final showPill = chrome && liveLightBarVisible(state);
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -104,7 +109,9 @@ class _LiveScreen extends StatelessWidget {
         ),
         if (pictureDim > 0)
           IgnorePointer(
-            child: ColoredBox(color: Colors.black.withValues(alpha: pictureDim)),
+            child: ColoredBox(
+              color: Colors.black.withValues(alpha: pictureDim),
+            ),
           ),
         if (!clean) const IgnorePointer(child: LiveScrims()),
         IgnorePointer(
@@ -130,7 +137,13 @@ class _LiveScreen extends StatelessWidget {
                           LiveHandle(
                             unseen: state.unseenEvents,
                             onOpen: view.onSheet,
+                            raised: showPill,
                           ),
+                          if (showPill)
+                            LiveLightBar(
+                              level: state.torchLevel ?? 0.1,
+                              onLevel: view.onFlashLevel ?? (_) {},
+                            ),
                           LiveControls(
                             state: state,
                             onSound: view.onSound,

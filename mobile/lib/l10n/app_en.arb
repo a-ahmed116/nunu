@@ -74,6 +74,8 @@
   "lost": "Connection lost",
   "cameraStopped": "Camera stopped",
   "microphoneStopped": "Microphone stopped",
+  "videoPaused": "Video paused",
+  "flashStrength": "Flash strength",
   "lastPicture": "Last picture {time} · Check the Wi-Fi",
   "@lastPicture": {
     "placeholders": {
@@ -84,6 +86,7 @@
   "stopAlarm": "Stop alarm",
   "endTitle": "End monitoring?",
   "endBody": "Sound and picture will stop on this phone",
+  "babyEndBody": "Parents will no longer see or hear the baby",
   "keepWatching": "Keep watching",
   "endMonitoring": "End monitoring",
   "sound": "Sound",

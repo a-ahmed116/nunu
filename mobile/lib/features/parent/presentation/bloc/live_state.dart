@@ -13,6 +13,7 @@ enum LiveStatus {
   lost,
   cameraStopped,
   microphoneStopped,
+  videoPaused,
 }
 
 enum LiveOverlay { none, sheet, confirm }
@@ -26,6 +27,7 @@ abstract class LiveState with _$LiveState {
     required bool batteryLow,
     required bool soundOn,
     required TorchState torch,
+    required double? torchLevel,
     required bool nightOn,
     required bool controlsVisible,
     required bool unseenEvents,

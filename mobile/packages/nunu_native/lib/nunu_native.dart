@@ -90,6 +90,8 @@ abstract interface class NunuNative {
 
   Future<void> setKeepScreenOn(bool enabled);
   Future<void> setScreenBrightness(double? value);
+  Future<bool> isTorchAdjustable();
+  Future<bool> setTorchLevel(double level);
   Future<void> watchBattery(bool enabled);
   Future<void> openAppSettings();
   Future<bool> isLocalNetworkDenied();
@@ -209,6 +211,17 @@ class MethodChannelNunuNative implements NunuNative {
   @override
   Future<void> setScreenBrightness(double? value) {
     return _methods.invokeMethod<void>('setScreenBrightness', {'value': value});
+  }
+
+  @override
+  Future<bool> isTorchAdjustable() async {
+    return await _methods.invokeMethod<bool>('isTorchAdjustable') ?? false;
+  }
+
+  @override
+  Future<bool> setTorchLevel(double level) async {
+    return await _methods.invokeMethod<bool>('setTorchLevel', {'level': level}) ??
+        false;
   }
 
   @override

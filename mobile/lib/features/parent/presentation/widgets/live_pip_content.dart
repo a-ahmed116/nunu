@@ -19,7 +19,8 @@ class LivePipContent extends StatelessWidget {
         EdgeRim(
           state: switch (status) {
             LiveStatus.quiet ||
-            LiveStatus.reconnecting => EdgeRimState.pipQuiet,
+            LiveStatus.reconnecting ||
+            LiveStatus.videoPaused => EdgeRimState.pipQuiet,
             LiveStatus.crying => EdgeRimState.pipCrying,
             LiveStatus.lost ||
             LiveStatus.cameraStopped ||

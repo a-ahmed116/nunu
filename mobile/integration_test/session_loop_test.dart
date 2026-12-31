@@ -40,7 +40,7 @@ void main() {
     final plays = <NunuSound>[];
     final babyNative = _TestNative(inner, ledger, plays);
     final parentNative = _TestNative(inner, ledger, plays);
-    final capture = WebrtcBabyCapture();
+    final capture = WebrtcBabyCapture(babyNative);
     final babyDiscovery = DiscoveryRepositoryImpl();
     final parentDiscovery = DiscoveryRepositoryImpl();
     final babyMedia = <WebrtcPeerMedia>[];
@@ -357,6 +357,12 @@ class _TestNative implements NunuNative {
   @override
   Future<void> setScreenBrightness(double? value) =>
       inner.setScreenBrightness(value);
+
+  @override
+  Future<bool> isTorchAdjustable() => inner.isTorchAdjustable();
+
+  @override
+  Future<bool> setTorchLevel(double level) => inner.setTorchLevel(level);
 
   @override
   Future<void> watchBattery(bool enabled) => inner.watchBattery(enabled);

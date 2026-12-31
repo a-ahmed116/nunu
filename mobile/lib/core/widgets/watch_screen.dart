@@ -16,6 +16,8 @@ class WatchScreen extends StatefulWidget {
 }
 
 class _WatchScreenState extends State<WatchScreen> {
+  static var _open = 0;
+
   @override
   void initState() {
     super.initState();
@@ -23,6 +25,8 @@ class _WatchScreenState extends State<WatchScreen> {
   }
 
   Future<void> _enter() async {
+    _open += 1;
+    if (_open != 1) return;
     await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     try {
       await getIt<NunuNative>().setKeepScreenOn(true);
@@ -30,6 +34,8 @@ class _WatchScreenState extends State<WatchScreen> {
   }
 
   Future<void> _leave() async {
+    _open -= 1;
+    if (_open != 0) return;
     await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     try {
       final native = getIt<NunuNative>();

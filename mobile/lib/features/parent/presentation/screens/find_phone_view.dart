@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
@@ -16,10 +14,9 @@ import '../../../../core/widgets/edge_rim.dart';
 import '../../../../core/widgets/fault_badge.dart';
 import '../../../../core/widgets/nunu_card.dart';
 import '../../../../core/widgets/nunu_icons.dart';
+import '../../../../core/widgets/page_back_button.dart';
 import '../../../../core/widgets/primary_button.dart';
-import '../../../../core/widgets/round_icon_button.dart';
 import '../../../../core/widgets/scene_headline.dart';
-import '../../../../core/widgets/search_arcs.dart';
 import '../../../../core/widgets/secondary_button.dart';
 import '../../../session/domain/nearby_phone.dart';
 import '../bloc/find_phone_state.dart';
@@ -68,11 +65,10 @@ class FindPhoneView extends StatelessWidget {
   _FindLook _look(AppLocalizations l10n) {
     return switch (state) {
       FindPhoneSearching() => _FindLook(
-        rim: EdgeRimState.searching,
+        rim: EdgeRimState.waiting,
         title: l10n.searchingTitle,
         subtitle: l10n.searchingBody,
-        opacity: 0.45,
-        overlay: const SearchArcs(),
+        opacity: 1,
         secondary: onQr,
       ),
       FindPhoneNearby(:final phones) => _FindLook(
@@ -195,7 +191,6 @@ class _NearbyMany extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final rtl = Directionality.of(context) == TextDirection.rtl;
     return AlwaysDark(
       child: Material(
         color: AppColors.groundDark,
@@ -208,7 +203,7 @@ class _NearbyMany extends StatelessWidget {
               sortKey: const OrdinalSortKey(1),
               child: Column(
                 children: [
-                  SizedBox(height: MediaQuery.paddingOf(context).top + 81),
+                  SizedBox(height: PageBackButton.below(context)),
                   Padding(
                     padding: const EdgeInsetsDirectional.symmetric(
                       horizontal: AppSpacing.xl,
@@ -259,16 +254,7 @@ class _NearbyMany extends StatelessWidget {
               ),
             ),
             const EdgeRim(state: EdgeRimState.found),
-            PositionedDirectional(
-              top: math.max(0, MediaQuery.paddingOf(context).top - 3),
-              start: 26,
-              child: RoundIconButton(
-                glyph: rtl ? NunuGlyph.arrowRight : NunuGlyph.arrowLeft,
-                semanticLabel: l10n.back,
-                onPressed: onBack,
-                sortKey: const OrdinalSortKey(0),
-              ),
-            ),
+            PageBackButton(onPressed: onBack),
           ],
         ),
       ),

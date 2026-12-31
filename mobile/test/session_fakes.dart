@@ -101,6 +101,23 @@ class FakeNative implements NunuNative {
     brightness.add(value);
   }
 
+  var torchAdjustable = true;
+  var torchOk = true;
+  Duration torchDelay = Duration.zero;
+  final torchLevels = <double>[];
+
+  @override
+  Future<bool> isTorchAdjustable() async => torchAdjustable;
+
+  @override
+  Future<bool> setTorchLevel(double level) async {
+    if (torchDelay > Duration.zero) {
+      await Future<void>.delayed(torchDelay);
+    }
+    torchLevels.add(level);
+    return torchOk;
+  }
+
   @override
   Future<void> watchBattery(bool enabled) async {}
 
@@ -119,6 +136,8 @@ class FakeCapture implements BabyCapture {
   final Duration openDelay;
   CapturedMedia? _current;
   var torch = false;
+  var torchLevel = 0.0;
+  final torchLevels = <double>[];
   var opens = 0;
   var closes = 0;
   var failOpens = 0;
@@ -155,13 +174,23 @@ class FakeCapture implements BabyCapture {
     return _current!;
   }
 
-  @override
-  Future<bool> hasTorch() async => true;
+  var torchPresent = true;
+  var torchOk = true;
 
   @override
-  Future<bool> setTorch(bool on) async {
-    torch = on;
-    return true;
+  Future<bool> hasTorch() async => torchPresent;
+
+  @override
+  Future<bool> setTorch(bool on, {double level = 1}) async {
+    torch = on && torchOk;
+    torchLevel = torch ? level : 0;
+    torchLevels.add(torchLevel);
+    return torchOk;
+  }
+
+  @override
+  Future<void> setVideoEnabled(bool enabled) async {
+    videoTrack?.enabled = enabled;
   }
 
   @override

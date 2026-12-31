@@ -27,6 +27,7 @@ abstract final class AppColors {
   static const Color redLight = Color(0xFFC4362C);
   static const Color movement = Color(0xFFBDB7AC);
   static const Color glow = Color(0xFF5A0A00);
+  static const Color lamp = Color(0xFFFFE2B8);
   static const Color cream = Color(0xFFF4EFE6);
   static const Color inkOnCream = Color(0xFF0B1210);
   static const Color black = Color(0xFF000000);
@@ -49,7 +50,6 @@ abstract final class AppColors {
   static const Color softDark = Color(0xB8F4EFE6);
   static const Color creamWait = Color(0x3DF4EFE6);
   static const Color foundLine = Color(0x4DF4EFE6);
-  static const Color searchLine = Color(0x29F4EFE6);
   static const Color dimRim = Color(0x1FFFFFFF);
   static const Color white82 = Color(0xD1FFFFFF);
   static const Color white86 = Color(0xDBFFFFFF);

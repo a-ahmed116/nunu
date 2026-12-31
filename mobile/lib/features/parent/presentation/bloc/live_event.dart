@@ -8,6 +8,7 @@ sealed class LiveEvent with _$LiveEvent {
   const factory LiveEvent.pictureTapped() = LivePictureTapped;
   const factory LiveEvent.soundToggled() = LiveSoundToggled;
   const factory LiveEvent.flashToggled() = LiveFlashToggled;
+  const factory LiveEvent.flashLevel(double level) = LiveFlashLevel;
   const factory LiveEvent.nightToggled() = LiveNightToggled;
   const factory LiveEvent.sheetOpened() = LiveSheetOpened;
   const factory LiveEvent.endPressed() = LiveEndPressed;

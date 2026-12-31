@@ -59,7 +59,7 @@ Pictures are in `design/screens/`. Every name below is a file there.
 
 ### Live view (parent)
 
-**[owner]** Text on the live view is only: status, timer of the whole connection, baby phone battery percent. No phone name. Small text; the picture comes first.
+**[owner]** Text on the live view is only: status, timer of the whole connection, baby phone battery percent. No phone name. Small text; the picture comes first. The status, timer and battery sit centred at the bottom and hide with the other controls.
 
 | Status | Arabic | English | Rim |
 |---|---|---|---|
@@ -75,7 +75,7 @@ Pictures are in `design/screens/`. Every name below is a file there.
 - Hidden state: the quiet rim hides too. If crying starts, only the amber rim returns. If a fault starts, everything returns with the alarm.
 - Controls, from the start edge: sound, flash, night mode. **[owner]** There is no floating window button; the window opens by itself.
   - Sound: mutes and unmutes the baby. Alerts and the siren still sound while muted.
-  - **[owner]** Flash is a main button. It turns the baby phone's torch on or off and switches itself off after 60 s. No torch: the button is shown at 40% and disabled.
+  - **[owner]** Flash is a main button. It turns the baby phone's light on or off and switches itself off after 60 s. The first use is 0.1. While the light is on, a swipe bar above the buttons sets the strength from weak to full; the last strength is remembered until the session ends. A phone that cannot change the flash strength uses the screen as a warm lamp below 0.8 and the full flash from 0.8. A phone without a flash uses the screen for the whole bar. An older baby phone that sends no strength shows no bar.
   - **[owner]** Night mode is one toggle. No brightness control exists anywhere. See Night mode.
 - The handle (tap or swipe up) opens the night sheet: loudness ribbon, events with time, kind and length, and a Settings row. An amber dot sits by the handle while there are events the parent has not seen.
 - Close asks for confirmation (LiveEnd). Android back does the same. "End" ends the session on this phone and returns to `/`.
@@ -97,7 +97,7 @@ Pictures are in `design/screens/`. Every name below is a file there.
 
 ### Baby phone
 
-- Opening `/baby` asks for camera and microphone, then shows BabyWaiting. Camera and microphone are off until a parent connects. A refusal shows CameraBlocked.
+- Opening `/baby` asks for camera and microphone, then shows BabyWaiting with the camera picture. A refusal shows CameraBlocked.
 - "QR code" shows BabyQr; "Hide code" returns.
 - A parent connecting is accepted automatically and opens BabyLive. "متصل" / "Connected", timer, and the number of phones watching.
 - After 30 s without a touch: BabyDim, true black, minimum brightness, with an icon, a title and a sub line centred on the screen. A tap brings BabyLive back.
@@ -127,7 +127,7 @@ Language, theme (auto, dark, light), crying sensitivity (default medium), moveme
 
 ## Known limits, stated plainly
 
-- iPhone baby phone: iOS stops the camera when the app leaves the screen or the phone is locked. The parent hears the alarm. The app keeps the screen on by itself.
+- iPhone baby phone: when the app leaves the screen or the phone is locked, the video pauses. Sound, crying alerts, battery and the connection keep working. This is not a fault: no siren and no red. The parent sees "الصورة متوقفة مؤقتًا" / "Video paused". The app keeps the screen on by itself while it is in front.
 - Both phones must be on the same network, and the router must let devices see each other. Guest networks often do not.
 - The mobile app and the web app do not connect to each other.
 - There is no push service. If the system kills the parent app, there is no alert. The app stays alive with a foreground service (Android) and background audio (iPhone) during a session.

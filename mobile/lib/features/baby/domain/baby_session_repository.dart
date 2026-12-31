@@ -8,6 +8,8 @@ class BabySessionSnapshot {
     required this.glow,
     required this.nightOn,
     required this.torchOn,
+    this.lamp = false,
+    this.cameraOk = true,
     required this.port,
     required this.babyId,
     required this.qr,
@@ -20,6 +22,8 @@ class BabySessionSnapshot {
   final bool glow;
   final bool nightOn;
   final bool torchOn;
+  final bool lamp;
+  final bool cameraOk;
   final int port;
   final String babyId;
   final String qr;
@@ -32,6 +36,8 @@ class BabySessionSnapshot {
     glow: false,
     nightOn: false,
     torchOn: false,
+    lamp: false,
+    cameraOk: true,
     port: 0,
     babyId: '',
     qr: '',
@@ -46,4 +52,6 @@ abstract interface class BabySessionRepository {
 
   Future<void> start();
   Future<void> end();
+  void setDimmed(bool dimmed);
+  void setInFront(bool inFront);
 }

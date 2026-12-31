@@ -19,6 +19,7 @@ class FakeParentSession implements ParentSessionRepository {
   var finds = 0;
   var connects = 0;
   var alarmStops = 0;
+  final torchCalls = <(bool, double)>[];
 
   void setPhase(ParentPhase phase, {ParentEndReason? reason}) {
     push(
@@ -36,6 +37,9 @@ class FakeParentSession implements ParentSessionRepository {
     ParentEndReason? reason,
     List<NightEvent> events = const [],
     bool crying = false,
+    bool videoPaused = false,
+    TorchState torch = TorchState.off,
+    double? torchLevel,
     Object? remoteStream = 'stream',
   }) {
     _snapshot = ParentSessionSnapshot(
@@ -47,7 +51,8 @@ class FakeParentSession implements ParentSessionRepository {
       crying: crying,
       battery: 0.8,
       charging: false,
-      torch: TorchState.off,
+      torch: torch,
+      torchLevel: torchLevel,
       nightOn: false,
       nightAuto: true,
       soundOn: true,
@@ -56,6 +61,7 @@ class FakeParentSession implements ParentSessionRepository {
       minutes: const [],
       sessionId: 's',
       remoteStream: remoteStream,
+      videoPaused: videoPaused,
     );
     _snapshots.add(_snapshot);
   }
@@ -91,7 +97,9 @@ class FakeParentSession implements ParentSessionRepository {
   }
 
   @override
-  Future<void> setTorch(bool on) async {}
+  Future<void> setTorch(bool on, [double level = 1]) async {
+    torchCalls.add((on, level));
+  }
 
   @override
   Future<void> setNight(bool on) async {}
@@ -113,6 +121,7 @@ class FakeParentSession implements ParentSessionRepository {
       reason: _snapshot.endReason,
       events: _snapshot.events,
       crying: _snapshot.crying,
+      videoPaused: _snapshot.videoPaused,
       remoteStream: _snapshot.remoteStream,
     );
   }

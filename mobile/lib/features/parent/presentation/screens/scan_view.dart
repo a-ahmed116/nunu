@@ -9,7 +9,7 @@ import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/theme/display_text_scale.dart';
 import '../../../../core/widgets/always_dark.dart';
 import '../../../../core/widgets/balanced_text.dart';
-import '../../../../core/widgets/nunu_icons.dart';
+import '../../../../core/widgets/page_back_button.dart';
 import '../../../../core/widgets/round_icon_button.dart';
 import '../../../../core/widgets/video_surface.dart';
 
@@ -28,7 +28,6 @@ class ScanView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final rtl = Directionality.of(context) == TextDirection.rtl;
     return AlwaysDark(
       child: Material(
         color: AppColors.black,
@@ -47,7 +46,7 @@ class ScanView extends StatelessWidget {
                 .max(MediaQuery.paddingOf(context).bottom, 16)
                 .toDouble();
             final backBottom =
-                math.max(0, MediaQuery.paddingOf(context).top - 3) + 48;
+                PageBackButton.topOf(context) + PageBackButton.size;
             final designSide = math.min(260.0, constraints.maxWidth - 48);
             final designFrameTop = constraints.maxHeight * 292 / 844;
             final designTitleTop = constraints.maxHeight * 592 / 844;
@@ -83,17 +82,7 @@ class ScanView extends StatelessWidget {
                     ),
                   ),
                 ),
-                PositionedDirectional(
-                  top: math.max(0, MediaQuery.paddingOf(context).top - 3),
-                  start: 26,
-                  child: RoundIconButton(
-                    glyph: rtl ? NunuGlyph.arrowRight : NunuGlyph.arrowLeft,
-                    semanticLabel: l10n.back,
-                    onPressed: onBack,
-                    style: RoundIconStyle.camera,
-                    sortKey: const OrdinalSortKey(0),
-                  ),
-                ),
+                PageBackButton(onPressed: onBack, style: RoundIconStyle.camera),
                 PositionedDirectional(
                   start: 40,
                   end: 40,

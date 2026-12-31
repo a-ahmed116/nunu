@@ -5,6 +5,7 @@ import 'package:nunu_native/nunu_native.dart';
 import '../../../core/time/clock.dart';
 import '../../session/data/native_guard.dart';
 import 'baby_capture.dart';
+import 'baby_light.dart';
 
 const Duration torchLimit = Duration(seconds: 60);
 const Duration cameraRetryEvery = Duration(seconds: 5);
@@ -13,18 +14,17 @@ const Duration cameraDeadSlowAfter = Duration(minutes: 1);
 const Duration cameraDeadSlowEvery = Duration(seconds: 60);
 
 class BabyCamera {
-  BabyCamera({
-    required this.clock,
-    required this.capture,
-    required this.native,
-  });
+  BabyCamera({required this.clock, required this.capture, required this.native})
+    : light = BabyLight(capture: capture, native: native);
 
   final Clock clock;
   final BabyCapture capture;
   final NunuNative native;
+  final BabyLight light;
 
   Future<void>? _busy;
   Timer? _check;
+  Timer? _resumeCheck;
   Timer? _torchTimer;
   var _wanted = false;
   Duration? _faultSince;
@@ -32,6 +32,12 @@ class BabyCamera {
   var micOk = true;
   var torchOn = false;
   var torchAvailable = false;
+  double get torchLevel => light.level;
+  bool get lampOn => light.lampOn;
+  double? get lampBrightness => light.lampLevelNow;
+  var paused = false;
+  var _stoppedWhilePaused = false;
+  var _awaitingPicture = false;
   void Function()? onChange;
   void Function(bool on)? onTorch;
   Future<void> Function()? onReopened;
@@ -43,6 +49,37 @@ class BabyCamera {
   Future<void> ensureOpen() {
     _wanted = true;
     return _enqueue(_open);
+  }
+
+  Future<void> setPaused(bool value) => _enqueue(() => _setPaused(value));
+
+  Future<void> _setPaused(bool value) async {
+    if (paused == value) return;
+    paused = value;
+    if (value) {
+      _resumeCheck?.cancel();
+      _resumeCheck = null;
+      _awaitingPicture = false;
+      await light.clear();
+      _setTorchOn(false);
+      await capture.setVideoEnabled(false);
+      onChange?.call();
+      return;
+    }
+    await capture.setVideoEnabled(true);
+    if (_stoppedWhilePaused || !cameraOk) {
+      _stoppedWhilePaused = false;
+      cameraOk = true;
+      _awaitingPicture = true;
+      _resumeCheck?.cancel();
+      _resumeCheck = clock.once(cameraDeadAfter, () {
+        _resumeCheck = null;
+        if (!_awaitingPicture || paused) return;
+        _awaitingPicture = false;
+        onCameraStopped();
+      });
+    }
+    onChange?.call();
   }
 
   Future<void> _enqueue(Future<void> Function() work) {
@@ -57,14 +94,18 @@ class BabyCamera {
     try {
       final opened = await capture.open();
       if (!_wanted) {
+        await light.clear();
         await capture.close();
         return;
       }
-      torchAvailable = await capture.hasTorch();
+      await light.prepare();
+      torchAvailable = true;
       if (!_wanted) {
+        await light.clear();
         await capture.close();
         return;
       }
+      if (paused) await capture.setVideoEnabled(false);
       if (!relink) {
         cameraOk = true;
         micOk = true;
@@ -106,7 +147,12 @@ class BabyCamera {
   }
 
   Future<void> _look() async {
-    if (!_wanted || (cameraOk && micOk)) return;
+    if (!_wanted) return;
+    if (paused) {
+      if (micOk) return;
+    } else if (cameraOk && micOk) {
+      return;
+    }
     var threw = false;
     if (capture.current == null) {
       await _open();
@@ -115,6 +161,7 @@ class BabyCamera {
       cameraOk = false;
       micOk = false;
       _setTorchOn(false);
+      await light.clear();
       await capture.close();
       if (!_wanted) return;
       await guardNativeVoid(native.stopAnalysis);
@@ -122,7 +169,8 @@ class BabyCamera {
       await _open();
       threw = capture.current == null;
     }
-    if (!_wanted || (cameraOk && micOk)) return;
+    if (!_wanted) return;
+    if (paused ? micOk : cameraOk && micOk) return;
     _arm(_retryWait(threw: threw));
   }
 
@@ -133,19 +181,19 @@ class BabyCamera {
     }
   }
 
-  Future<void> setTorch(bool on) async {
+  Future<void> setTorch(bool on, {double? level}) async {
     _torchTimer?.cancel();
     _torchTimer = null;
-    if (on && _parentsWatching) {
-      final ok = await capture.setTorch(true);
-      _setTorchOn(ok);
-      if (ok) {
+    if (on && _parentsWatching && !paused) {
+      await light.set(true, level ?? light.level);
+      _setTorchOn(light.on);
+      if (light.on) {
         _torchTimer = clock.once(torchLimit, () {
           unawaited(setTorch(false));
         });
       }
     } else {
-      await capture.setTorch(false);
+      await light.clear();
       _setTorchOn(false);
     }
     onChange?.call();
@@ -158,6 +206,12 @@ class BabyCamera {
   }
 
   void onLuma() {
+    if (paused) return;
+    if (_awaitingPicture) {
+      _awaitingPicture = false;
+      _resumeCheck?.cancel();
+      _resumeCheck = null;
+    }
     if (!cameraOk) {
       cameraOk = true;
       onChange?.call();
@@ -174,6 +228,10 @@ class BabyCamera {
   }
 
   void onCameraStopped() {
+    if (paused) {
+      _stoppedWhilePaused = true;
+      return;
+    }
     cameraOk = false;
     onChange?.call();
     _noteFault();
@@ -203,12 +261,15 @@ class BabyCamera {
     _wanted = false;
     _check?.cancel();
     _check = null;
+    _resumeCheck?.cancel();
+    _resumeCheck = null;
+    _awaitingPicture = false;
     _faultSince = null;
     _torchTimer?.cancel();
     _torchTimer = null;
     _setTorchOn(false);
     await _enqueue(() async {
-      await capture.setTorch(false);
+      await light.clear();
       await guardNativeVoid(native.stopAnalysis);
       await capture.close();
     });

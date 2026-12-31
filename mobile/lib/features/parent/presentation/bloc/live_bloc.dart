@@ -17,6 +17,7 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
     on<LivePictureTapped>(_onPicture);
     on<LiveSoundToggled>(_onSound);
     on<LiveFlashToggled>(_onFlash);
+    on<LiveFlashLevel>(_onFlashLevel);
     on<LiveNightToggled>(_onNight);
     on<LiveSheetOpened>(_onSheet);
     on<LiveEndPressed>(_onEndPressed);
@@ -32,6 +33,7 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
   StreamSubscription<ParentSessionSnapshot>? _snapshots;
   int? _seenEventId;
   Object? _stream;
+  var _flashLevel = 0.1;
 
   static LiveState _blank() => const LiveState(
     status: LiveStatus.quiet,
@@ -40,6 +42,7 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
     batteryLow: false,
     soundOn: true,
     torch: TorchState.none,
+    torchLevel: null,
     nightOn: false,
     controlsVisible: true,
     unseenEvents: false,
@@ -71,7 +74,19 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
 
   Future<void> _onFlash(LiveFlashToggled event, Emitter<LiveState> emit) async {
     if (session.snapshot.torch == TorchState.none) return;
-    await session.setTorch(session.snapshot.torch != TorchState.on);
+    await session.setTorch(
+      session.snapshot.torch != TorchState.on,
+      _flashLevel,
+    );
+  }
+
+  Future<void> _onFlashLevel(
+    LiveFlashLevel event,
+    Emitter<LiveState> emit,
+  ) async {
+    _flashLevel = event.level;
+    if (session.snapshot.torch != TorchState.on) return;
+    await session.setTorch(true, _flashLevel);
   }
 
   Future<void> _onNight(LiveNightToggled event, Emitter<LiveState> emit) async {
@@ -139,6 +154,8 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
     final stream = snap.remoteStream;
     final pictureShown = identical(stream, _stream) && state.pictureShown;
     _stream = stream;
+    final pausedNow = status == LiveStatus.videoPaused;
+    final pausedWas = state.status == LiveStatus.videoPaused;
     emit(
       LiveState(
         status: status,
@@ -148,8 +165,11 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
             snap.battery != null && snap.battery! <= 0.2 && !snap.charging,
         soundOn: snap.soundOn,
         torch: snap.torch,
+        torchLevel: snap.torchLevel,
         nightOn: snap.nightOn,
-        controlsVisible: faultNow && !faultWas ? true : state.controlsVisible,
+        controlsVisible: (faultNow && !faultWas) || (pausedNow && !pausedWas)
+            ? true
+            : state.controlsVisible,
         unseenEvents: unseen,
         log: LiveLog(
           minutes: [
@@ -164,7 +184,8 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
         alarmOn: snap.sirenNeeded,
         lastPictureTime:
             snap.link == LinkState.live &&
-                !snap.faults.contains(FaultKind.camera)
+                !snap.faults.contains(FaultKind.camera) &&
+                !snap.videoPaused
             ? clock.now()
             : state.lastPictureTime,
         inWindow: false,
@@ -189,6 +210,7 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
     }
     if (snap.link == LinkState.reconnecting) return LiveStatus.reconnecting;
     if (snap.crying) return LiveStatus.crying;
+    if (snap.videoPaused) return LiveStatus.videoPaused;
     return LiveStatus.quiet;
   }
 

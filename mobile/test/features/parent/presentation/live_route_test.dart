@@ -15,7 +15,7 @@ import 'package:nunu/features/parent/presentation/bloc/live_bloc.dart';
 import 'package:nunu/features/parent/presentation/screens/live_page.dart';
 import 'package:nunu/features/parent/presentation/screens/live_view.dart';
 import 'package:nunu/features/parent/presentation/bloc/live_event.dart';
-import 'package:nunu/features/parent/presentation/widgets/live_end_sheet.dart';
+import 'package:nunu/core/widgets/end_sheet.dart';
 import 'package:nunu/features/parent/presentation/widgets/live_pip_content.dart';
 import 'package:nunu/features/role/presentation/screens/role_view.dart';
 import 'package:nunu/features/settings/presentation/screens/settings_view.dart';
@@ -99,8 +99,7 @@ void main() {
       reason: ParentEndReason.user,
     );
     await tester.pump();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 20));
+    await tester.pumpAndSettle();
     expect(find.byType(RoleView), findsOneWidget);
     expect(find.byType(LivePage), findsNothing);
     await tester.runAsync(() => bloc.close());
@@ -310,7 +309,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(session.alarmStops, 1);
     expect(find.text('إيقاف الإنذار'), findsNothing);
-    expect(find.byType(LiveEndSheet), findsOneWidget);
+    expect(find.byType(EndSheet), findsOneWidget);
     expect(find.text('إنهاء المراقبة؟'), findsOneWidget);
 
     final bloc = tester.element(find.byType(LiveView)).read<LiveBloc>();
@@ -352,13 +351,13 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.byType(LiveEndSheet), findsOneWidget);
+    expect(find.byType(EndSheet), findsOneWidget);
 
     session.push(phase: ParentPhase.live, link: LinkState.lost, siren: true);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('إيقاف الإنذار'), findsOneWidget);
-    expect(find.byType(LiveEndSheet), findsNothing);
+    expect(find.byType(EndSheet), findsNothing);
     expect(find.text('إنهاء المراقبة؟'), findsNothing);
 
     final bloc = tester.element(find.byType(LiveView)).read<LiveBloc>();
@@ -408,7 +407,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel('إغلاق'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.byType(LiveEndSheet), findsOneWidget);
+    expect(find.byType(EndSheet), findsOneWidget);
     expect(find.text('إنهاء المراقبة؟'), findsOneWidget);
     expect(find.text('إيقاف الإنذار'), findsNothing);
 

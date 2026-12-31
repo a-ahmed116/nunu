@@ -62,11 +62,7 @@ void main() {
     'crying before the first frame stays crying',
     build: () => LiveBloc(session: session, clock: clock),
     act: (bloc) {
-      session.push(
-        phase: ParentPhase.live,
-        link: LinkState.live,
-        crying: true,
-      );
+      session.push(phase: ParentPhase.live, link: LinkState.live, crying: true);
       bloc.add(const LiveEvent.started());
     },
     expect: () => [
@@ -94,6 +90,43 @@ void main() {
     expect(bloc.state.overlay, LiveOverlay.confirm);
     await bloc.close();
   });
+
+  blocTest<LiveBloc, LiveState>(
+    'a paused baby shows video paused with no alarm',
+    build: () => LiveBloc(session: session, clock: clock),
+    act: (bloc) {
+      session.push(
+        phase: ParentPhase.live,
+        link: LinkState.live,
+        videoPaused: true,
+      );
+      bloc.add(const LiveEvent.started());
+    },
+    expect: () => [
+      isA<LiveState>()
+          .having((s) => s.status, 'status', LiveStatus.videoPaused)
+          .having((s) => s.alarmOn, 'alarm', isFalse),
+    ],
+  );
+
+  blocTest<LiveBloc, LiveState>(
+    'crying wins over a paused video',
+    build: () => LiveBloc(session: session, clock: clock),
+    act: (bloc) {
+      session.push(
+        phase: ParentPhase.live,
+        link: LinkState.live,
+        crying: true,
+        videoPaused: true,
+      );
+      bloc.add(const LiveEvent.started());
+    },
+    expect: () => [
+      isA<LiveState>()
+          .having((s) => s.status, 'status', LiveStatus.crying)
+          .having((s) => s.alarmOn, 'alarm', isFalse),
+    ],
+  );
 
   blocTest<LiveBloc, LiveState>(
     'a lost link shows lost and the alarm',
@@ -140,36 +173,39 @@ void main() {
     await bloc.close();
   });
 
-  test('an event seen on the sheet does not light the dot after close', () async {
-    final bloc = LiveBloc(session: session, clock: clock);
-    session.push(phase: ParentPhase.live, link: LinkState.live);
-    bloc.add(const LiveEvent.started());
-    await Future<void>.delayed(const Duration(milliseconds: 5));
-    bloc.add(const LiveEvent.sheetOpened());
-    await Future<void>.delayed(const Duration(milliseconds: 5));
-    final event = NightEvent(
-      id: 1,
-      kind: EventKind.cry,
-      at: DateTime.utc(2026, 1, 1),
-    );
-    session.push(
-      phase: ParentPhase.live,
-      link: LinkState.live,
-      events: [event],
-    );
-    await Future<void>.delayed(const Duration(milliseconds: 5));
-    expect(bloc.state.unseenEvents, isFalse);
-    bloc.add(const LiveEvent.keepWatching());
-    await Future<void>.delayed(const Duration(milliseconds: 5));
-    session.push(
-      phase: ParentPhase.live,
-      link: LinkState.live,
-      events: [event],
-    );
-    await Future<void>.delayed(const Duration(milliseconds: 5));
-    expect(bloc.state.unseenEvents, isFalse);
-    await bloc.close();
-  });
+  test(
+    'an event seen on the sheet does not light the dot after close',
+    () async {
+      final bloc = LiveBloc(session: session, clock: clock);
+      session.push(phase: ParentPhase.live, link: LinkState.live);
+      bloc.add(const LiveEvent.started());
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      bloc.add(const LiveEvent.sheetOpened());
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      final event = NightEvent(
+        id: 1,
+        kind: EventKind.cry,
+        at: DateTime.utc(2026, 1, 1),
+      );
+      session.push(
+        phase: ParentPhase.live,
+        link: LinkState.live,
+        events: [event],
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      expect(bloc.state.unseenEvents, isFalse);
+      bloc.add(const LiveEvent.keepWatching());
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      session.push(
+        phase: ParentPhase.live,
+        link: LinkState.live,
+        events: [event],
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      expect(bloc.state.unseenEvents, isFalse);
+      await bloc.close();
+    },
+  );
 
   blocTest<LiveBloc, LiveState>(
     'stop alarm asks the session to silence it',

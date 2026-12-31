@@ -77,6 +77,23 @@ void main() {
     ],
   );
 
+  test('setDimmed is true once on dim and false once on tap', () async {
+    final bloc = BabyBloc(session: session, clock: clock);
+    bloc.add(const BabyEvent.started());
+    await Future<void>.delayed(Duration.zero);
+    session.push(watching: 1);
+    await Future<void>.delayed(Duration.zero);
+    clock.elapse(const Duration(seconds: 30));
+    await Future<void>.delayed(Duration.zero);
+    expect(bloc.state.phase, BabyPhase.dim);
+    expect(session.dimmed, [true]);
+    bloc.add(const BabyEvent.tapped());
+    await Future<void>.delayed(Duration.zero);
+    expect(bloc.state.phase, BabyPhase.live);
+    expect(session.dimmed, [true, false]);
+    await bloc.close();
+  });
+
   test('a failed start retries every 3 s until it works', () async {
     session.failStarts = 2;
     final bloc = BabyBloc(session: session, clock: clock);
@@ -102,6 +119,13 @@ class _FakeBaby implements BabySessionRepository {
   var ended = 0;
   var starts = 0;
   var failStarts = 0;
+  final dimmed = <bool>[];
+
+  @override
+  void setDimmed(bool value) => dimmed.add(value);
+
+  @override
+  void setInFront(bool inFront) {}
 
   void push({required int watching}) {
     _snapshot = BabySessionSnapshot(
