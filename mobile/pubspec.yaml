@@ -1,7 +1,7 @@
 name: nunu
 description: Baby monitor for two phones on the same Wi-Fi.
 publish_to: none
-version: 1.0.0+7
+version: 1.0.0+8
 
 environment:
   sdk: ^3.13.2

@@ -33,25 +33,18 @@ class WebrtcBabyCapture implements BabyCapture {
           'frameRate': 24,
         },
       });
-      MediaStream? video;
-      Object? videoError;
-      StackTrace? videoStack;
+      final MediaStream video;
+      MediaStreamTrack? audioTrack;
       try {
         video = await videoFuture;
-      } catch (error, stack) {
-        videoError = error;
-        videoStack = stack;
+      } finally {
+        audioTrack = await audioFuture;
       }
-      final audioTrack = await audioFuture;
-      if (videoError != null) {
-        Error.throwWithStackTrace(videoError, videoStack!);
-      }
-      final openedVideo = video!;
-      final videoTrack = openedVideo.getVideoTracks().isEmpty
+      final videoTrack = video.getVideoTracks().isEmpty
           ? null
-          : openedVideo.getVideoTracks().first;
+          : video.getVideoTracks().first;
       if (videoTrack != null) await _sendStream!.addTrack(videoTrack);
-      _videoStream = openedVideo;
+      _videoStream = video;
       _current = CapturedMedia(
         stream: _sendStream,
         videoTrackId: videoTrack?.id,
