@@ -76,6 +76,7 @@ void main() {
       session.setPhase(ParentPhase.live);
       await tester.pump();
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 20));
       expect(find.byType(LivePage), findsOneWidget);
       expect(session.ended, 0);
     },

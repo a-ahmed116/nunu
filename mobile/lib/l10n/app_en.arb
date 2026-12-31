@@ -89,7 +89,6 @@
   "endBody": "Sound and picture will stop on this phone",
   "babyEndBody": "Parents will no longer see or hear the baby",
   "keepWatching": "Keep watching",
-  "endMonitoring": "End monitoring",
   "sound": "Sound",
   "flashlight": "Flashlight",
   "nightMode": "Night mode",
@@ -97,7 +96,6 @@
   "showControls": "Show controls",
   "showCamera": "Show camera",
   "close": "Close",
-  "floatingWindow": "Nunu floating window",
   "phonesWatching": "{count, plural, =1{1 phone watching} =2{2 phones watching} other{{count} phones watching}}",
   "@phonesWatching": {
     "placeholders": {
@@ -129,7 +127,6 @@
   "candidateTypes": "Candidate types",
   "diagnosticsTitle": "Diagnostics",
   "diagnosticsCopy": "Copy",
-  "diagnosticsCopied": "Copied",
   "pipState": "Floating window",
   "stopSpike": "Stop"
 }

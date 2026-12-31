@@ -32,7 +32,7 @@ void main() {
     for (final top in const [0.0, 24.0, 47.0, 59.0]) {
       for (final size in const [Size(390, 844), Size(360, 640)]) {
         testWidgets(
-          'back stays inside the border ${locale.languageCode} $top ${size.width}',
+          'back stays 24 from the edge ${locale.languageCode} $top ${size.width}',
           (tester) async {
             final cases = <(Widget, String)>[
               (
@@ -83,10 +83,10 @@ void main() {
               expect(button.top, greaterThanOrEqualTo(6));
               expect(button.bottom, lessThanOrEqualTo(size.height - 6));
               if (locale.languageCode == 'ar') {
-                expect(size.width - button.right, 26);
+                expect(size.width - button.right, 24);
                 expect(button.left, greaterThanOrEqualTo(6));
               } else {
-                expect(button.left, 26);
+                expect(button.left, 24);
                 expect(button.right, lessThanOrEqualTo(size.width - 6));
               }
               expect(button.overlaps(text), isFalse);

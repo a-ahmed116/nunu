@@ -84,7 +84,6 @@
   "endBody": "سيتوقف الصوت والصورة على هذا الهاتف",
   "babyEndBody": "لن يرى الوالدان الطفل أو يسمعاه",
   "keepWatching": "متابعة المراقبة",
-  "endMonitoring": "إنهاء المراقبة",
   "sound": "الصوت",
   "flashlight": "الفلاش",
   "nightMode": "الوضع الليلي",
@@ -92,7 +91,6 @@
   "showControls": "إظهار أدوات التحكم",
   "showCamera": "إظهار الكاميرا",
   "close": "إغلاق",
-  "floatingWindow": "نافذة نونو العائمة",
   "phonesWatching": "{count, plural, =1{هاتف واحد يشاهد} =2{هاتفان يشاهدان} other{{count} هواتف تشاهد}}",
   "eventMinutes": "{count, plural, =1{دقيقة} =2{دقيقتان} few{{count} دقائق} many{{count} دقيقة} other{{count} دقيقة}}",
   "serviceTitleParent": "نونو يراقب الآن",
@@ -109,7 +107,6 @@
   "candidateTypes": "Candidate types",
   "diagnosticsTitle": "Diagnostics",
   "diagnosticsCopy": "Copy",
-  "diagnosticsCopied": "Copied",
   "pipState": "Floating window",
   "stopSpike": "Stop"
 }

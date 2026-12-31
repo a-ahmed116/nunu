@@ -75,7 +75,7 @@ These rules replace any general rule that makes subagents read-only or forbids `
 - State: Bloc → Repository → DataSource. A Bloc never touches plugins, sockets or storage. Sealed events and states, explicit states for waiting, success and error.
 - State completeness: every part that waits for something shows its waiting, success and error state. A retry shows the waiting state first, never the old error while the retry runs.
 - Structure: `features/<name>/{data,domain,presentation}/`. Routing: `go_router`, paths as constants in `route_names.dart`.
-- Error keys go through `localizeError(l10n, key)` before display. Never show raw Bloc error strings.
+- Show error text from the `.arb` files. Never show raw Bloc error strings.
 - RTL: `EdgeInsetsDirectional` with start and end, never left and right.
 - Enums: `factory Enum.fromValue()` on the enum, no outside parsing function.
 - Overlays: bottom sheets for actions and choices.

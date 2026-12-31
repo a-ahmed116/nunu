@@ -22,7 +22,7 @@ No internet is used. No server exists. `iceServers` is always the empty list.
 ```
 mobile/
   AGENTS.md
-  assets/images/            role-*.png, resized as in DESIGN.md
+  assets/images/            icon.png, icon_foreground.png, logo_day.png, logo_night.png
   assets/fonts/             ReadexPro-Variable.ttf
   lib/
     main.dart
@@ -30,7 +30,6 @@ mobile/
     core/
       di/injection.dart
       l10n/generated/
-      l10n/localize_error.dart
       router/app_router.dart, route_names.dart
       theme/app_colors.dart, app_spacing.dart, app_text_styles.dart, app_theme.dart
       time/clock.dart
