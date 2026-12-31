@@ -150,7 +150,7 @@ func checkNight() {
   let inMean = regionMean(still[0], stride: width, x0: 8, y0: 8, x1: 40, y1: 40)
   let outMean = regionMean(quiet, stride: width, x0: 8, y0: 8, x1: 40, y1: 40)
   let scaled = inputStd * outMean / max(inMean, 1)
-  print("night still noise \(outStd) of \(scaled)")
+  print("night still noise \(outStd) of \(scaled) in \(inMean) out \(outMean) inStd \(inputStd)")
   if outStd > scaled * 0.5 {
     fail("still noise \(outStd) above half of \(scaled)")
   }
