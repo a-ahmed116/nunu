@@ -143,14 +143,13 @@ func checkNight() {
   for n in 0..<10 {
     still.append(nightFrame(width: width, height: height, door: false, noiseAt: n, shift: 0))
   }
-  let inputStd = regionStd(still[0], stride: width, x0: 8, y0: 8, x1: 40, y1: 40)
-  let (quiet, quietPipe) = runNight(still, width: width, height: height, stride: width)
-  print("night still moving \(quietPipe.movingShare) noise \(quietPipe.noiseLevel)")
-  let outStd = regionStd(quiet, stride: width, x0: 8, y0: 8, x1: 40, y1: 40)
-  let inMean = regionMean(still[0], stride: width, x0: 8, y0: 8, x1: 40, y1: 40)
-  let outMean = regionMean(quiet, stride: width, x0: 8, y0: 8, x1: 40, y1: 40)
+  let inputStd = regionStd(still[0], stride: width, x0: cribX0, y0: cribY0, x1: cribX1, y1: cribY1)
+  let (quiet, _) = runNight(still, width: width, height: height, stride: width)
+  let outStd = regionStd(quiet, stride: width, x0: cribX0, y0: cribY0, x1: cribX1, y1: cribY1)
+  let inMean = regionMean(still[0], stride: width, x0: cribX0, y0: cribY0, x1: cribX1, y1: cribY1)
+  let outMean = regionMean(quiet, stride: width, x0: cribX0, y0: cribY0, x1: cribX1, y1: cribY1)
   let scaled = inputStd * outMean / max(inMean, 1)
-  print("night still noise \(outStd) of \(scaled) in \(inMean) out \(outMean) inStd \(inputStd)")
+  print("night still noise \(outStd) of \(scaled)")
   if outStd > scaled * 0.5 {
     fail("still noise \(outStd) above half of \(scaled)")
   }
