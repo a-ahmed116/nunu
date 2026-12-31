@@ -124,6 +124,48 @@ void main() {
     expect(session.snapshot.running, isTrue);
     await bloc.close();
   });
+
+  blocTest<BabyBloc, BabyState>(
+    'a silent mic shows the warning and skip does not bring it back',
+    build: () => BabyBloc(session: session, clock: clock),
+    act: (bloc) async {
+      bloc.add(const BabyEvent.started());
+      await Future<void>.delayed(Duration.zero);
+      session.pushMic(BabyMic.silent);
+      await Future<void>.delayed(Duration.zero);
+      bloc.add(const BabyEvent.micSkipped());
+      await Future<void>.delayed(Duration.zero);
+      session.pushMic(BabyMic.silent);
+      await Future<void>.delayed(Duration.zero);
+    },
+    skip: 1,
+    expect: () => [
+      isA<BabyState>().having((s) => s.phase, 'phase', BabyPhase.noMic),
+      isA<BabyState>().having((s) => s.phase, 'phase', BabyPhase.waiting),
+    ],
+  );
+
+  blocTest<BabyBloc, BabyState>(
+    'retry checks again and goes to waiting',
+    build: () => BabyBloc(session: session, clock: clock),
+    act: (bloc) async {
+      bloc.add(const BabyEvent.started());
+      await Future<void>.delayed(Duration.zero);
+      session.pushMic(BabyMic.silent);
+      await Future<void>.delayed(Duration.zero);
+      bloc.add(const BabyEvent.micRetried());
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    },
+    skip: 1,
+    expect: () => [
+      isA<BabyState>().having((s) => s.phase, 'phase', BabyPhase.noMic),
+      isA<BabyState>()
+          .having((s) => s.phase, 'phase', BabyPhase.waiting)
+          .having((s) => s.mic, 'mic', BabyMic.checking),
+      isA<BabyState>().having((s) => s.mic, 'mic', BabyMic.ok),
+    ],
+    verify: (_) => expect(session.retries, 1),
+  );
 }
 
 class _FakeBaby implements BabySessionRepository {
@@ -201,6 +243,33 @@ class _FakeBaby implements BabySessionRepository {
       qr: 'qr',
     );
     _snapshots.add(_snapshot);
+  }
+
+  var retries = 0;
+
+  void pushMic(BabyMic mic) {
+    _snapshot = BabySessionSnapshot(
+      running: true,
+      watching: 0,
+      held: 0,
+      glow: false,
+      nightOn: false,
+      torchOn: false,
+      cameraOpen: true,
+      mic: mic,
+      port: 9,
+      babyId: 'baby',
+      qr: 'qr',
+    );
+    _snapshots.add(_snapshot);
+  }
+
+  @override
+  Future<void> retryMic() async {
+    retries += 1;
+    pushMic(BabyMic.checking);
+    await Future<void>.delayed(Duration.zero);
+    pushMic(BabyMic.ok);
   }
 
   @override

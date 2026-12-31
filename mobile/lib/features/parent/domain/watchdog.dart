@@ -11,21 +11,18 @@ const Duration linkLimit = Duration(seconds: 10);
 const Duration watchdogTick = Duration(milliseconds: 500);
 
 class WatchdogSnapshot {
-  const WatchdogSnapshot({required this.faults, required this.sirenNeeded});
+  const WatchdogSnapshot({required this.faults});
 
   final List<FaultKind> faults;
-  final bool sirenNeeded;
 
-  static const idle = WatchdogSnapshot(faults: [], sirenNeeded: false);
+  static const idle = WatchdogSnapshot(faults: []);
 
   @override
   bool operator ==(Object other) =>
-      other is WatchdogSnapshot &&
-      sirenNeeded == other.sirenNeeded &&
-      listEquals(faults, other.faults);
+      other is WatchdogSnapshot && listEquals(faults, other.faults);
 
   @override
-  int get hashCode => Object.hash(sirenNeeded, Object.hashAll(faults));
+  int get hashCode => Object.hashAll(faults);
 }
 
 List<FaultKind> sortFaults(Iterable<FaultKind> kinds) {
@@ -51,8 +48,6 @@ class Watchdog {
   Duration? _lastStatusAt;
   Duration? _notLiveSince;
   final Set<FaultKind> _reported = {};
-  Set<FaultKind> _active = {};
-  var _sirenNeeded = false;
   WatchdogSnapshot _snapshot = WatchdogSnapshot.idle;
   LinkState _link = LinkState.connecting;
 
@@ -66,8 +61,6 @@ class Watchdog {
     _notLiveSince = null;
     _link = LinkState.connecting;
     _reported.clear();
-    _active = {};
-    _sirenNeeded = false;
     _snapshot = WatchdogSnapshot.idle;
     _timer ??= clock.periodic(watchdogTick, tick);
   }
@@ -79,8 +72,6 @@ class Watchdog {
     _timer?.cancel();
     _timer = null;
     _reported.clear();
-    _active = {};
-    _sirenNeeded = false;
     _snapshot = WatchdogSnapshot.idle;
     if (wasActive) _emit(WatchdogSnapshot.idle);
   }
@@ -113,27 +104,14 @@ class Watchdog {
     tick();
   }
 
-  void acknowledge() {
-    if (!_running || !_sirenNeeded) return;
-    _sirenNeeded = false;
-    tick();
-  }
-
   void tick() {
     if (!_running) return;
     final now = clock.uptime();
     final next = <FaultKind>{..._reported};
     if (_isLost(now)) next.add(FaultKind.lost);
-    for (final kind in next) {
-      if (!_active.contains(kind)) _sirenNeeded = true;
-    }
-    if (next.isEmpty) _sirenNeeded = false;
-    _active = next;
-    final faults = sortFaults(_active);
-    final changed = _snapshot.sirenNeeded != _sirenNeeded ||
-        !listEquals(_snapshot.faults, faults);
-    if (!changed) return;
-    _snapshot = WatchdogSnapshot(faults: faults, sirenNeeded: _sirenNeeded);
+    final faults = sortFaults(next);
+    if (listEquals(_snapshot.faults, faults)) return;
+    _snapshot = WatchdogSnapshot(faults: faults);
     _emit(_snapshot);
   }
 

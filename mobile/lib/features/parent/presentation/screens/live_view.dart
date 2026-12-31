@@ -23,7 +23,6 @@ class LiveView extends StatelessWidget {
     required this.onNight,
     required this.onSheet,
     required this.onClose,
-    required this.onStopAlarm,
     required this.onSheetClose,
     this.sheet,
   });
@@ -38,7 +37,6 @@ class LiveView extends StatelessWidget {
   final VoidCallback onNight;
   final VoidCallback onSheet;
   final VoidCallback onClose;
-  final VoidCallback onStopAlarm;
   final VoidCallback onSheetClose;
   final Widget? sheet;
 
@@ -71,15 +69,14 @@ class _LiveScreen extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final fault = liveFault(state.status);
     final confirm = state.overlay == LiveOverlay.confirm;
-    final showFault = state.alarmOn || (fault && !confirm);
+    final showFault = fault && !confirm;
     final sheet = showFault ? null : view.sheet;
-    final chrome = (state.controlsVisible || showFault) && sheet == null;
+    final chrome = state.controlsVisible && sheet == null;
     final clean = !chrome && sheet == null;
     final showRim = !clean || state.status == LiveStatus.crying || fault;
     final pictureDim = switch (state.status) {
       LiveStatus.lost ||
       LiveStatus.cameraStopped ||
-      LiveStatus.microphoneStopped ||
       LiveStatus.videoPaused => 0.75,
       LiveStatus.reconnecting => 0.45,
       _ => 0.0,
@@ -94,9 +91,7 @@ class _LiveScreen extends StatelessWidget {
       children: [
         GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: state.alarmOn
-              ? null
-              : state.overlay == LiveOverlay.sheet
+          onTap: state.overlay == LiveOverlay.sheet
               ? view.onSheetClose
               : sheet != null
               ? null
@@ -125,7 +120,7 @@ class _LiveScreen extends StatelessWidget {
                 LiveStatusRow(state: state),
                 LiveCloseButton(onPressed: confirm ? null : view.onClose),
                 if (showFault)
-                  LiveFaultBar(state: state, onStopAlarm: view.onStopAlarm)
+                  LiveFaultBar(state: state)
                 else if (sheet == null) ...[
                   IgnorePointer(
                     ignoring: reconnecting,

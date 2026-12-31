@@ -25,6 +25,7 @@ class BabyParents {
     required this.onBusy,
     required this.onCommand,
     required this.buildStatus,
+    required this.onLive,
   });
 
   final Clock clock;
@@ -40,6 +41,7 @@ class BabyParents {
   final Future<void> Function() onBusy;
   final void Function(BabyParent parent, PeerMessage message) onCommand;
   final PeerMessage Function(BabyParent parent, bool crying) buildStatus;
+  final void Function() onLive;
 
   final _parents = <String, BabyParent>{};
 
@@ -82,6 +84,7 @@ class BabyParents {
       },
       onCommand: (command) => onCommand(_parents[sessionId]!, command),
       buildStatus: (crying) => buildStatus(created, crying),
+      onLive: onLive,
     );
     _parents[sessionId] = parent;
     camera.setWatching(isNotEmpty);

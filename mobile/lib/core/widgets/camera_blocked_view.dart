@@ -32,7 +32,7 @@ class CameraBlockedView extends StatelessWidget {
         ? l10n.networkAccessOff
         : l10n.cameraBlockedTitle;
     final body = switch (kind) {
-      CameraBlockedKind.camera => l10n.cameraBlockedBody,
+      CameraBlockedKind.camera ||
       CameraBlockedKind.scan => l10n.cameraScanBlockedBody,
       CameraBlockedKind.network => l10n.networkAccessOffBody,
     };

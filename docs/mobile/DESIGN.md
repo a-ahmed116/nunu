@@ -145,7 +145,6 @@ Arabic text for each screen is in the metrics files. English for the screens tha
 | end | إنهاء | End |
 | dimHint | المس الشاشة لإظهار الكاميرا | Tap to show the camera |
 | cameraBlockedTitle | الكاميرا مغلقة | The camera is off |
-| cameraBlockedBody | اسمح لنونو باستخدام الكاميرا والميكروفون | Allow Nunu to use the camera and microphone |
 | openSettings | فتح الإعدادات | Open settings |
 | quiet | هادئ | Quiet |
 | crying | بكاء | Crying |
@@ -155,7 +154,12 @@ Arabic text for each screen is in the metrics files. English for the screens tha
 | lost | انقطع الاتصال | Connection lost |
 | lastPicture | آخر صورة {time} · تحقّق من شبكة Wi-Fi | Last picture {time} · Check the Wi-Fi |
 | checkBabyPhone | تحقّق من هاتف الطفل | Check the baby phone |
-| stopAlarm | إيقاف الإنذار | Stop alarm |
+| noBabySound | بلا صوت | No sound |
+| micNotWorkingTitle | الميكروفون لا يعمل | The microphone isn't working |
+| micOffTitle | الميكروفون مغلق | The microphone is off |
+| micNotWorkingBody | سترى طفلك، لكن لن تسمعه. | You will see your baby, but not hear them. |
+| micOffBody | اسمح لنونو باستخدام الميكروفون لتسمع طفلك. | Allow Nunu to use the microphone to hear your baby. |
+| skip | تخطّي | Skip |
 | endTitle | إنهاء المراقبة؟ | End monitoring? |
 | endBody | سيتوقف الصوت والصورة على هذا الهاتف | Sound and picture will stop on this phone |
 | keepWatching | متابعة المراقبة | Keep watching |

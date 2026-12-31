@@ -1,5 +1,7 @@
 enum BabyStartFault { media, start }
 
+enum BabyMic { checking, ok, refused, silent }
+
 class BabySessionSnapshot {
   const BabySessionSnapshot({
     required this.running,
@@ -11,6 +13,7 @@ class BabySessionSnapshot {
     this.lamp = false,
     this.cameraOk = true,
     this.cameraOpen = false,
+    this.mic = BabyMic.checking,
     required this.port,
     required this.babyId,
     required this.qr,
@@ -26,6 +29,7 @@ class BabySessionSnapshot {
   final bool lamp;
   final bool cameraOk;
   final bool cameraOpen;
+  final BabyMic mic;
   final int port;
   final String babyId;
   final String qr;
@@ -55,6 +59,7 @@ abstract interface class BabySessionRepository {
 
   Future<void> start();
   Future<void> end();
+  Future<void> retryMic();
   void setDimmed(bool dimmed);
   void setInFront(bool inFront);
 }

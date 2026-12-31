@@ -31,6 +31,7 @@ class BabyParent {
     required this.sendSignal,
     required this.onCommand,
     required this.buildStatus,
+    required this.onLive,
   })  : cry = CryJudge(
           clock: clock,
           platform: cryPlatform,
@@ -76,6 +77,7 @@ class BabyParent {
   Duration? cryStartedAt;
   final void Function(PeerMessage message) onCommand;
   final PeerMessage Function(bool crying) buildStatus;
+  final void Function() onLive;
 
   bool get connected => handle != null;
   bool get channelOpen => media?.channelOpen == true;
@@ -133,6 +135,7 @@ class BabyParent {
         if (state == LinkState.live) {
           liveSince ??= clock.uptime();
           linkSince ??= clock.uptime();
+          onLive();
         } else {
           linkSince = null;
         }

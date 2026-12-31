@@ -12,7 +12,6 @@ import 'package:nunu_native/nunu_native.dart';
 class FakeNative implements NunuNative {
   final _events = StreamController<NativeEvent>.broadcast();
   final plays = <NunuSound>[];
-  var sirenStops = 0;
 
   @override
   Stream<NativeEvent> get events => _events.stream;
@@ -61,6 +60,7 @@ class FakeNative implements NunuNative {
   final exposures = <bool>[];
   var exposureOk = false;
   var analysisStarts = 0;
+  final analysisAudio = <String>[];
   void Function()? onExposure;
   Completer<void>? holdExposure;
 
@@ -70,6 +70,7 @@ class FakeNative implements NunuNative {
     required String audioTrackId,
   }) async {
     analysisStarts += 1;
+    analysisAudio.add(audioTrackId);
   }
 
   @override
@@ -84,11 +85,6 @@ class FakeNative implements NunuNative {
   @override
   Future<void> play(NunuSound sound) async {
     plays.add(sound);
-  }
-
-  @override
-  Future<void> stopSiren() async {
-    sirenStops += 1;
   }
 
   @override
@@ -135,6 +131,10 @@ class FakeCapture implements BabyCapture {
 
   final Duration openDelay;
   CapturedMedia? _current;
+  var listens = 0;
+  final stops = <bool>[];
+  var listening = false;
+
   var torch = false;
   var torchLevel = 0.0;
   final torchLevels = <double>[];
@@ -155,23 +155,36 @@ class FakeCapture implements BabyCapture {
   }
 
   @override
-  Future<CapturedMedia> open() async {
+  Future<CapturedMedia> open({required bool microphone}) async {
     opens += 1;
     await _delay();
     if (failOpens > 0) {
       failOpens -= 1;
       throw StateError('camera');
     }
-    audioTrack = CaptureTrack('audio-$opens');
+    audioTrack = microphone ? CaptureTrack('audio-$opens') : null;
     videoTrack = CaptureTrack('video-$opens');
     _current = CapturedMedia(
       stream: 'stream-$opens',
       videoTrackId: videoTrack!.id,
-      audioTrackId: audioTrack!.id,
+      audioTrackId: audioTrack?.id,
       videoTrack: videoTrack,
       audioTrack: audioTrack,
     );
     return _current!;
+  }
+
+  @override
+  Future<void> listen() async {
+    listens += 1;
+    listening = true;
+  }
+
+  @override
+  Future<void> stopListening({required bool keepRecording}) async {
+    if (!listening) return;
+    listening = false;
+    stops.add(keepRecording);
   }
 
   var torchPresent = true;

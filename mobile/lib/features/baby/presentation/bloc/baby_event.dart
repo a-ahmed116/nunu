@@ -13,4 +13,6 @@ sealed class BabyEvent with _$BabyEvent {
   const factory BabyEvent.dimDue() = BabyDimDue;
   const factory BabyEvent.shiftDue() = BabyShiftDue;
   const factory BabyEvent.tick() = BabyTick;
+  const factory BabyEvent.micSkipped() = BabyMicSkipped;
+  const factory BabyEvent.micRetried() = BabyMicRetried;
 }

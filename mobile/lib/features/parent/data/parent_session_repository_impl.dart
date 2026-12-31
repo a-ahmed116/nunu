@@ -213,9 +213,6 @@ class ParentSessionRepositoryImpl implements ParentSessionRepository {
   }
 
   @override
-  Future<void> stopAlarm() => alarms.stopAlarm();
-
-  @override
   Future<bool> attachWindow({
     required String remoteTrackId,
     required bool autoEnter,
@@ -369,7 +366,6 @@ class ParentSessionRepositoryImpl implements ParentSessionRepository {
       link: connection.linkState,
       endReason: _endReason,
       faults: alarms.watchdog.snapshot.faults,
-      sirenNeeded: !alarms.cleanEnd && alarms.watchdog.snapshot.sirenNeeded,
       crying: cryingHold,
       battery: _battery,
       charging: _charging,

@@ -35,7 +35,7 @@ class ParentAlarms {
   StreamSubscription<WatchdogSnapshot>? _watch;
   var inFront = true;
   var cleanEnd = false;
-  var _sirenPlaying = false;
+  var _namedFaults = <FaultKind>{};
   var _firedBattery = <int>[];
   void Function()? onChange;
 
@@ -44,6 +44,7 @@ class ParentAlarms {
     cleanEnd = false;
     _limiter.reset();
     _firedBattery = [];
+    _namedFaults = {};
     watchdog.start();
     unawaited(_watch?.cancel());
     _watch = watchdog.changes.listen((_) {
@@ -53,34 +54,24 @@ class ParentAlarms {
   }
 
   Future<void> _onWatch() async {
-    if (cleanEnd) {
-      if (_sirenPlaying) {
-        _sirenPlaying = false;
-        await guardNativeVoid(native.stopSiren);
-      }
-      return;
-    }
-    final need = watchdog.snapshot.sirenNeeded;
-    if (need && !_sirenPlaying) {
-      _sirenPlaying = true;
-      await guardNativeVoid(() => native.play(NunuSound.siren));
-      if (!inFront) {
-        await guardNative(() => alerts.notify(ParentAlertKind.fault, _faultText()));
-      }
-    }
-    if (!need && _sirenPlaying) {
-      _sirenPlaying = false;
-      await guardNativeVoid(native.stopSiren);
+    if (cleanEnd) return;
+    final faults = watchdog.snapshot.faults.toSet();
+    final appeared = faults.difference(_namedFaults);
+    _namedFaults = faults;
+    if (inFront) return;
+    for (final kind in appeared) {
+      final body = _faultText(kind);
+      if (body == null) continue;
+      await guardNative(() => alerts.notify(ParentAlertKind.fault, body));
     }
   }
 
-  String _faultText() {
-    final texts = _texts();
-    final faults = watchdog.snapshot.faults;
-    if (faults.contains(FaultKind.lost)) return texts.lost;
-    if (faults.contains(FaultKind.camera)) return texts.cameraStopped;
-    if (faults.contains(FaultKind.mic)) return texts.microphoneStopped;
-    return texts.lost;
+  String? _faultText(FaultKind kind) {
+    return switch (kind) {
+      FaultKind.lost => _texts().lost,
+      FaultKind.camera => _texts().cameraStopped,
+      FaultKind.mic => null,
+    };
   }
 
   AppLocalizations _texts() {
@@ -130,17 +121,9 @@ class ParentAlarms {
     await guardNative(() => alerts.notify(alertKind, body));
   }
 
-  Future<void> stopAlarm() async {
-    watchdog.acknowledge();
-    await guardNativeVoid(native.stopSiren);
-    _sirenPlaying = false;
-  }
-
   void markClean() {
     cleanEnd = true;
     watchdog.stop();
-    unawaited(guardNativeVoid(native.stopSiren));
-    _sirenPlaying = false;
   }
 
   void markLostSession() {
@@ -151,7 +134,5 @@ class ParentAlarms {
     await _watch?.cancel();
     _watch = null;
     watchdog.stop();
-    await guardNativeVoid(native.stopSiren);
-    _sirenPlaying = false;
   }
 }

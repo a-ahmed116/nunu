@@ -37,12 +37,12 @@ If only A2, A3 or A6 fail on the iPhone: give Cursor prompt 1B from `CURSOR_PROM
 | B8 | Light on, then off | automatic works again |
 | B9 | Make the room fully dark | baby phone glows faint red; the baby can still be seen |
 | B10 | Flash on, wait | turns off after 60 s |
-| B11 | Turn off the baby phone completely | siren within about 12 s, also in the background and with the iPhone muted |
-| B12 | Stop alarm | silent; siren returns only with a new fault |
-| B13 | Lock the iPhone while it is the baby phone | parent hears the alarm |
+| B11 | Turn off the baby phone completely | "Connection lost" within about 12 s; in the background a silent notification; no sound, no vibration |
+| B12 | Refuse the microphone on the baby phone, then Skip and connect | warning screen first; the parent sees "No sound" with the controls |
+| B13 | Lock the iPhone while it is the baby phone | parent sees "Video paused"; no alarm |
 | B14 | Leave the baby phone 30 s, tap it | goes black, tap shows the camera |
 | B15 | Baby phone on battery, no charger | connects and works, nothing asks for a charger |
 | B16 | Second parent phone joins | both watch, baby phone says 2 |
-| B17 | Full night, baby on a charger or not, parent beside the bed | no false siren; note battery use, heat and wrong cry alerts |
+| B17 | Full night, baby on a charger or not, parent beside the bed | no false fault; note battery use, heat and wrong cry alerts |
 
 B4, B6 and B17 decide the detection and night numbers. Note what was wrong and how often; the values are constants made for tuning.

@@ -18,7 +18,6 @@ class FakeParentSession implements ParentSessionRepository {
   var ended = 0;
   var finds = 0;
   var connects = 0;
-  var alarmStops = 0;
   final torchCalls = <(bool, double)>[];
   final attachedTracks = <String>[];
   final attachResults = <bool>[];
@@ -36,7 +35,6 @@ class FakeParentSession implements ParentSessionRepository {
     required ParentPhase phase,
     required LinkState link,
     List<FaultKind> faults = const [],
-    bool siren = false,
     ParentEndReason? reason,
     List<NightEvent> events = const [],
     bool crying = false,
@@ -50,7 +48,6 @@ class FakeParentSession implements ParentSessionRepository {
       link: link,
       endReason: reason,
       faults: faults,
-      sirenNeeded: siren,
       crying: crying,
       battery: 0.8,
       charging: false,
@@ -112,22 +109,6 @@ class FakeParentSession implements ParentSessionRepository {
 
   @override
   Future<void> applySettings() async {}
-
-  @override
-  Future<void> stopAlarm() async {
-    alarmStops += 1;
-    push(
-      phase: _snapshot.phase,
-      link: _snapshot.link,
-      faults: _snapshot.faults,
-      siren: false,
-      reason: _snapshot.endReason,
-      events: _snapshot.events,
-      crying: _snapshot.crying,
-      videoPaused: _snapshot.videoPaused,
-      remoteStream: _snapshot.remoteStream,
-    );
-  }
 
   @override
   Future<bool> attachWindow({

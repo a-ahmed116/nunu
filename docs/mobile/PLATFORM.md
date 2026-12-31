@@ -68,7 +68,6 @@ rm -rf packages/nunu_native/example packages/nunu_native/test packages/nunu_nati
 | CAMERA, RECORD_AUDIO | baby phone; camera also for the QR scan |
 | MODIFY_AUDIO_SETTINGS | WebRTC audio |
 | WAKE_LOCK | keep running with the screen off |
-| VIBRATE | siren pattern, `[0, 600, 300]` repeating |
 | POST_NOTIFICATIONS | alerts, Android 13 and later |
 | FOREGROUND_SERVICE and its CAMERA, MICROPHONE, MEDIA_PLAYBACK types | the monitor service |
 

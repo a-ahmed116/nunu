@@ -142,9 +142,9 @@ At most 20 commands per second per parent; more are dropped.
 
 ## 7. Parent logic
 
-**Watchdog** (tick 500 ms). Faults in priority order: `lost`, `camera`, `mic`. `lost` when no `status` for 10 s or the link is `lost`. `camera` and `mic` come from `status`. A newly active fault starts the siren. "Stop alarm" silences current faults until a new one appears. All faults cleared stops the siren.
+**Watchdog** (tick 500 ms). Faults in priority order: `lost`, `camera`, `mic`. `lost` when no `status` for 10 s or the link is `lost`. `camera` and `mic` come from `status`. Nothing sounds. When the parent app is not in front, each newly appearing `lost` or `camera` fault raises one silent notification. `mic` is not a fault: it only changes the status word to "No sound".
 
-**Status to show**: fault, else reconnecting, else crying (while `crying` is true, at least 10 s), else quiet.
+**Status to show**: lost, else camera, else reconnecting, else crying (while `crying` is true, at least 10 s), else video paused, else no sound, else quiet.
 
 **Night log** lives in memory for the session: peak `level` per minute (keep 240 minutes) and events (keep 200). The baby sends times relative to session start; the parent converts to its own clock.
 
@@ -208,7 +208,7 @@ Rules for the Android processor: never release the incoming frame; return the sa
 
 ### Baby faults
 
-`camera` false: video track ended, or no frame for 5 s outside a planned camera switch. `mic` false: audio track ended or no samples for 3 s. When the baby app leaves the screen, it pauses the video, turns the torch off, and sends `status` with `paused: true`. A camera stop while paused is not a fault. Sound, crying, battery and the connection keep working. After resume, if the camera stopped during the pause and no picture arrives within `cameraDeadAfter`, the stop is treated as a normal camera fault. An older app that omits `paused` is read as not paused.
+`camera` false: video track ended, or no frame for 5 s outside a planned camera switch. `mic` false: audio track ended or no samples for 3 s. With no microphone (refused, or audio capture failed) the baby phone runs video only, `mic` is false at once and the camera is never reopened for it; `startAnalysis` takes an empty `audioTrackId` as picture analysis only. Before a parent connects, the microphone is tested once by recording locally until the first loudness value, 4 s at most. When the baby app leaves the screen, it pauses the video, turns the torch off, and sends `status` with `paused: true`. A camera stop while paused is not a fault. Sound, crying, battery and the connection keep working. After resume, if the camera stopped during the pause and no picture arrives within `cameraDeadAfter`, the stop is treated as a normal camera fault. An older app that omits `paused` is read as not paused.
 
 ## 9. Background and picture in picture
 
@@ -243,7 +243,7 @@ If all fail, stop and report. Do not replace the feature with something else.
 
 ### Sounds
 
-`siren.wav` (loops), `chime.wav`, `battery.wav`, played by `nunu_native`, not by a package, so nothing else changes the audio session. Android: `MediaPlayer` with `USAGE_ALARM` for the siren and `USAGE_NOTIFICATION` for chimes. iPhone: `AVAudioPlayer`, without calling `setCategory` or `setActive(false)`.
+`chime.wav`, `battery.wav`, played by `nunu_native`, not by a package, so nothing else changes the audio session. Android: `MediaPlayer` with `USAGE_NOTIFICATION`. iPhone: `AVAudioPlayer`, without calling `setCategory` or `setActive(false)`.
 
 ## 10. nunu_native: Dart API
 
@@ -252,7 +252,7 @@ One method channel `nunu/native`, one event channel `nunu/native/events`. This c
 ```dart
 enum MonitorRole { baby, parent }
 
-enum NunuSound { siren, chime, battery }
+enum NunuSound { chime, battery }
 
 enum PipRim { quiet, crying, lost, none }
 
@@ -289,7 +289,6 @@ abstract interface class NunuNative {
   Future<bool> setTorchLevel(double level);
 
   Future<void> play(NunuSound sound);
-  Future<void> stopSiren();
 
   Future<void> setKeepScreenOn(bool enabled);
   Future<void> setScreenBrightness(double? value);

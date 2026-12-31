@@ -31,6 +31,8 @@ class BabyBloc extends Bloc<BabyEvent, BabyState> {
     on<BabyDimDue>(_onDim);
     on<BabyShiftDue>(_onShift);
     on<BabyTick>(_onTick);
+    on<BabyMicSkipped>(_onMicSkipped);
+    on<BabyMicRetried>(_onMicRetried);
   }
 
   final BabySessionRepository session;
@@ -45,6 +47,7 @@ class BabyBloc extends Bloc<BabyEvent, BabyState> {
   var _dimmed = false;
   var _shiftStep = 0;
   var _closed = false;
+  var _micSkipped = false;
 
   Future<void> _onStarted(BabyStarted event, Emitter<BabyState> emit) async {
     await _snapshots?.cancel();
@@ -104,6 +107,19 @@ class BabyBloc extends Bloc<BabyEvent, BabyState> {
     _apply(session.snapshot, emit);
   }
 
+  void _onMicSkipped(BabyMicSkipped event, Emitter<BabyState> emit) {
+    _micSkipped = true;
+    _apply(session.snapshot, emit);
+  }
+
+  Future<void> _onMicRetried(
+    BabyMicRetried event,
+    Emitter<BabyState> emit,
+  ) async {
+    await session.retryMic();
+    _apply(session.snapshot, emit);
+  }
+
   Future<void> _start(Emitter<BabyState> emit) async {
     _retry?.cancel();
     _retry = null;
@@ -152,6 +168,7 @@ class BabyBloc extends Bloc<BabyEvent, BabyState> {
         lamp: snap.lamp,
         cameraOk: snap.cameraOk,
         cameraOpen: snap.cameraOpen,
+        mic: snap.mic,
       ),
     );
   }
@@ -159,9 +176,16 @@ class BabyBloc extends Bloc<BabyEvent, BabyState> {
   BabyPhase _phase(BabySessionSnapshot snap, bool watching) {
     if (snap.startFault == BabyStartFault.media) return BabyPhase.blocked;
     if (watching) return _dimmed ? BabyPhase.dim : BabyPhase.live;
+    if (_noMic(snap)) return BabyPhase.noMic;
     if (_qr && snap.running) return BabyPhase.qr;
     return BabyPhase.waiting;
   }
+
+  bool _noMic(BabySessionSnapshot snap) =>
+      !_micSkipped &&
+      snap.running &&
+      snap.cameraOpen &&
+      (snap.mic == BabyMic.refused || snap.mic == BabyMic.silent);
 
   bool _watching(BabySessionSnapshot snap) =>
       snap.watching > 0 || snap.held > 0;

@@ -13,7 +13,7 @@ Watchdog _setup(FakeClock clock) {
 }
 
 void main() {
-  test('lost after 10 s without status raises siren', () {
+  test('lost after 10 s without status is a fault', () {
     final clock = FakeClock();
     final dog = _setup(clock);
     clock.elapse(const Duration(seconds: 9));
@@ -23,34 +23,20 @@ void main() {
     dog.tick();
     expect(
       dog.snapshot,
-      const WatchdogSnapshot(faults: [FaultKind.lost], sirenNeeded: true),
+      const WatchdogSnapshot(faults: [FaultKind.lost]),
     );
   });
 
-  test('stop alarm stays quiet until a new fault appears', () {
-    final clock = FakeClock();
-    final dog = _setup(clock);
-    dog.receiveFault(FaultKind.camera);
-    expect(dog.snapshot.sirenNeeded, isTrue);
-    dog.acknowledge();
-    expect(dog.snapshot.sirenNeeded, isFalse);
-    dog.receiveStatus([FaultKind.camera]);
-    expect(dog.snapshot.sirenNeeded, isFalse);
-    dog.receiveStatus([FaultKind.camera, FaultKind.mic]);
-    expect(dog.snapshot.sirenNeeded, isTrue);
-  });
-
-  test('clearing all faults stops the siren', () {
+  test('clearing all faults empties the snapshot', () {
     final clock = FakeClock();
     final dog = _setup(clock);
     dog.receiveFault(FaultKind.mic);
-    expect(dog.snapshot.sirenNeeded, isTrue);
+    expect(dog.snapshot.faults, [FaultKind.mic]);
     dog.receiveStatus([]);
     expect(dog.snapshot.faults, isEmpty);
-    expect(dog.snapshot.sirenNeeded, isFalse);
   });
 
-  test('connecting for 10 s does not raise the siren', () {
+  test('connecting for 10 s raises no fault', () {
     final clock = FakeClock();
     final dog = Watchdog(clock);
     dog.start();
@@ -72,7 +58,7 @@ void main() {
     dog.tick();
     expect(
       dog.snapshot,
-      const WatchdogSnapshot(faults: [FaultKind.lost], sirenNeeded: true),
+      const WatchdogSnapshot(faults: [FaultKind.lost]),
     );
 
     final clockForward = FakeClock();
@@ -85,7 +71,7 @@ void main() {
     dogForward.tick();
     expect(
       dogForward.snapshot,
-      const WatchdogSnapshot(faults: [FaultKind.lost], sirenNeeded: true),
+      const WatchdogSnapshot(faults: [FaultKind.lost]),
     );
   });
 }

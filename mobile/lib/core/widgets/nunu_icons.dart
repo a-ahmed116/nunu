@@ -30,6 +30,7 @@ enum NunuGlyph {
   camera,
   cameraOff,
   wifiOff,
+  micOff,
 }
 
 class NunuIcon extends StatelessWidget {
@@ -214,6 +215,11 @@ final Map<NunuGlyph, List<_IconPart>> _parts = {
   NunuGlyph.cameraOff: _svg(
     paths: const [
       'M3 3l18 18M9 5h6l1.500 2.500H19a2 2 0 0 1 2 2V16M17 19H5a2 2 0 0 1-2-2V9.500a2 2 0 0 1 2-2h2M9.800 11a3.200 3.200 0 0 0 4.400 4.500',
+    ],
+  ),
+  NunuGlyph.micOff: _svg(
+    paths: const [
+      'M3 3l18 18M9 9v2a3 3 0 0 0 4.500 2.600M15 10V6a3 3 0 0 0-5.900-.8M6 11a6 6 0 0 0 9.500 4.900M18 11a6 6 0 0 1-.3 1.900M12 17v4M9 21h6',
     ],
   ),
   NunuGlyph.wifiOff: _svg(

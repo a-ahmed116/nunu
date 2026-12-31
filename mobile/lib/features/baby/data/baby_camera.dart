@@ -2,10 +2,13 @@ import 'dart:async';
 
 import 'package:nunu_native/nunu_native.dart';
 
+import '../../../core/diagnostics/diagnostics_log.dart';
 import '../../../core/time/clock.dart';
 import '../../session/data/native_guard.dart';
+import '../domain/baby_session_repository.dart';
 import 'baby_capture.dart';
 import 'baby_light.dart';
+import 'mic_test.dart';
 
 const Duration torchLimit = Duration(seconds: 60);
 const Duration cameraRetryEvery = Duration(seconds: 5);
@@ -15,12 +18,18 @@ const Duration cameraDeadSlowEvery = Duration(seconds: 60);
 
 class BabyCamera {
   BabyCamera({required this.clock, required this.capture, required this.native})
-    : light = BabyLight(capture: capture, native: native);
+    : light = BabyLight(capture: capture, native: native),
+      _micTest = MicTest(clock);
 
   final Clock clock;
   final BabyCapture capture;
   final NunuNative native;
   final BabyLight light;
+  final MicTest _micTest;
+  Future<void>? _testing;
+  var mic = BabyMic.checking;
+  var microphoneAllowed = true;
+  bool Function()? parentsPresent;
 
   Future<void>? _busy;
   Timer? _check;
@@ -47,6 +56,71 @@ class BabyCamera {
   var _parentsWatching = false;
 
   CapturedMedia? get current => capture.current;
+
+  bool get micAbsent {
+    final media = capture.current;
+    return media != null && media.audioTrackId == null;
+  }
+
+  bool get _micFine => micOk || micAbsent;
+
+  Future<void> testMic() =>
+      _testing ??= _testMic().whenComplete(() => _testing = null);
+
+  void cancelMicTest() => _micTest.cancel();
+
+  Future<void> _testMic() async {
+    Future<bool?>? started;
+    await _enqueue(() async {
+      if (!_wanted || capture.current?.audioTrackId == null) return;
+      if (parentsPresent?.call() == true) return;
+      started = _micTest.start();
+      try {
+        await capture.listen();
+        _micTest.recordingStarted();
+      } catch (_) {
+        _micTest.fail();
+      }
+    });
+    final verdict = started;
+    if (verdict == null) return;
+    final heard = await verdict;
+    await _enqueue(
+      () => capture.stopListening(
+        keepRecording: parentsPresent?.call() == true,
+      ),
+    );
+    if (heard == null || !_wanted) return;
+    _setMic(heard ? BabyMic.ok : BabyMic.silent);
+  }
+
+  void _setMic(BabyMic value) {
+    mic = value;
+    DiagnosticsLog.add('mic test ${value.name}');
+    onChange?.call();
+  }
+
+  Future<void> retryMic({required bool allowed}) async {
+    if (!_wanted || _testing != null) return;
+    microphoneAllowed = allowed;
+    if (!allowed) {
+      _setMic(BabyMic.refused);
+      return;
+    }
+    mic = BabyMic.checking;
+    onChange?.call();
+    await _enqueue(() async {
+      if (!_wanted || (capture.current != null && !micAbsent)) return;
+      await light.clear();
+      _setTorchOn(false);
+      await guardNativeVoid(native.stopAnalysis);
+      await capture.close();
+      _faultSince = null;
+      await _open();
+      await onReopened?.call();
+    });
+    await testMic();
+  }
 
   Future<void> ensureOpen() {
     _wanted = true;
@@ -94,7 +168,7 @@ class BabyCamera {
     if (!_wanted || capture.current != null) return;
     final relink = _faultSince != null;
     try {
-      final opened = await capture.open();
+      final opened = await capture.open(microphone: microphoneAllowed);
       if (!_wanted) {
         await light.clear();
         await capture.close();
@@ -115,11 +189,20 @@ class BabyCamera {
       }
       final video = opened.videoTrackId;
       final audio = opened.audioTrackId;
-      if (video != null && audio != null) {
+      if (video != null) {
         await guardNativeVoid(
-          () => native.startAnalysis(videoTrackId: video, audioTrackId: audio),
+          () => native.startAnalysis(
+            videoTrackId: video,
+            audioTrackId: audio ?? '',
+          ),
         );
         if (!_wanted) return;
+      }
+      if (audio == null) {
+        micOk = false;
+        _setMic(microphoneAllowed ? BabyMic.silent : BabyMic.refused);
+      } else if (mic == BabyMic.checking) {
+        unawaited(testMic());
       }
       onChange?.call();
       if (relink) await onReopened?.call();
@@ -150,7 +233,7 @@ class BabyCamera {
 
   Future<void> _look() async {
     if (!_wanted) return;
-    final micWell = micOk || micNeeded?.call() != true;
+    final micWell = _micFine || micNeeded?.call() != true;
     if (micWell && (paused || cameraOk)) return;
     var threw = false;
     if (capture.current == null) {
@@ -168,7 +251,7 @@ class BabyCamera {
       threw = capture.current == null;
     }
     if (!_wanted) return;
-    if (paused ? micOk : cameraOk && micOk) return;
+    if (paused ? _micFine : cameraOk && _micFine) return;
     _arm(_retryWait(threw: threw));
   }
 
@@ -218,7 +301,9 @@ class BabyCamera {
   }
 
   void onLoudness() {
+    _micTest.heard();
     _micSilent = false;
+    if (mic == BabyMic.silent) _setMic(BabyMic.ok);
     if (!micOk) {
       micOk = true;
       onChange?.call();
@@ -242,7 +327,7 @@ class BabyCamera {
   }
 
   void checkMic() {
-    if (!_micSilent || micNeeded?.call() != true) return;
+    if (micAbsent || !_micSilent || micNeeded?.call() != true) return;
     if (micOk) {
       micOk = false;
       onChange?.call();
@@ -258,7 +343,7 @@ class BabyCamera {
   }
 
   void _clearIfWell() {
-    if (!cameraOk || !micOk) return;
+    if (!cameraOk || !_micFine) return;
     _faultSince = null;
     _check?.cancel();
     _check = null;
@@ -275,10 +360,15 @@ class BabyCamera {
     _torchTimer?.cancel();
     _torchTimer = null;
     _setTorchOn(false);
+    _micTest.cancel();
+    final testing = _testing;
     await _enqueue(() async {
       await light.clear();
       await guardNativeVoid(native.stopAnalysis);
       await capture.close();
     });
+    await testing;
+    mic = BabyMic.checking;
+    microphoneAllowed = true;
   }
 }

@@ -17,7 +17,6 @@ class ParentSessionSnapshot {
     required this.link,
     required this.endReason,
     required this.faults,
-    required this.sirenNeeded,
     required this.crying,
     required this.battery,
     required this.charging,
@@ -38,7 +37,6 @@ class ParentSessionSnapshot {
   final LinkState link;
   final ParentEndReason? endReason;
   final List<FaultKind> faults;
-  final bool sirenNeeded;
   final bool crying;
   final double? battery;
   final bool charging;
@@ -59,7 +57,6 @@ class ParentSessionSnapshot {
     link: LinkState.connecting,
     endReason: null,
     faults: [],
-    sirenNeeded: false,
     crying: false,
     battery: null,
     charging: false,
@@ -97,7 +94,6 @@ abstract interface class ParentSessionRepository {
   Future<void> setNight(bool on);
   Future<void> setSound(bool on);
   Future<void> applySettings();
-  Future<void> stopAlarm();
   Future<bool> attachWindow({
     required String remoteTrackId,
     required bool autoEnter,

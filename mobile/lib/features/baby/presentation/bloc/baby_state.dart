@@ -1,8 +1,10 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import '../../domain/baby_session_repository.dart';
+
 part 'baby_state.freezed.dart';
 
-enum BabyPhase { waiting, qr, live, dim, blocked }
+enum BabyPhase { waiting, qr, live, dim, noMic, blocked }
 
 @freezed
 abstract class BabyState with _$BabyState {
@@ -17,5 +19,6 @@ abstract class BabyState with _$BabyState {
     @Default(false) bool lamp,
     @Default(true) bool cameraOk,
     @Default(false) bool cameraOpen,
+    @Default(BabyMic.checking) BabyMic mic,
   }) = _BabyState;
 }

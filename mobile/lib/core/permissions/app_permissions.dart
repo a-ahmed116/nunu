@@ -2,13 +2,15 @@ import 'package:permission_handler/permission_handler.dart';
 
 var _notificationsAsked = false;
 
-Future<bool> requestBabyMedia() async {
+typedef BabyMediaAccess = ({bool camera, bool microphone});
+
+Future<BabyMediaAccess> requestBabyMedia() async {
   try {
     final camera = await Permission.camera.request();
     final mic = await Permission.microphone.request();
-    return camera.isGranted && mic.isGranted;
+    return (camera: camera.isGranted, microphone: mic.isGranted);
   } catch (_) {
-    return false;
+    return (camera: false, microphone: false);
   }
 }
 

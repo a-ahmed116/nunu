@@ -32,7 +32,7 @@ Goal: a working project with every configuration file in place, and proof that l
    - iPhone: wire `PipController.swift`. Read `FlutterRTCVideoPlatformView.h` and `FlutterWebRTCPlugin.h` in the pub cache for the exact names.
 5. Shared contract for phase 2, `freezed` classes with no logic, so the three branches compile against the same types:
    - `features/session/domain/`: `PeerMessage` union (section 6), `LinkState`, `FaultKind`, `SensitivityLevel`, `EventKind`, `NightEvent`, `NearbyPhone`, `JoinTarget`.
-   - `features/parent/presentation/bloc/`: `FindPhoneState` and event, `LiveState` and event. `LiveState` holds: status, timer, battery and whether it is low, sound on, torch (`none/off/on`), night on, controls visible, unseen events, log (minutes and events), sheet or confirm open, alarm on, last picture time, in window.
+   - `features/parent/presentation/bloc/`: `FindPhoneState` and event, `LiveState` and event. `LiveState` holds: status, timer, battery and whether it is low, sound on, torch (`none/off/on`), night on, controls visible, unseen events, log (minutes and events), sheet or confirm open, last picture time, in window.
    - `features/baby/presentation/bloc/`: `BabyState` and event: `waiting`, `qr`, `live`, `dim`, `blocked`; watcher count, timer, glow.
    - `features/settings/`: `AppSettings` and `SettingsCubit`.
    - Repository interfaces for session, discovery and settings.
@@ -83,7 +83,7 @@ flutter test test/features/parent/presentation/live_view_test.dart
 python3 ../docs/mobile/tools/compare_screens.py
 ```
 
-- `live_view_test.dart`: tapping the picture calls the toggle; hidden and quiet shows no text, no control, no rim; hidden and crying shows only the rim; lost shows "إيقاف الإنذار"; flash is disabled when the torch is `none`.
+- `live_view_test.dart`: tapping the picture calls the toggle; hidden and quiet shows no text, no control, no rim; hidden and crying shows only the rim; lost is named with no alarm button; flash is disabled when the torch is `none`.
 
 Run nothing else.
 
@@ -119,7 +119,7 @@ Keep each file short:
 - discovery parse: valid TXT; bad version, id and port ignored. QR: valid; public address, wrong scheme and oversize refused.
 - server: welcome, fourth parent `full`, resume with the known id, unknown session `ended`, oversize frame closes the socket, `Origin` refused.
 - link: live → reconnecting after 2 s → lost after 10 s → live; restart offers every 5 s.
-- watchdog: silence for 10 s raises lost and the siren; stop alarm stays quiet until a new fault; clearing all faults stops the siren.
+- watchdog: silence for 10 s raises lost; clearing all faults empties the list.
 - judges: one trigger, one near miss, and the end of a cry; `NightDecider`: dark on, light off, manual holds until the room changes.
 - battery: 21 to 19 alerts once; no repeat until re-armed; none while charging.
 - `bloc_test` for each Bloc: success, failure, and retry from Unreachable going through connecting.
@@ -184,7 +184,7 @@ flutter test test/features/parent/presentation test/features/baby/presentation t
 flutter build apk --release
 ```
 
-- Add one widget test per connected screen group: find phone (list → connect → live), live (status from the Bloc reaches the screen; stop alarm sends the event), baby (parent joins → live → dim → tap → live).
+- Add one widget test per connected screen group: find phone (list → connect → live), live (status from the Bloc reaches the screen), baby (parent joins → live → dim → tap → live).
 
 Run nothing else.
 

@@ -11,26 +11,17 @@ class WebrtcBabyCapture implements BabyCapture {
   MediaStream? _videoStream;
   MediaStream? _sendStream;
   CapturedMedia? _current;
+  RTCPeerConnection? _engine;
 
   @override
   CapturedMedia? get current => _current;
 
   @override
-  Future<CapturedMedia> open() async {
+  Future<CapturedMedia> open({required bool microphone}) async {
     await close();
-    final audio = await navigator.mediaDevices.getUserMedia({
-      'audio': {
-        'echoCancellation': false,
-        'noiseSuppression': false,
-        'autoGainControl': true,
-      },
-      'video': false,
-    });
-    _audioStream = audio;
     try {
       _sendStream = await createLocalMediaStream('nunu-baby');
-      final audioTrack = _audioTrack(audio);
-      if (audioTrack != null) await _sendStream!.addTrack(audioTrack);
+      final audioTrack = microphone ? await _openAudio(_sendStream!) : null;
       final video = await navigator.mediaDevices.getUserMedia({
         'audio': false,
         'video': {
@@ -59,9 +50,51 @@ class WebrtcBabyCapture implements BabyCapture {
     return _current!;
   }
 
-  MediaStreamTrack? _audioTrack(MediaStream? audio) {
-    if (audio == null || audio.getAudioTracks().isEmpty) return null;
-    return audio.getAudioTracks().first;
+  Future<MediaStreamTrack?> _openAudio(MediaStream send) async {
+    try {
+      final audio = await navigator.mediaDevices.getUserMedia({
+        'audio': {
+          'echoCancellation': false,
+          'noiseSuppression': false,
+          'autoGainControl': true,
+        },
+        'video': false,
+      });
+      _audioStream = audio;
+      if (audio.getAudioTracks().isEmpty) return null;
+      final track = audio.getAudioTracks().first;
+      await send.addTrack(track);
+      return track;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> listen() async {
+    _engine = await createPeerConnection({
+      'iceServers': <Map<String, Object>>[],
+      'sdpSemantics': 'unified-plan',
+    });
+    await NativeAudioManagement.startLocalRecording();
+  }
+
+  @override
+  Future<void> stopListening({required bool keepRecording}) async {
+    final engine = _engine;
+    if (engine == null) return;
+    _engine = null;
+    if (!keepRecording) {
+      try {
+        await NativeAudioManagement.stopLocalRecording();
+      } catch (_) {}
+    }
+    try {
+      await engine.close();
+    } catch (_) {}
+    try {
+      await engine.dispose();
+    } catch (_) {}
   }
 
   @override

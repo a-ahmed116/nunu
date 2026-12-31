@@ -132,7 +132,7 @@ void main() {
     expect(harness.parent.snapshot.battery, 0.64);
   });
 
-  test('bye then end is a clean baby end with no siren', () async {
+  test('bye then end is a clean baby end with no fault', () async {
     final harness = _Harness();
     addTearDown(harness.dispose);
     await harness.connect();
@@ -145,11 +145,10 @@ void main() {
     await harness.baby.parents.all.first.send(const PeerMessage.end());
     await Future<void>.delayed(const Duration(milliseconds: 40));
     expect(harness.parent.snapshot.endReason, ParentEndReason.babyEnd);
-    expect(harness.parent.snapshot.sirenNeeded, isFalse);
-    expect(harness.nativeParent.plays, isNot(contains(NunuSound.siren)));
+    expect(harness.parent.snapshot.faults, isEmpty);
   });
 
-  test('end then bye is a clean baby end with no siren', () async {
+  test('end then bye is a clean baby end with no fault', () async {
     final harness = _Harness();
     addTearDown(harness.dispose);
     await harness.connect();
@@ -162,7 +161,6 @@ void main() {
     await harness.server.send(harness.sockets.last, const SessionMessage.bye());
     await Future<void>.delayed(const Duration(milliseconds: 40));
     expect(harness.parent.snapshot.endReason, ParentEndReason.babyEnd);
-    expect(harness.parent.snapshot.sirenNeeded, isFalse);
-    expect(harness.nativeParent.plays, isNot(contains(NunuSound.siren)));
+    expect(harness.parent.snapshot.faults, isEmpty);
   });
 }

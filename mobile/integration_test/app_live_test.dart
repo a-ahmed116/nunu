@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:integration_test/integration_test.dart';
@@ -19,17 +18,16 @@ import 'package:nunu/features/parent/data/parent_alerts.dart';
 import 'package:nunu/features/parent/data/parent_session_repository_impl.dart';
 import 'package:nunu/features/parent/domain/parent_session_repository.dart';
 import 'package:nunu/features/parent/presentation/widgets/live_light_bar.dart';
-import 'package:nunu/features/parent/presentation/bloc/live_bloc.dart';
 import 'package:nunu/features/parent/presentation/screens/live_page.dart';
 import 'package:nunu/features/parent/presentation/screens/live_view.dart';
 import 'package:nunu/core/widgets/end_sheet.dart';
 import 'package:nunu/features/parent/presentation/widgets/live_log_sheet.dart';
-import 'package:nunu/features/parent/presentation/widgets/live_pip_content.dart';
 import 'package:nunu/features/role/presentation/screens/role_view.dart';
 import 'package:nunu/features/session/data/discovery_repository_impl.dart';
 import 'package:nunu/features/session/data/lan_discovery.dart';
 import 'package:nunu/features/session/data/session_server.dart';
 import 'package:nunu/features/session/data/webrtc_peer_media.dart';
+import 'package:nunu/features/session/domain/fault_kind.dart';
 import 'package:nunu/features/session/domain/link_state.dart';
 import 'package:nunu/features/session/domain/nearby_phone.dart';
 import 'package:nunu/features/session/domain/torch_state.dart';
@@ -103,6 +101,14 @@ void main() {
             'baby camera missing before a parent preview=${baby.previewStream != null} cameraOk=${baby.snapshot.cameraOk}',
       );
       _step('baby started port=${baby.snapshot.port} camera before parent');
+      await waitUntil(
+        tester,
+        () => baby.snapshot.mic != BabyMic.checking,
+        const Duration(seconds: 10),
+        label: () => 'microphone test gave no verdict',
+      );
+      _step('microphone test ${baby.snapshot.mic.name}');
+      expect(baby.snapshot.mic, BabyMic.ok);
 
       await _tapLabel(tester, 'Parent phone', 'هاتف الوالدين');
       await waitUntil(
@@ -400,28 +406,11 @@ void main() {
       );
       await waitUntil(
         tester,
-        () => parent.snapshot.sirenNeeded,
+        () => parent.snapshot.faults.contains(FaultKind.lost),
         const Duration(seconds: 5),
-        label: () => 'siren was not asked',
+        label: () => 'lost fault was not named',
       );
-      _step('lost siren=${parent.snapshot.sirenNeeded}');
-      await waitUntil(
-        tester,
-        () =>
-            find.text('Stop alarm').evaluate().isNotEmpty ||
-            find.text('إيقاف الإنذار').evaluate().isNotEmpty,
-        const Duration(seconds: 5),
-        label: () => 'stop alarm button missing ${_liveDump(tester)}',
-      );
-
-      await _tapLabel(tester, 'Stop alarm', 'إيقاف الإنذار');
-      await waitUntil(
-        tester,
-        () => !parent.snapshot.sirenNeeded,
-        const Duration(seconds: 5),
-        label: () => 'alarm still on',
-      );
-      _step('stop alarm link=${parent.snapshot.link}');
+      _step('lost faults=${parent.snapshot.faults}');
       alarms.allowExpected = false;
       alarms.check();
       expect(find.byType(LivePage), findsOneWidget);
@@ -604,17 +593,6 @@ class _NoAlerts implements ParentAlerts {
 
 void _step(String text) {
   debugPrint('${DateTime.now().toIso8601String()} $text');
-}
-
-String _liveDump(WidgetTester tester) {
-  final page = find.byType(LivePage);
-  final end = find.byType(EndSheet).evaluate().isNotEmpty;
-  final pip = find.byType(LivePipContent).evaluate().isNotEmpty;
-  if (page.evaluate().isEmpty) {
-    return 'LivePage missing endSheet=$end pip=$pip';
-  }
-  final state = tester.element(page).read<LiveBloc>().state;
-  return 'overlay=${state.overlay} status=${state.status} alarmOn=${state.alarmOn} endSheet=$end pip=$pip';
 }
 
 Future<void> _tapLabel(WidgetTester tester, String en, String ar) async {

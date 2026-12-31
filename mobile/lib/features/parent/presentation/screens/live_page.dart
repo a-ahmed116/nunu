@@ -41,7 +41,7 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
   Timer? _logClock;
   final _videoKey = GlobalKey();
   var _now = DateTime.now();
-  var _alarmOn = false;
+  var _faulted = false;
   var _inWindow = false;
   var _attached = false;
   var _left = false;
@@ -136,9 +136,7 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
     final status = _bloc.state.status;
     final rim = switch (status) {
       LiveStatus.crying => PipRim.crying,
-      LiveStatus.lost ||
-      LiveStatus.cameraStopped ||
-      LiveStatus.microphoneStopped => PipRim.lost,
+      LiveStatus.lost || LiveStatus.cameraStopped => PipRim.lost,
       _ => PipRim.quiet,
     };
     if (_rim == rim) return;
@@ -231,8 +229,9 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
         child: BlocConsumer<LiveBloc, LiveState>(
           listener: (context, state) {
             _leave(state);
-            if (state.alarmOn && !_alarmOn) _reveal();
-            _alarmOn = state.alarmOn;
+            final faulted = liveFault(state.status);
+            if (faulted && !_faulted) _reveal();
+            _faulted = faulted;
             _syncLogClock(state.overlay);
           },
           builder: (context, state) {
@@ -266,8 +265,6 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
                       onNight: () => _bloc.add(const LiveEvent.nightToggled()),
                       onSheet: () => _bloc.add(const LiveEvent.sheetOpened()),
                       onClose: () => _bloc.add(const LiveEvent.endPressed()),
-                      onStopAlarm: () =>
-                          _bloc.add(const LiveEvent.alarmStopped()),
                       onSheetClose: () =>
                           _bloc.add(const LiveEvent.keepWatching()),
                       sheet: _sheet(state),

@@ -2,18 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nunu/core/l10n/generated/app_localizations.dart';
 import 'package:nunu/features/parent/domain/live_log.dart';
-import 'package:nunu/features/parent/domain/parent_session_repository.dart';
-import 'package:nunu/features/parent/presentation/bloc/live_bloc.dart';
-import 'package:nunu/features/parent/presentation/bloc/live_event.dart';
 import 'package:nunu/features/parent/presentation/bloc/live_state.dart';
+import 'package:nunu/features/parent/presentation/screens/live_chrome.dart';
 import 'package:nunu/features/parent/presentation/screens/live_view.dart';
-import 'package:nunu/features/session/domain/fault_kind.dart';
-import 'package:nunu/features/session/domain/link_state.dart';
 import 'package:nunu/features/parent/presentation/widgets/live_light_bar.dart';
 import 'package:nunu/features/session/domain/torch_state.dart';
 
-import '../../../fake_clock.dart';
-import '../../../parent_session_fake.dart';
 
 LiveState _lost(LiveOverlay overlay) => LiveState(
   status: LiveStatus.lost,
@@ -28,114 +22,73 @@ LiveState _lost(LiveOverlay overlay) => LiveState(
   unseenEvents: false,
   log: const LiveLog(minutes: [], events: []),
   overlay: overlay,
-  alarmOn: true,
   lastPictureTime: DateTime(2026),
   inWindow: false,
   ended: null,
   pictureShown: true,
 );
 
+Future<void> _pumpView(
+  WidgetTester tester,
+  LiveState state, {
+  VoidCallback? onPictureTap,
+}) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      locale: const Locale('en'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: LiveView(
+        state: state,
+        level: ValueNotifier(0),
+        video: const SizedBox.expand(),
+        onPictureTap: onPictureTap ?? () {},
+        onSound: () {},
+        onFlash: () {},
+        onNight: () {},
+        onSheet: () {},
+        onClose: () {},
+        onSheetClose: () {},
+      ),
+    ),
+  );
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
 void main() {
   for (final size in const [Size(360, 640), Size(375, 667), Size(390, 844)]) {
-    testWidgets('stop alarm reachable $size', (tester) async {
+    testWidgets('a lost link is named with no alarm $size', (tester) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      var stopped = 0;
-      await tester.pumpWidget(
-        MaterialApp(
-          locale: const Locale('en'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: LiveView(
-            state: _lost(LiveOverlay.none),
-            level: ValueNotifier(0),
-            video: const SizedBox.expand(),
-            onPictureTap: () {},
-            onSound: () {},
-            onFlash: () {},
-            onNight: () {},
-            onSheet: () {},
-            onClose: () {},
-            onStopAlarm: () => stopped++,
-            onSheetClose: () {},
-          ),
-        ),
+      var taps = 0;
+      await _pumpView(
+        tester,
+        _lost(LiveOverlay.none),
+        onPictureTap: () => taps++,
       );
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(find.text('Stop alarm'));
-      expect(stopped, 1);
+      expect(find.text('Connection lost'), findsOneWidget);
+      expect(find.text('Stop alarm'), findsNothing);
+      expect(find.bySemanticsLabel('Sound'), findsNothing);
+      await tester.tapAt(size.center(Offset.zero));
+      expect(taps, 1);
     });
   }
 
-  testWidgets('stop alarm reachable with a sheet given', (tester) async {
+  testWidgets('no sound keeps the controls and shows no fault bar', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    var stopped = 0;
-    await tester.pumpWidget(
-      MaterialApp(
-        locale: const Locale('en'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: LiveView(
-          state: _lost(LiveOverlay.sheet),
-          level: ValueNotifier(0),
-          video: const SizedBox.expand(),
-          onPictureTap: () {},
-          onSound: () {},
-          onFlash: () {},
-          onNight: () {},
-          onSheet: () {},
-          onClose: () {},
-          onStopAlarm: () => stopped++,
-          onSheetClose: () {},
-          sheet: const SizedBox(height: 300),
-        ),
-      ),
+    await _pumpView(
+      tester,
+      _lost(LiveOverlay.none).copyWith(status: LiveStatus.noSound),
     );
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.text('Stop alarm'));
-    expect(stopped, 1);
-  });
-
-  test('an alarm closes the night log and the end question', () async {
-    final session = FakeParentSession();
-    final bloc = LiveBloc(session: session, clock: FakeClock());
-    session.push(phase: ParentPhase.live, link: LinkState.live);
-    bloc.add(const LiveEvent.started());
-    await Future<void>.delayed(const Duration(milliseconds: 5));
-    bloc.add(const LiveEvent.sheetOpened());
-    await Future<void>.delayed(const Duration(milliseconds: 5));
-    expect(bloc.state.overlay, LiveOverlay.sheet);
-    session.push(
-      phase: ParentPhase.live,
-      link: LinkState.lost,
-      faults: const [FaultKind.lost],
-      siren: true,
-    );
-    await Future<void>.delayed(const Duration(milliseconds: 5));
-    expect(bloc.state.overlay, LiveOverlay.none);
-    expect(bloc.state.alarmOn, isTrue);
-    await bloc.close();
-
-    final confirmSession = FakeParentSession();
-    final confirmBloc = LiveBloc(session: confirmSession, clock: FakeClock());
-    confirmSession.push(phase: ParentPhase.live, link: LinkState.live);
-    confirmBloc.add(const LiveEvent.started());
-    await Future<void>.delayed(const Duration(milliseconds: 5));
-    confirmBloc.add(const LiveEvent.endPressed());
-    await Future<void>.delayed(const Duration(milliseconds: 5));
-    confirmSession.push(
-      phase: ParentPhase.live,
-      link: LinkState.lost,
-      faults: const [FaultKind.lost],
-      siren: true,
-    );
-    await Future<void>.delayed(const Duration(milliseconds: 5));
-    expect(confirmBloc.state.overlay, LiveOverlay.none);
-    expect(confirmBloc.state.alarmOn, isTrue);
-    await confirmBloc.close();
+    expect(find.text('No sound'), findsOneWidget);
+    expect(find.text('78%'), findsOneWidget);
+    expect(find.byType(LiveControls), findsOneWidget);
+    expect(find.byType(LiveFaultBar), findsNothing);
   });
 
   testWidgets('light bar hides when torchLevel is null', (tester) async {
@@ -144,7 +97,6 @@ void main() {
     addTearDown(tester.view.reset);
     final quiet = _lost(LiveOverlay.none).copyWith(
       status: LiveStatus.quiet,
-      alarmOn: false,
       torch: TorchState.on,
       torchLevel: null,
     );
@@ -163,7 +115,6 @@ void main() {
           onNight: () {},
           onSheet: () {},
           onClose: () {},
-          onStopAlarm: () {},
           onSheetClose: () {},
         ),
       ),

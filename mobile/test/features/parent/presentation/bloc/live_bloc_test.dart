@@ -72,27 +72,49 @@ void main() {
     ],
   );
 
-  test('end during the alarm stops it and opens the end question', () async {
+  test('end during a fault opens the end question', () async {
     final bloc = LiveBloc(session: session, clock: clock);
     session.push(
       phase: ParentPhase.live,
       link: LinkState.lost,
       faults: const [FaultKind.lost],
-      siren: true,
     );
     bloc.add(const LiveEvent.started());
     await Future<void>.delayed(const Duration(milliseconds: 5));
-    expect(bloc.state.alarmOn, isTrue);
     bloc.add(const LiveEvent.endPressed());
     await Future<void>.delayed(const Duration(milliseconds: 5));
-    expect(session.alarmStops, 1);
-    expect(bloc.state.alarmOn, isFalse);
+    expect(bloc.state.status, LiveStatus.lost);
+    expect(bloc.state.overlay, LiveOverlay.confirm);
+    await bloc.close();
+  });
+
+  test('a new fault closes the night log and leaves the end question', () async {
+    final bloc = LiveBloc(session: session, clock: clock);
+    session.push(phase: ParentPhase.live, link: LinkState.live);
+    bloc.add(const LiveEvent.started());
+    bloc.add(const LiveEvent.sheetOpened());
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    session.push(
+      phase: ParentPhase.live,
+      link: LinkState.lost,
+      faults: const [FaultKind.lost],
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    expect(bloc.state.overlay, LiveOverlay.none);
+    bloc.add(const LiveEvent.endPressed());
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    session.push(
+      phase: ParentPhase.live,
+      link: LinkState.lost,
+      faults: const [FaultKind.lost, FaultKind.camera],
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 5));
     expect(bloc.state.overlay, LiveOverlay.confirm);
     await bloc.close();
   });
 
   blocTest<LiveBloc, LiveState>(
-    'a paused baby shows video paused with no alarm',
+    'a paused baby shows video paused and no fault',
     build: () => LiveBloc(session: session, clock: clock),
     act: (bloc) {
       session.push(
@@ -104,8 +126,7 @@ void main() {
     },
     expect: () => [
       isA<LiveState>()
-          .having((s) => s.status, 'status', LiveStatus.videoPaused)
-          .having((s) => s.alarmOn, 'alarm', isFalse),
+          .having((s) => s.status, 'status', LiveStatus.videoPaused),
     ],
   );
 
@@ -123,13 +144,12 @@ void main() {
     },
     expect: () => [
       isA<LiveState>()
-          .having((s) => s.status, 'status', LiveStatus.crying)
-          .having((s) => s.alarmOn, 'alarm', isFalse),
+          .having((s) => s.status, 'status', LiveStatus.crying),
     ],
   );
 
   blocTest<LiveBloc, LiveState>(
-    'a lost link shows lost and the alarm',
+    'a lost link shows lost with the controls',
     build: () => LiveBloc(session: session, clock: clock),
     act: (bloc) {
       bloc.add(const LiveEvent.started());
@@ -137,13 +157,11 @@ void main() {
         phase: ParentPhase.live,
         link: LinkState.lost,
         faults: const [FaultKind.lost],
-        siren: true,
       );
     },
     expect: () => [
       isA<LiveState>()
           .having((s) => s.status, 'status', LiveStatus.lost)
-          .having((s) => s.alarmOn, 'alarm', isTrue)
           .having((s) => s.controlsVisible, 'controls', isTrue),
     ],
   );
@@ -208,13 +226,20 @@ void main() {
   );
 
   blocTest<LiveBloc, LiveState>(
-    'stop alarm asks the session to silence it',
+    'a silent baby phone shows no sound, not a fault',
     build: () => LiveBloc(session: session, clock: clock),
-    act: (bloc) async {
+    act: (bloc) {
+      session.push(
+        phase: ParentPhase.live,
+        link: LinkState.live,
+        faults: const [FaultKind.mic],
+      );
       bloc.add(const LiveEvent.started());
-      bloc.add(const LiveEvent.alarmStopped());
-      await Future<void>.delayed(Duration.zero);
     },
-    verify: (_) => expect(session.alarmStops, 1),
+    expect: () => [
+      isA<LiveState>()
+          .having((s) => s.status, 'status', LiveStatus.noSound)
+          .having((s) => liveFault(s.status), 'fault', isFalse),
+    ],
   );
 }

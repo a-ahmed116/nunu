@@ -12,11 +12,15 @@ enum LiveStatus {
   reconnecting,
   lost,
   cameraStopped,
-  microphoneStopped,
   videoPaused,
+  noSound,
 }
 
 enum LiveOverlay { none, sheet, confirm }
+
+bool liveFault(LiveStatus status) {
+  return status == LiveStatus.lost || status == LiveStatus.cameraStopped;
+}
 
 @freezed
 abstract class LiveState with _$LiveState {
@@ -33,7 +37,6 @@ abstract class LiveState with _$LiveState {
     required bool unseenEvents,
     required LiveLog log,
     required LiveOverlay overlay,
-    required bool alarmOn,
     required DateTime? lastPictureTime,
     required bool inWindow,
     required ParentEndReason? ended,

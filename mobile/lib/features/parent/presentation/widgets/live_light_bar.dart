@@ -20,8 +20,7 @@ bool liveLightBarVisible(LiveState state) {
       state.controlsVisible &&
       !liveFault(state.status) &&
       state.status != LiveStatus.reconnecting &&
-      state.status != LiveStatus.videoPaused &&
-      !state.alarmOn;
+      state.status != LiveStatus.videoPaused;
 }
 
 class LiveLightBar extends StatefulWidget {

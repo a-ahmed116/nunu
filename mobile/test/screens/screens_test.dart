@@ -194,7 +194,6 @@ final _pages = <_Page>[
     () => _live(
       _quiet.copyWith(
         status: LiveStatus.lost,
-        alarmOn: true,
         lastPictureTime: DateTime(2026, 12, 30, 21, 38),
       ),
     ),
@@ -203,14 +202,12 @@ final _pages = <_Page>[
   _Page(
     'LiveCameraStopped',
     () =>
-        _live(_quiet.copyWith(status: LiveStatus.cameraStopped, alarmOn: true)),
+        _live(_quiet.copyWith(status: LiveStatus.cameraStopped)),
     feed: true,
   ),
   _Page(
-    'LiveMicrophoneStopped',
-    () => _live(
-      _quiet.copyWith(status: LiveStatus.microphoneStopped, alarmOn: true),
-    ),
+    'LiveNoSound',
+    () => _live(_quiet.copyWith(status: LiveStatus.noSound)),
     feed: true,
   ),
   _Page(
@@ -263,7 +260,6 @@ final _pages = <_Page>[
     () => _live(
       _quiet.copyWith(
         status: LiveStatus.lost,
-        alarmOn: true,
         lastPictureTime: DateTime(2026, 12, 30, 21, 38),
       ),
     ),
@@ -275,7 +271,6 @@ final _pages = <_Page>[
     () => _live(
       _quiet.copyWith(
         status: LiveStatus.lost,
-        alarmOn: true,
         lastPictureTime: DateTime(2026, 12, 30, 21, 38),
       ),
     ),
@@ -755,7 +750,6 @@ const _quiet = LiveState(
   unseenEvents: false,
   log: LiveLog(minutes: [], events: []),
   overlay: LiveOverlay.none,
-  alarmOn: false,
   lastPictureTime: null,
   inWindow: false,
   ended: null,
@@ -782,7 +776,6 @@ Widget _live(LiveState state, {bool roomDim = false}) {
     onNight: () {},
     onSheet: () {},
     onClose: () {},
-    onStopAlarm: () {},
     onSheetClose: () {},
   );
 }

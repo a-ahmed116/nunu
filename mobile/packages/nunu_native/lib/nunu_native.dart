@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 
 enum MonitorRole { baby, parent }
 
-enum NunuSound { siren, chime, battery }
+enum NunuSound { chime, battery }
 
 enum PipRim { quiet, crying, lost, none }
 
@@ -93,7 +93,6 @@ abstract interface class NunuNative {
   Future<bool> setTorchLevel(double level);
 
   Future<void> play(NunuSound sound);
-  Future<void> stopSiren();
 
   Future<void> setKeepScreenOn(bool enabled);
   Future<void> setScreenBrightness(double? value);
@@ -208,11 +207,6 @@ class MethodChannelNunuNative implements NunuNative {
   @override
   Future<void> play(NunuSound sound) {
     return _methods.invokeMethod<void>('play', {'sound': sound.name});
-  }
-
-  @override
-  Future<void> stopSiren() {
-    return _methods.invokeMethod<void>('stopSiren');
   }
 
   @override

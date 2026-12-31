@@ -8,7 +8,6 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
   private var events: FlutterEventChannel?
   private var sink: FlutterEventSink?
   private let pip = PipController()
-  private var siren: AVAudioPlayer?
   private var oneshot: AVAudioPlayer?
   private var batteryObserver: NSObjectProtocol?
   private var savedBrightness: CGFloat?
@@ -142,7 +141,9 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
         result(FlutterError(code: "no_track", message: "local video track missing", details: nil))
         return
       }
-      if !microphone().start(audioTrackId) {
+      if audioTrackId.isEmpty {
+        mic?.stop()
+      } else if !microphone().start(audioTrackId) {
         frames?.stopKeepingNight()
         result(FlutterError(code: "no_track", message: "local audio track missing", details: nil))
         return
@@ -173,10 +174,6 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
     case "play":
       let args = call.arguments as? [String: Any] ?? [:]
       play(args["sound"] as? String ?? "")
-      result(nil)
-    case "stopSiren":
-      siren?.stop()
-      siren = nil
       result(nil)
     case "setKeepScreenOn":
       let args = call.arguments as? [String: Any] ?? [:]
@@ -284,14 +281,6 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
     guard let url = Bundle.module.url(forResource: sound, withExtension: "wav", subdirectory: "Sounds")
             ?? Bundle.module.url(forResource: sound, withExtension: "wav") else { return }
     do {
-      if sound == "siren" {
-        if siren?.isPlaying == true { return }
-        let player = try AVAudioPlayer(contentsOf: url)
-        player.numberOfLoops = -1
-        player.play()
-        siren = player
-        return
-      }
       let player = try AVAudioPlayer(contentsOf: url)
       player.play()
       oneshot = player

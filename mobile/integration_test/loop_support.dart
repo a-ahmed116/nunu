@@ -43,12 +43,10 @@ class AlarmRecorder {
   final changes = <String>[];
   StreamSubscription<ParentSessionSnapshot>? _sub;
   var allowExpected = false;
-  bool? _siren;
   List<FaultKind> _faults = const [];
 
   void start() {
     final snap = session.snapshot;
-    _siren = snap.sirenNeeded;
     _faults = List<FaultKind>.of(snap.faults);
     _sub = session.snapshots.listen(_take);
   }
@@ -69,22 +67,12 @@ class AlarmRecorder {
   }
 
   void _take(ParentSessionSnapshot snap) {
-    final sirenChanged = _siren != snap.sirenNeeded;
-    final faultsChanged = !listEquals(_faults, snap.faults);
-    if (!sirenChanged && !faultsChanged) return;
+    if (listEquals(_faults, snap.faults)) return;
     final time = DateTime.now().toIso8601String();
     final tag = allowExpected ? ' expected' : '';
-    if (sirenChanged) {
-      final line = '$time sirenNeeded=${snap.sirenNeeded}$tag';
-      changes.add(line);
-      debugPrint(line);
-    }
-    if (faultsChanged) {
-      final line = '$time faults=${snap.faults}$tag';
-      changes.add(line);
-      debugPrint(line);
-    }
-    _siren = snap.sirenNeeded;
+    final line = '$time faults=${snap.faults}$tag';
+    changes.add(line);
+    debugPrint(line);
     _faults = List<FaultKind>.of(snap.faults);
     check();
   }

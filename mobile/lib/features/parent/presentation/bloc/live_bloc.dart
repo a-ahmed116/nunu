@@ -23,7 +23,6 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
     on<LiveEndPressed>(_onEndPressed);
     on<LiveEndConfirmed>(_onEndConfirmed);
     on<LiveKeepWatching>(_onKeep);
-    on<LiveAlarmStopped>(_onAlarm);
     on<LiveSessionChanged>(_onSnapshot);
     on<LiveFirstFrame>(_onFirstFrame);
   }
@@ -48,7 +47,6 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
     unseenEvents: false,
     log: LiveLog(minutes: [], events: []),
     overlay: LiveOverlay.none,
-    alarmOn: false,
     lastPictureTime: null,
     inWindow: false,
     ended: null,
@@ -64,7 +62,6 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
   }
 
   void _onPicture(LivePictureTapped event, Emitter<LiveState> emit) {
-    if (state.alarmOn) return;
     emit(state.copyWith(controlsVisible: !state.controlsVisible));
   }
 
@@ -98,12 +95,8 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
     emit(state.copyWith(overlay: LiveOverlay.sheet, unseenEvents: false));
   }
 
-  Future<void> _onEndPressed(
-    LiveEndPressed event,
-    Emitter<LiveState> emit,
-  ) async {
+  void _onEndPressed(LiveEndPressed event, Emitter<LiveState> emit) {
     emit(state.copyWith(overlay: LiveOverlay.confirm));
-    if (state.alarmOn) await session.stopAlarm();
   }
 
   Future<void> _onEndConfirmed(
@@ -118,10 +111,6 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
     emit(state.copyWith(overlay: LiveOverlay.none));
   }
 
-  Future<void> _onAlarm(LiveAlarmStopped event, Emitter<LiveState> emit) async {
-    await session.stopAlarm();
-  }
-
   void _onSnapshot(LiveSessionChanged event, Emitter<LiveState> emit) {
     _apply(session.snapshot, emit);
   }
@@ -133,16 +122,7 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
 
   void _apply(ParentSessionSnapshot snap, Emitter<LiveState> emit) {
     final status = _status(snap);
-    final faultNow =
-        snap.sirenNeeded ||
-        status == LiveStatus.lost ||
-        status == LiveStatus.cameraStopped ||
-        status == LiveStatus.microphoneStopped;
-    final faultWas =
-        state.alarmOn ||
-        state.status == LiveStatus.lost ||
-        state.status == LiveStatus.cameraStopped ||
-        state.status == LiveStatus.microphoneStopped;
+    final newFault = liveFault(status) && !liveFault(state.status);
     final lastId = _lastEventId(snap);
     var unseen = state.unseenEvents;
     if (state.overlay == LiveOverlay.sheet) {
@@ -167,7 +147,7 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
         torch: snap.torch,
         torchLevel: snap.torchLevel,
         nightOn: snap.nightOn,
-        controlsVisible: (faultNow && !faultWas) || (pausedNow && !pausedWas)
+        controlsVisible: newFault || (pausedNow && !pausedWas)
             ? true
             : state.controlsVisible,
         unseenEvents: unseen,
@@ -178,10 +158,9 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
           ],
           events: snap.events,
         ),
-        overlay: snap.sirenNeeded && !state.alarmOn
+        overlay: newFault && state.overlay == LiveOverlay.sheet
             ? LiveOverlay.none
             : state.overlay,
-        alarmOn: snap.sirenNeeded,
         lastPictureTime:
             snap.link == LinkState.live &&
                 !snap.faults.contains(FaultKind.camera) &&
@@ -205,12 +184,10 @@ class LiveBloc extends Bloc<LiveEvent, LiveState> {
     if (snap.faults.contains(FaultKind.camera)) {
       return LiveStatus.cameraStopped;
     }
-    if (snap.faults.contains(FaultKind.mic)) {
-      return LiveStatus.microphoneStopped;
-    }
     if (snap.link == LinkState.reconnecting) return LiveStatus.reconnecting;
     if (snap.crying) return LiveStatus.crying;
     if (snap.videoPaused) return LiveStatus.videoPaused;
+    if (snap.faults.contains(FaultKind.mic)) return LiveStatus.noSound;
     return LiveStatus.quiet;
   }
 

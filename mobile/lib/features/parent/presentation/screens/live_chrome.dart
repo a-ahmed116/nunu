@@ -4,7 +4,6 @@ import '../../../../core/l10n/generated/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/nunu_icons.dart';
-import '../../../../core/widgets/primary_button.dart';
 import '../../../../core/time/time_labels.dart';
 import '../../../../core/widgets/round_icon_button.dart';
 import '../../../session/domain/torch_state.dart';
@@ -13,12 +12,6 @@ import '../bloc/live_state.dart';
 const _rowShadow = [
   Shadow(offset: Offset(0, 1), blurRadius: 4, color: Color(0xB3000000)),
 ];
-
-bool liveFault(LiveStatus status) {
-  return status == LiveStatus.lost ||
-      status == LiveStatus.cameraStopped ||
-      status == LiveStatus.microphoneStopped;
-}
 
 double liveBottomPad(BuildContext context) {
   final bottom = MediaQuery.paddingOf(context).bottom;
@@ -100,21 +93,20 @@ class LiveStatusRow extends StatelessWidget {
       LiveStatus.reconnecting => l10n.reconnecting,
       LiveStatus.lost => l10n.lost,
       LiveStatus.cameraStopped => l10n.cameraStopped,
-      LiveStatus.microphoneStopped => l10n.microphoneStopped,
       LiveStatus.videoPaused => l10n.videoPaused,
+      LiveStatus.noSound => l10n.noBabySound,
     };
     final wordColor = switch (state.status) {
-      LiveStatus.crying || LiveStatus.videoPaused => AppColors.amberDark,
-      LiveStatus.lost ||
-      LiveStatus.cameraStopped ||
-      LiveStatus.microphoneStopped => AppColors.redDark,
+      LiveStatus.crying ||
+      LiveStatus.videoPaused ||
+      LiveStatus.noSound => AppColors.amberDark,
+      LiveStatus.lost || LiveStatus.cameraStopped => AppColors.redDark,
       _ => AppColors.cream,
     };
     final showBattery =
         state.battery != null &&
         state.status != LiveStatus.lost &&
-        state.status != LiveStatus.reconnecting &&
-        state.status != LiveStatus.microphoneStopped;
+        state.status != LiveStatus.reconnecting;
     final batteryColor = state.batteryLow
         ? AppColors.amberDark
         : AppColors.white82;
@@ -362,14 +354,9 @@ class LiveControls extends StatelessWidget {
 }
 
 class LiveFaultBar extends StatelessWidget {
-  const LiveFaultBar({
-    super.key,
-    required this.state,
-    required this.onStopAlarm,
-  });
+  const LiveFaultBar({super.key, required this.state});
 
   final LiveState state;
-  final VoidCallback onStopAlarm;
 
   @override
   Widget build(BuildContext context) {
@@ -395,17 +382,6 @@ class LiveFaultBar extends StatelessWidget {
                 .copyWith(height: 28 / 17, shadows: _rowShadow),
           ),
         ),
-        if (state.alarmOn)
-          Positioned(
-            left: 28,
-            right: 28,
-            bottom: pad + 16 + liveChromeLift,
-            child: PrimaryButton(
-              label: l10n.stopAlarm,
-              onPressed: onStopAlarm,
-              overCamera: true,
-            ),
-          ),
       ],
     );
   }

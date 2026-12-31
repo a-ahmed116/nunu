@@ -42,10 +42,8 @@ void main() {
       await batterySub.cancel();
       await native.watchBattery(false);
 
-      await native.play(NunuSound.siren);
       await native.play(NunuSound.chime);
       await native.play(NunuSound.battery);
-      await native.stopSiren();
       await native.setKeepScreenOn(true);
       await native.setKeepScreenOn(false);
 

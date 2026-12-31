@@ -20,11 +20,11 @@ class LivePipContent extends StatelessWidget {
           state: switch (status) {
             LiveStatus.quiet ||
             LiveStatus.reconnecting ||
-            LiveStatus.videoPaused => EdgeRimState.pipQuiet,
+            LiveStatus.videoPaused ||
+            LiveStatus.noSound => EdgeRimState.pipQuiet,
             LiveStatus.crying => EdgeRimState.pipCrying,
             LiveStatus.lost ||
-            LiveStatus.cameraStopped ||
-            LiveStatus.microphoneStopped => EdgeRimState.pipLost,
+            LiveStatus.cameraStopped => EdgeRimState.pipLost,
           },
         ),
       ],

@@ -281,6 +281,9 @@ class _FakeBaby implements BabySessionRepository {
   }
 
   @override
+  Future<void> retryMic() async {}
+
+  @override
   Future<void> end() async {
     _snapshot = BabySessionSnapshot.idle;
   }

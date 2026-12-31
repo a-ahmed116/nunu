@@ -10,9 +10,6 @@ import android.media.MediaPlayer
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
 import android.provider.Settings
 import android.view.WindowManager
 import io.flutter.embedding.engine.plugins.FlutterPlugin
@@ -35,7 +32,6 @@ class NunuNativePlugin :
     private var activity: Activity? = null
     private var activityBinding: ActivityPluginBinding? = null
     private var sink: EventChannel.EventSink? = null
-    private var siren: MediaPlayer? = null
     private var oneshot: MediaPlayer? = null
     private var batteryReceiver: BroadcastReceiver? = null
     private var frames: FrameProcessor? = null
@@ -160,7 +156,9 @@ class NunuNativePlugin :
                     result.error("no_track", "local video track missing", null)
                     return
                 }
-                if (!microphone().start(audioTrackId)) {
+                if (audioTrackId.isEmpty()) {
+                    mic?.stop()
+                } else if (!microphone().start(audioTrackId)) {
                     frames?.stopKeepingNight()
                     result.error("no_track", "local audio track missing", null)
                     return
@@ -200,10 +198,6 @@ class NunuNativePlugin :
             }
             "play" -> {
                 playSound(call.argument<String>("sound").orEmpty())
-                result.success(null)
-            }
-            "stopSiren" -> {
-                stopSiren()
                 result.success(null)
             }
             "setKeepScreenOn" -> {
@@ -276,44 +270,29 @@ class NunuNativePlugin :
     private fun playSound(sound: String) {
         val context = appContext ?: return
         when (sound) {
-            "siren" -> {
-                if (siren?.isPlaying == true) return
-                siren?.release()
-                siren = player(context, "siren.wav", alarm = true, loop = true)
-                vibrate()
-            }
             "chime" -> {
                 oneshot?.release()
-                oneshot = player(context, "chime.wav", alarm = false, loop = false)
+                oneshot = player(context, "chime.wav")
             }
             "battery" -> {
                 oneshot?.release()
-                oneshot = player(context, "battery.wav", alarm = false, loop = false)
+                oneshot = player(context, "battery.wav")
             }
         }
     }
 
-    private fun player(
-        context: Context,
-        asset: String,
-        alarm: Boolean,
-        loop: Boolean,
-    ): MediaPlayer? {
+    private fun player(context: Context, asset: String): MediaPlayer? {
         val player = MediaPlayer()
         return try {
             val fd = context.assets.openFd(asset)
             player.apply {
                 setAudioAttributes(
                     AudioAttributes.Builder()
-                        .setUsage(
-                            if (alarm) AudioAttributes.USAGE_ALARM
-                            else AudioAttributes.USAGE_NOTIFICATION,
-                        )
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                         .build(),
                 )
                 setDataSource(fd.fileDescriptor, fd.startOffset, fd.length)
-                isLooping = loop
                 prepare()
                 start()
             }
@@ -323,38 +302,9 @@ class NunuNativePlugin :
         }
     }
 
-    private fun stopSiren() {
-        siren?.stop()
-        siren?.release()
-        siren = null
-        vibrator()?.cancel()
-    }
-
     private fun stopSounds() {
-        stopSiren()
         oneshot?.release()
         oneshot = null
-    }
-
-    private fun vibrate() {
-        val vibrator = vibrator() ?: return
-        val pattern = longArrayOf(0, 600, 300)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            vibrator.vibrate(VibrationEffect.createWaveform(pattern, 0))
-        } else {
-            @Suppress("DEPRECATION")
-            vibrator.vibrate(pattern, 0)
-        }
-    }
-
-    private fun vibrator(): Vibrator? {
-        val context = appContext ?: return null
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            context.getSystemService(VibratorManager::class.java)?.defaultVibrator
-        } else {
-            @Suppress("DEPRECATION")
-            context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-        }
     }
 
     private fun startBattery() {

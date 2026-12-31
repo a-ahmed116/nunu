@@ -236,8 +236,7 @@ void main() {
         );
       },
     );
-    expect(plays, isNot(contains(NunuSound.siren)));
-    expect(liveBloc.state.alarmOn, isFalse);
+    expect(liveFault(liveBloc.state.status), isFalse);
     mark('baby end');
 
     await liveBloc.close();
@@ -349,9 +348,6 @@ class _TestNative implements NunuNative {
   Future<void> play(NunuSound sound) async {
     plays.add(sound);
   }
-
-  @override
-  Future<void> stopSiren() async {}
 
   @override
   Future<void> setKeepScreenOn(bool enabled) => inner.setKeepScreenOn(enabled);

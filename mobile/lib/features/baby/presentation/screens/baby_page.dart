@@ -52,6 +52,8 @@ class _BabyPageState extends State<BabyPage> with WidgetsBindingObserver {
     session.setInFront(true);
     if (_bloc.state.phase == BabyPhase.blocked) {
       _bloc.add(const BabyEvent.started());
+    } else if (_bloc.state.phase == BabyPhase.noMic) {
+      _bloc.add(const BabyEvent.micRetried());
     }
   }
 
@@ -70,7 +72,7 @@ class _BabyPageState extends State<BabyPage> with WidgetsBindingObserver {
         _bloc.add(const BabyEvent.tapped());
       case BabyPhase.qr:
         _bloc.add(const BabyEvent.qrHidden());
-      case BabyPhase.waiting || BabyPhase.blocked:
+      case BabyPhase.waiting || BabyPhase.noMic || BabyPhase.blocked:
         context.go(RouteNames.role);
     }
   }
@@ -135,6 +137,8 @@ class _BabyPageState extends State<BabyPage> with WidgetsBindingObserver {
                 onShowCamera: () => _bloc.add(const BabyEvent.tapped()),
                 onOpenSettings: () => getIt<NunuNative>().openAppSettings(),
                 onRetry: () => _bloc.add(const BabyEvent.started()),
+                onRetryMic: () => _bloc.add(const BabyEvent.micRetried()),
+                onSkipMic: () => _bloc.add(const BabyEvent.micSkipped()),
               ),
             );
           },

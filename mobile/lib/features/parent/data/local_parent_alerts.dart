@@ -42,6 +42,7 @@ class LocalParentAlerts implements ParentAlerts {
         'faults',
         importance: Importance.max,
         playSound: false,
+        enableVibration: false,
       ),
     );
     _ready = true;
@@ -64,6 +65,7 @@ class LocalParentAlerts implements ParentAlerts {
           importance: fault ? Importance.max : Importance.high,
           priority: fault ? Priority.max : Priority.high,
           playSound: false,
+          enableVibration: !fault,
         ),
         iOS: const DarwinNotificationDetails(presentSound: false),
       ),

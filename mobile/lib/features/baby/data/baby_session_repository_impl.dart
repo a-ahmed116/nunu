@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:nunu_native/nunu_native.dart';
 
+import '../../../core/permissions/app_permissions.dart';
 import '../../../core/time/clock.dart';
 import '../../session/data/native_guard.dart';
 import '../../session/data/session_server.dart';
@@ -25,7 +26,7 @@ const Duration cryTickEvery = Duration(milliseconds: 500);
 const Duration parentSettledAfter = Duration(seconds: 5);
 
 typedef SessionServerFactory = SessionServer Function(String deviceName);
-typedef MediaAllowed = Future<bool> Function();
+typedef MediaAllowed = Future<BabyMediaAccess> Function();
 
 class BabySessionRepositoryImpl implements BabySessionRepository {
   BabySessionRepositoryImpl({
@@ -63,10 +64,12 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
       onBusy: _setBusy,
       onCommand: _onCommand,
       buildStatus: _buildStatus,
+      onLive: camera.cancelMicTest,
     );
     camera.onReopened = _relinkParents;
     camera.canReopen = _canReopenDead;
     camera.micNeeded = _micNeeded;
+    camera.parentsPresent = () => parents.isNotEmpty;
     camera.onChange = () {
       night.setLamp(camera.lampBrightness);
       night.setTorch(camera.torchOn);
@@ -117,7 +120,8 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
   BabyStartFault? _startFault;
   bool? _busyNow;
 
-  static Future<bool> _alwaysAllowed() async => true;
+  static Future<BabyMediaAccess> _alwaysAllowed() async =>
+      (camera: true, microphone: true);
 
   @override
   Stream<BabySessionSnapshot> get snapshots => _snapshots.stream;
@@ -132,13 +136,15 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
   Future<void> start() async {
     if (_running) return;
     final generation = ++_generation;
-    if (!await mediaAllowed()) {
+    final access = await mediaAllowed();
+    if (!access.camera) {
       _startFault = BabyStartFault.media;
       emit();
       return;
     }
     if (generation != _generation) return;
     _startFault = null;
+    camera.microphoneAllowed = access.microphone;
     night.reset();
     babyEvents.reset();
     _running = true;
@@ -201,6 +207,14 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     _cryTimer = clock.periodic(cryTickEvery, _tickCries);
     unawaited(camera.ensureOpen());
     emit();
+  }
+
+  @override
+  Future<void> retryMic() async {
+    if (!_running) return;
+    final access = await mediaAllowed();
+    if (!_running) return;
+    await camera.retryMic(allowed: access.microphone);
   }
 
   @override
@@ -315,6 +329,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
 
   bool _micOk(BabyParent parent) {
     if (camera.micOk) return true;
+    if (camera.micAbsent) return false;
     if (capture.current == null) return false;
     return !_settled(parent);
   }
@@ -436,6 +451,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
       lamp: camera.lampOn,
       cameraOk: camera.cameraOk,
       cameraOpen: capture.current?.stream != null,
+      mic: camera.mic,
       port: _port,
       babyId: _babyId,
       qr: _qr,
