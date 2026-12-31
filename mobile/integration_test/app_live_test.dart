@@ -630,6 +630,14 @@ Future<void> _tapLabel(WidgetTester tester, String en, String ar) async {
 }
 
 Future<void> _tapSemantics(WidgetTester tester, String en, String ar) async {
+  await waitUntil(
+    tester,
+    () =>
+        find.semantics.byLabel(en).evaluate().isNotEmpty ||
+        find.semantics.byLabel(ar).evaluate().isNotEmpty,
+    const Duration(seconds: 5),
+    label: () => '$en / $ar missing',
+  );
   final enFinder = find.bySemanticsLabel(en);
   final arFinder = find.bySemanticsLabel(ar);
   if (enFinder.evaluate().isNotEmpty) {
