@@ -17,7 +17,7 @@
                             <imageView userInteractionEnabled="NO" contentMode="center" image="LaunchImage" translatesAutoresizingMaskIntoConstraints="NO" id="mxy-7D-kPq"/>
                         </subviews>
                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
-                        <color key="backgroundColor" red="0.027450980392156862" green="0.043137254901960784" blue="0.0392156862745098" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                        <color key="backgroundColor" red="0.10588" green="0.15294" blue="0.27843" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
                         <constraints>
                             <constraint firstItem="mxy-7D-kPq" firstAttribute="centerX" secondItem="Ze5-6b-2t3" secondAttribute="centerX" id="hV1-Tc-pRz"/>
                             <constraint firstItem="mxy-7D-kPq" firstAttribute="centerY" secondItem="Ze5-6b-2t3" secondAttribute="centerY" id="Q91-zA-fLw"/>
