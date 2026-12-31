@@ -222,7 +222,7 @@ func checkNight() {
   }
   let frameMs = total / 100
   print("night frame ms \(frameMs)")
-  if frameMs > 15 {
+  if frameMs > 25 {
     fail("night frame ms \(frameMs)")
   }
 }

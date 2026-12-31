@@ -261,6 +261,7 @@ final class NightPipeline {
     height = 0
     hasPrev = false
     noise = 2
+    tableNoise = -1
     dropBlur = false
     slowMotion = false
     frameIndex = 0
@@ -322,7 +323,7 @@ final class NightPipeline {
     dstStride: Int
   ) {
     ensure(width: width, height: height)
-    guard let shown, let mapX0, let mapFx, let mapY0, let mapFy else { return }
+    guard let shown else { return }
     for i in 0..<(width * height) { shown[i] = Int32(8 << FrameMath.stateShift) }
     let mid = tilesX / 2
     for ty in 0..<tilesY {
@@ -333,50 +334,12 @@ final class NightPipeline {
     }
     shownBlack = 0
     toneReady = true
-    for y in 0..<height {
-      let y0 = mapY0[y]
-      let fy = mapFy[y]
-      for tx in 0..<tilesX {
-        let top = shownMap[y0 * tilesX + tx]
-        let bot = shownMap[(y0 + 1) * tilesX + tx]
-        colGain[tx] = top + (((bot - top) * fy + 512) >> 10)
-      }
-      let row = dst + y * dstStride
-      let src = shown + y * width
-      for x in 0..<width {
-        let x0 = mapX0[x]
-        let g0 = colGain[min(x0, tilesX - 1)]
-        let g1 = colGain[min(x0 + 1, tilesX - 1)]
-        let local = g0 + (((g1 - g0) * mapFx[x] + 512) >> 10)
-        let lifted = max(0, Int(src[x]) - (shownBlack << FrameMath.stateShift))
-        let gained = (lifted * local + (FrameMath.toneScale << FrameMath.stateShift) / 2) / (FrameMath.toneScale << FrameMath.stateShift)
-        row[x] = shoulder[min(8191, max(0, gained))]
-      }
-    }
+    paintTone(shown, width: width, height: height, dst: dst, dstStride: dstStride)
   }
 
   func shownAt(x: Int, y: Int) -> Int {
     guard let shown, width > 0 else { return 0 }
     return FrameMath.roundedState(Int(shown[y * width + x]))
-  }
-
-  func shownGainAt(x: Int, y: Int) -> Double {
-    if width <= 0 || height <= 0 { return gain }
-    let tileW = max(1, width / tilesX)
-    let tileH = max(1, height / tilesY)
-    let yy = min(Double(tilesY - 1), max(0, (Double(y) + 0.5) / Double(tileH) - 0.5))
-    let y0 = min(Int(yy), tilesY - 2)
-    let fy = yy - Double(y0)
-    let xx = min(Double(tilesX - 1), max(0, (Double(x) + 0.5) / Double(tileW) - 0.5))
-    let x0 = min(Int(xx), tilesX - 2)
-    let fx = xx - Double(x0)
-    let g00 = Double(shownMap[y0 * tilesX + x0])
-    let g01 = Double(shownMap[y0 * tilesX + x0 + 1])
-    let g10 = Double(shownMap[(y0 + 1) * tilesX + x0])
-    let g11 = Double(shownMap[(y0 + 1) * tilesX + x0 + 1])
-    let top = g00 * (1 - fx) + g01 * fx
-    let bot = g10 * (1 - fx) + g11 * fx
-    return (top * (1 - fy) + bot * fy) / Double(FrameMath.toneScale)
   }
 
   private func ensure(width: Int, height: Int) {
@@ -519,6 +482,16 @@ final class NightPipeline {
     measureTiles(shown, width: width, height: height, black: rawBlack)
     buildGains()
     holdMap(rawBlack: rawBlack)
+    paintTone(shown, width: width, height: height, dst: dst, dstStride: dstStride)
+  }
+
+  private func paintTone(
+    _ shown: UnsafeMutablePointer<Int32>,
+    width: Int,
+    height: Int,
+    dst: UnsafeMutablePointer<UInt8>,
+    dstStride: Int
+  ) {
     guard let mapX0, let mapFx, let mapY0, let mapFy else { return }
     let black = shownBlack
     for y in 0..<height {
@@ -537,7 +510,7 @@ final class NightPipeline {
         let g1 = colGain[min(x0 + 1, tilesX - 1)]
         let local = g0 + (((g1 - g0) * mapFx[x] + 512) >> 10)
         let lifted = max(0, Int(src[x]) - (black << FrameMath.stateShift))
-        let gained = (lifted * local + (FrameMath.toneScale << FrameMath.stateShift) / 2) / (FrameMath.toneScale << FrameMath.stateShift)
+        let gained = (lifted * local + (1 << 23)) >> 24
         row[x] = shoulder[min(8191, max(0, gained))]
       }
     }
