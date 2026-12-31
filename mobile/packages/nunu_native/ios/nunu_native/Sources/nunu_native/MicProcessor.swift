@@ -9,6 +9,7 @@ final class MicProcessor: NSObject, RTCAudioRenderer {
   private var track: LocalAudioTrack?
   private var watch: DispatchSourceTimer?
   private var stoppedSent = false
+  private var logger: RTCCallbackLogger?
   private let gap = SampleGap(stoppedAfterMs: Int64(AnalysisNumbers.micStoppedMs))
 
   init(emit: @escaping ([String: Any]) -> Void) {
@@ -22,6 +23,7 @@ final class MicProcessor: NSObject, RTCAudioRenderer {
     session = created
     track = found
     stoppedSent = false
+    startLogger()
     gap.restart(MicSession.nowMs())
     created.start()
     found.add(self)
@@ -36,6 +38,8 @@ final class MicProcessor: NSObject, RTCAudioRenderer {
     track = nil
     session?.stop()
     session = nil
+    logger?.stop()
+    logger = nil
     stoppedSent = false
   }
 
@@ -52,6 +56,7 @@ final class MicProcessor: NSObject, RTCAudioRenderer {
         if !self.stoppedSent {
           self.stoppedSent = true
           self.emit(["type": "micStopped"])
+          self.noteStopped(everProcessed: session.everProcessed)
         }
       } else {
         self.stoppedSent = false
@@ -59,6 +64,26 @@ final class MicProcessor: NSObject, RTCAudioRenderer {
     }
     watch = timer
     timer.resume()
+  }
+
+  private func startLogger() {
+    let created = RTCCallbackLogger()
+    created.severity = .warning
+    created.start { [emit] message in
+      guard message.contains("AudioEngineDevice") else { return }
+      let text = message.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200)
+      emit(["type": "pipNote", "line": "audio engine \(text)"])
+    }
+    logger = created
+  }
+
+  private func noteStopped(everProcessed: Bool) {
+    let audio = AVAudioSession.sharedInstance()
+    let inputs = audio.currentRoute.inputs.map { $0.portType.rawValue }.joined(separator: ",")
+    let line = "mic stopped category=\(audio.category.rawValue) mode=\(audio.mode.rawValue)"
+      + " inputAvailable=\(audio.isInputAvailable) sampleRate=\(audio.sampleRate)"
+      + " inputs=\(inputs) everProcessed=\(everProcessed)"
+    emit(["type": "pipNote", "line": line])
   }
 
   static func localAudioTrack(_ trackId: String) -> LocalAudioTrack? {

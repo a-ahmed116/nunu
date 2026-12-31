@@ -30,6 +30,8 @@ class BabyCamera {
   Duration? _faultSince;
   var cameraOk = true;
   var micOk = true;
+  var _micSilent = false;
+  bool Function()? micNeeded;
   var torchOn = false;
   var torchAvailable = false;
   double get torchLevel => light.level;
@@ -109,6 +111,7 @@ class BabyCamera {
       if (!relink) {
         cameraOk = true;
         micOk = true;
+        _micSilent = false;
       }
       final video = opened.videoTrackId;
       final audio = opened.audioTrackId;
@@ -122,7 +125,6 @@ class BabyCamera {
       if (relink) await onReopened?.call();
     } catch (_) {
       cameraOk = false;
-      micOk = false;
       _faultSince ??= clock.uptime();
       onChange?.call();
       _arm(_retryWait(threw: true));
@@ -148,18 +150,14 @@ class BabyCamera {
 
   Future<void> _look() async {
     if (!_wanted) return;
-    if (paused) {
-      if (micOk) return;
-    } else if (cameraOk && micOk) {
-      return;
-    }
+    final micWell = micOk || micNeeded?.call() != true;
+    if (micWell && (paused || cameraOk)) return;
     var threw = false;
     if (capture.current == null) {
       await _open();
       threw = capture.current == null;
     } else if (canReopen?.call() == true) {
       cameraOk = false;
-      micOk = false;
       _setTorchOn(false);
       await light.clear();
       await capture.close();
@@ -220,6 +218,7 @@ class BabyCamera {
   }
 
   void onLoudness() {
+    _micSilent = false;
     if (!micOk) {
       micOk = true;
       onChange?.call();
@@ -238,8 +237,16 @@ class BabyCamera {
   }
 
   void onMicStopped() {
-    micOk = false;
-    onChange?.call();
+    _micSilent = true;
+    checkMic();
+  }
+
+  void checkMic() {
+    if (!_micSilent || micNeeded?.call() != true) return;
+    if (micOk) {
+      micOk = false;
+      onChange?.call();
+    }
     _noteFault();
   }
 

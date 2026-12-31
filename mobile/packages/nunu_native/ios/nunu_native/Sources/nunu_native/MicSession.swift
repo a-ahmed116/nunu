@@ -18,6 +18,7 @@ final class MicSession {
   private var cryUnavailableSent = false
   private var runningFlag = false
   private var processedAt: Int64 = 0
+  private var processedOnce = false
 
   var running: Bool {
     lock.locked { runningFlag }
@@ -25,6 +26,10 @@ final class MicSession {
 
   var lastProcessedAt: Int64 {
     lock.locked { processedAt }
+  }
+
+  var everProcessed: Bool {
+    lock.locked { processedOnce }
   }
 
   init(emit: @escaping ([String: Any]) -> Void) {
@@ -67,6 +72,7 @@ final class MicSession {
       do {
         try process(chunk)
         markProcessed()
+        noteFirstSound()
         return
       } catch {
         if attempt == 0 {
@@ -167,6 +173,17 @@ final class MicSession {
   private func markProcessed() {
     let now = Self.nowMs()
     lock.locked { processedAt = now }
+  }
+
+  private func noteFirstSound() {
+    let first = lock.locked { () -> Bool in
+      if processedOnce { return false }
+      processedOnce = true
+      return true
+    }
+    if first {
+      emit(["type": "pipNote", "line": "mic first sound"])
+    }
   }
 
   private func dropWait() {

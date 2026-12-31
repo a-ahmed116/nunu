@@ -887,4 +887,96 @@ void main() {
     expect(harness.parent.snapshot.faults, contains(FaultKind.camera));
     expect(harness.parent.snapshot.faults, contains(FaultKind.mic));
   });
+
+  int sirens(_Harness harness) => harness.nativeParent.plays
+      .where((play) => play == NunuSound.siren)
+      .length;
+
+  Future<void> elapseSeconds(_Harness harness, int seconds) async {
+    for (var i = 0; i < seconds; i++) {
+      harness.clock.elapse(const Duration(seconds: 1));
+      harness.nativeBaby.emit(LumaMeasured(80));
+      await _pump(harness.clock, steps: 2);
+    }
+  }
+
+  Future<void> joinAfterSilentMic(_Harness harness) async {
+    await harness.baby.start();
+    await _waitUntil(harness.clock, () => harness.capture.current != null);
+    harness.nativeBaby.emit(MicSamplesStopped());
+    await elapseSeconds(harness, 3);
+    await harness.parent.startFind();
+    await harness.parent.connect(harness.phone);
+    await _waitUntil(
+      harness.clock,
+      () => harness.parent.snapshot.link == LinkState.live,
+    );
+  }
+
+  test('a silent mic while waiting never closes the camera', () async {
+    final harness = _Harness();
+    addTearDown(harness.dispose);
+    await harness.baby.start();
+    await _waitUntil(harness.clock, () => harness.capture.current != null);
+    final opens = harness.capture.opens;
+    harness.nativeBaby.emit(LumaMeasured(80));
+    harness.nativeBaby.emit(MicSamplesStopped());
+    await elapseSeconds(harness, 90);
+    expect(harness.capture.opens, opens);
+    expect(harness.baby.camera.micOk, isTrue);
+  });
+
+  test('a mic that sounds after the parent joins raises no fault', () async {
+    final harness = _Harness();
+    addTearDown(harness.dispose);
+    await joinAfterSilentMic(harness);
+    await elapseSeconds(harness, 1);
+    harness.nativeBaby.emit(LoudnessMeasured(0.2));
+    await elapseSeconds(harness, 9);
+    expect(harness.parent.snapshot.faults, isNot(contains(FaultKind.mic)));
+    expect(harness.parent.snapshot.sirenNeeded, isFalse);
+    expect(sirens(harness), 0);
+  });
+
+  test('a mic that stays silent after the parent joins sirens once', () async {
+    final harness = _Harness();
+    addTearDown(harness.dispose);
+    await joinAfterSilentMic(harness);
+    final opens = harness.capture.opens;
+    await elapseSeconds(harness, 10);
+    expect(harness.parent.snapshot.faults, contains(FaultKind.mic));
+    expect(sirens(harness), 1);
+    await elapseSeconds(harness, 30);
+    expect(harness.capture.opens, greaterThan(opens));
+    expect(harness.parent.snapshot.faults, contains(FaultKind.mic));
+    expect(sirens(harness), 1);
+  });
+
+  test('a dead mic stops reopening the camera once the parent leaves', () async {
+    final harness = _Harness();
+    addTearDown(harness.dispose);
+    await joinAfterSilentMic(harness);
+    await elapseSeconds(harness, 10);
+    expect(harness.baby.camera.micOk, isFalse);
+    await harness.parent.end();
+    await _waitUntil(harness.clock, () => harness.baby.snapshot.watching == 0);
+    await elapseSeconds(harness, 15);
+    final opens = harness.capture.opens;
+    await elapseSeconds(harness, 90);
+    expect(harness.capture.opens, opens);
+  });
+
+  test('a mic that stops under a settled parent raises the fault', () async {
+    final harness = _Harness();
+    addTearDown(harness.dispose);
+    await harness.connect();
+    harness.nativeBaby.emit(LoudnessMeasured(0.2));
+    await elapseSeconds(harness, 6);
+    harness.nativeBaby.emit(MicSamplesStopped());
+    await _waitUntil(
+      harness.clock,
+      () => harness.parent.snapshot.faults.contains(FaultKind.mic),
+    );
+    expect(harness.baby.camera.micOk, isFalse);
+  });
 }

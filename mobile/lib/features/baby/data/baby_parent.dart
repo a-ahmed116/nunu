@@ -60,6 +60,7 @@ class BabyParent {
   final ControlProtocol protocol;
   final Duration welcomeAt;
   Duration? liveSince;
+  Duration? linkSince;
 
   SessionClientHandle? handle;
   PeerMedia? media;
@@ -129,7 +130,12 @@ class BabyParent {
       clock: clock,
       baby: true,
       onLink: (state) {
-        if (state == LinkState.live) liveSince ??= clock.uptime();
+        if (state == LinkState.live) {
+          liveSince ??= clock.uptime();
+          linkSince ??= clock.uptime();
+        } else {
+          linkSince = null;
+        }
       },
       onOffer: (sdp, restart) {
         final current = handle;
@@ -225,6 +231,7 @@ class BabyParent {
     link = null;
     media = null;
     liveSince = null;
+    linkSince = null;
   }
 
   Future<void> close() async {

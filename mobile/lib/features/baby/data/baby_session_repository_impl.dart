@@ -22,6 +22,7 @@ import 'night_control.dart';
 
 const Duration statusEvery = Duration(seconds: 2);
 const Duration cryTickEvery = Duration(milliseconds: 500);
+const Duration parentSettledAfter = Duration(seconds: 5);
 
 typedef SessionServerFactory = SessionServer Function(String deviceName);
 typedef MediaAllowed = Future<bool> Function();
@@ -65,6 +66,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     );
     camera.onReopened = _relinkParents;
     camera.canReopen = _canReopenDead;
+    camera.micNeeded = _micNeeded;
     camera.onChange = () {
       night.setLamp(camera.lampBrightness);
       night.setTorch(camera.torchOn);
@@ -188,7 +190,10 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
       () => native.startService(role: MonitorRole.baby, title: 'Nunu'),
     );
     if (!await _stillStarting(generation)) return;
-    _statusTimer = clock.periodic(statusEvery, _broadcastStatus);
+    _statusTimer = clock.periodic(statusEvery, () {
+      camera.checkMic();
+      _broadcastStatus();
+    });
     _levelTimer = clock.periodic(
       const Duration(milliseconds: 200),
       _broadcastLevel,
@@ -280,15 +285,25 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     for (final parent in parents.all) {
       final since = parent.liveSince;
       if (!parent.linkLive || since == null) continue;
-      if (now - since >= const Duration(seconds: 5)) return true;
+      if (now - since >= parentSettledAfter) return true;
     }
     return false;
+  }
+
+  bool _micNeeded() {
+    final now = clock.uptime();
+    return parents.all.any((parent) {
+      final since = parent.linkSince;
+      return parent.linkLive &&
+          since != null &&
+          now - since >= parentSettledAfter;
+    });
   }
 
   bool _settled(BabyParent parent) {
     final since = parent.liveSince;
     if (since == null) return false;
-    return clock.uptime() - since >= const Duration(seconds: 5);
+    return clock.uptime() - since >= parentSettledAfter;
   }
 
   bool _cameraOk(BabyParent parent) {

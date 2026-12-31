@@ -1,9 +1,7 @@
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:nunu_native/nunu_native.dart';
 
-import '../../../core/diagnostics/diagnostics_log.dart';
 import 'baby_capture.dart';
-import 'mic_hold.dart';
 
 class WebrtcBabyCapture implements BabyCapture {
   WebrtcBabyCapture(this.native);
@@ -12,7 +10,6 @@ class WebrtcBabyCapture implements BabyCapture {
   MediaStream? _audioStream;
   MediaStream? _videoStream;
   MediaStream? _sendStream;
-  final MicHold _hold = MicHold();
   CapturedMedia? _current;
 
   @override
@@ -48,14 +45,6 @@ class WebrtcBabyCapture implements BabyCapture {
           : video.getVideoTracks().first;
       if (videoTrack != null) await _sendStream!.addTrack(videoTrack);
       _videoStream = video;
-      if (audioTrack != null) {
-        try {
-          await _hold.start(audioTrack, _sendStream!);
-        } catch (error) {
-          await _hold.stop();
-          DiagnosticsLog.add('mic hold failed $error');
-        }
-      }
       _current = CapturedMedia(
         stream: _sendStream,
         videoTrackId: videoTrack?.id,
@@ -110,7 +99,6 @@ class WebrtcBabyCapture implements BabyCapture {
     _audioStream = null;
     _sendStream = null;
     _current = null;
-    await _hold.stop();
     await _releaseStreams([send, video, audio]);
   }
 
