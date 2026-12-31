@@ -25,6 +25,8 @@ void main() {
       await configureDependencies();
       await tester.pumpWidget(const NunuApp());
       await tester.pump();
+      final semantics = tester.ensureSemantics();
+      addTearDown(semantics.dispose);
       expect(find.byType(NunuApp), findsOneWidget);
       await _waitUntil(
         tester,
@@ -36,7 +38,7 @@ void main() {
       );
       expect(find.byType(RoleView), findsOneWidget);
       if (find.text('Where will this phone be?').evaluate().isNotEmpty) {
-        expect(find.text('Nunu'), findsOneWidget);
+        expect(find.bySemanticsLabel('Nunu'), findsOneWidget);
         expect(find.text('Baby phone'), findsOneWidget);
         expect(find.text('Put it by the cot'), findsOneWidget);
         expect(find.text('Parent phone'), findsOneWidget);
@@ -50,7 +52,7 @@ void main() {
           label: () => 'Arabic choose-phone screen did not appear',
         );
       }
-      expect(find.text('نونو'), findsOneWidget);
+      expect(find.bySemanticsLabel('نونو'), findsOneWidget);
       expect(find.text('أين سيكون هذا الهاتف؟'), findsOneWidget);
       expect(find.text('هاتف الطفل'), findsOneWidget);
       expect(find.text('ضعه بجانب السرير'), findsOneWidget);
