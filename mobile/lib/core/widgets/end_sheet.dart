@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../l10n/generated/app_localizations.dart';
 import '../theme/app_colors.dart';
-import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
+import 'always_dark.dart';
 import 'balanced_text.dart';
-import 'nunu_sheet.dart';
+import 'hill_sheet.dart';
+import 'house/moon_face.dart';
 import 'primary_button.dart';
 import 'secondary_button.dart';
 
@@ -24,52 +25,46 @@ class EndSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final media = MediaQuery.of(context);
-    return NunuSheet(
-      showHandle: false,
-      semanticLabel: l10n.endTitle,
-      child: MediaQuery(
-        data: media.copyWith(
-          textScaler: media.textScaler.clamp(maxScaleFactor: 1.3),
-        ),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: media.size.height - media.padding.top - AppSpacing.xl,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  BalancedText(
-                    l10n.endTitle,
-                    style: AppTextStyles.headline(AppColors.cream),
-                    textAlign: TextAlign.center,
+    return AlwaysDark(
+      child: Material(
+        type: MaterialType.transparency,
+        child: HillSheet(
+          semanticLabel: l10n.endTitle,
+          crest: const MoonFace(radius: 32, style: MoonStyle.badge),
+          crestSize: 72,
+          crestLift: 10,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 52),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                BalancedText(
+                  l10n.endTitle,
+                  style: AppTextStyles.heading(
+                    AppColors.cream,
+                    25,
+                    height: 1.4,
                   ),
-                  const SizedBox(height: AppSpacing.xs),
-                  BalancedText(
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 7),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: BalancedText(
                     body,
-                    style: AppTextStyles.secondary(AppColors.white82),
+                    style: AppTextStyles.copy(
+                      AppColors.liveSecondary,
+                      16,
+                      height: 1.6,
+                    ),
                     textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: AppSpacing.xl),
-                  PrimaryButton(
-                    label: l10n.end,
-                    onPressed: onConfirm,
-                    overCamera: true,
-                    inSheet: true,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  SecondaryButton(
-                    label: l10n.keepWatching,
-                    onPressed: onKeep,
-                    overCamera: true,
-                    inSheet: true,
-                  ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 34),
+                PrimaryButton(label: l10n.keepWatching, onPressed: onKeep),
+                const SizedBox(height: 16),
+                SecondaryButton(label: l10n.end, onPressed: onConfirm),
+              ],
             ),
           ),
         ),

@@ -5,8 +5,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/always_dark.dart';
 import '../../../../core/widgets/balanced_text.dart';
-import '../../../../core/widgets/edge_rim.dart';
-import '../../../../core/widgets/nunu_icons.dart';
+import '../../../../core/widgets/house/moon_face.dart';
 import '../bloc/baby_state.dart';
 
 class BabyDimView extends StatelessWidget {
@@ -29,7 +28,7 @@ class BabyDimView extends StatelessWidget {
             ? AppColors.lamp
             : glow
             ? AppColors.glow
-            : AppColors.dimGround,
+            : AppColors.black,
         child: Semantics(
           button: true,
           label: l10n.dimHint,
@@ -38,11 +37,10 @@ class BabyDimView extends StatelessWidget {
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: onShowCamera,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (!state.lamp)
-                  Center(
+            child: state.lamp
+                ? const SizedBox.expand()
+                : Align(
+                    alignment: const Alignment(0, -0.072),
                     child: Transform.translate(
                       key: const Key('baby-dim-shift'),
                       offset: Offset(
@@ -52,52 +50,33 @@ class BabyDimView extends StatelessWidget {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Container(
-                            width: 80,
-                            height: 80,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: glow
-                                    ? AppColors.cream
-                                    : AppColors.mint45,
-                                width: 1.5,
-                              ),
-                            ),
-                            child: NunuIcon(
-                              NunuGlyph.camera,
-                              size: 36,
-                              color: glow ? AppColors.cream : AppColors.mint85,
-                            ),
-                          ),
-                          const SizedBox(height: 24),
+                          const MoonFace(radius: 40, style: MoonStyle.outline),
+                          const SizedBox(height: 18),
                           Text(
                             l10n.connected,
-                            style: AppTextStyles.dimTitle(
-                              glow ? AppColors.cream : AppColors.white72,
+                            style: AppTextStyles.heading(
+                              glow ? AppColors.cream : AppColors.dimTitle,
+                              24,
+                              height: 1.3,
                             ),
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 5),
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 24),
                             child: BalancedText(
                               l10n.dimHint,
                               textAlign: TextAlign.center,
-                              style: AppTextStyles.body(
-                                glow
-                                    ? AppColors.cream
-                                    : AppColors.white.withValues(alpha: 0.55),
-                              ).copyWith(height: 28 / 17),
+                              style: AppTextStyles.copy(
+                                glow ? AppColors.cream : AppColors.dimHint,
+                                15,
+                                height: 1.3,
+                              ),
                             ),
                           ),
                         ],
                       ),
                     ),
                   ),
-                const EdgeRim(state: EdgeRimState.dim),
-              ],
-            ),
           ),
         ),
       ),

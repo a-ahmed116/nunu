@@ -25,7 +25,6 @@ class SegmentedControl<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
     final scale = MediaQuery.textScalerOf(context).scale(1);
     if (context.largeText) {
       return Semantics(
@@ -49,7 +48,7 @@ class SegmentedControl<T> extends StatelessWidget {
       );
     }
     const trackHeight = 44.0;
-    const pillHeight = 38.0;
+    const pillHeight = 44.0;
     const hitHeight = AppSpacing.minTouch;
     return Semantics(
       label: semanticLabel,
@@ -60,9 +59,8 @@ class SegmentedControl<T> extends StatelessWidget {
           child: Container(
             width: width,
             height: trackHeight,
-            padding: const EdgeInsets.all(3),
             decoration: BoxDecoration(
-              color: AppColors.track(brightness),
+              color: AppColors.of(context).segment,
               borderRadius: BorderRadius.circular(trackHeight / 2),
             ),
             child: Row(
@@ -116,7 +114,7 @@ class _Segment extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
+    final palette = AppColors.of(context);
     return Semantics(
       button: true,
       selected: selected,
@@ -135,9 +133,9 @@ class _Segment extends StatelessWidget {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: selected
-                    ? AppColors.selected(brightness)
+                    ? palette.primary
                     : fillTrack
-                    ? AppColors.track(brightness)
+                    ? palette.segment
                     : null,
                 borderRadius: BorderRadius.circular(pillHeight / 2),
               ),
@@ -145,11 +143,11 @@ class _Segment extends StatelessWidget {
                 label,
                 maxLines: 2,
                 textAlign: TextAlign.center,
-                style: selected
-                    ? AppTextStyles.labelStrong(
-                        AppColors.onSelected(brightness),
-                      )
-                    : AppTextStyles.labelRegular(AppColors.ink(brightness)),
+                style: AppTextStyles.copy(
+                  selected ? palette.onPrimary : palette.ink,
+                  14,
+                  weight: 600,
+                ),
               ),
             ),
           ),

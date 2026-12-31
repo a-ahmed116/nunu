@@ -85,7 +85,7 @@ class _SpikeScreenState extends State<SpikeScreen> {
     return PageOverlay(
       darkGround: true,
       child: Scaffold(
-        backgroundColor: AppColors.groundDark,
+        backgroundColor: AppColors.panel,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsetsDirectional.all(AppSpacing.lg),
@@ -168,9 +168,9 @@ class _SpikeScreenState extends State<SpikeScreen> {
   Widget _video(SpikeSession session) {
     final renderer = session.peer.renderer;
     final border = switch (session.rim) {
-      PipRim.quiet => AppColors.mintDark,
-      PipRim.crying => AppColors.amberDark,
-      PipRim.lost => AppColors.redDark,
+      PipRim.quiet => AppColors.moonQuiet,
+      PipRim.crying => AppColors.amber,
+      PipRim.lost => AppColors.fault,
       PipRim.none => AppColors.black,
     };
     return DecoratedBox(

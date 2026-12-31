@@ -8,6 +8,7 @@ import 'package:nunu_native/nunu_native.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/l10n/generated/app_localizations.dart';
 import '../../../../core/router/route_names.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/time/clock.dart';
 import '../../../../core/widgets/end_sheet.dart';
 import '../../../../core/widgets/video_surface.dart';
@@ -83,7 +84,8 @@ class _BabyPageState extends State<BabyPage> with WidgetsBindingObserver {
     final l10n = AppLocalizations.of(context);
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: Colors.transparent,
+      backgroundColor: AppColors.transparent,
+      barrierColor: AppColors.veil.withValues(alpha: 0.55),
       isScrollControlled: true,
       builder: (sheetContext) {
         return EndSheet(
@@ -122,7 +124,6 @@ class _BabyPageState extends State<BabyPage> with WidgetsBindingObserver {
                 cameraOk: state.cameraOk,
                 preview:
                     state.phase == BabyPhase.waiting ||
-                        state.phase == BabyPhase.qr ||
                         state.phase == BabyPhase.live
                     ? VideoSurface(
                         key: _previewKey,

@@ -4,7 +4,7 @@
   "languageName": "العربية",
   "languageArabic": "العربية",
   "languageEnglish": "English",
-  "roleTitle": "How will you use this phone?",
+  "roleTitle": "Where will this phone be?",
   "parentPhone": "Parent phone",
   "parentPhoneLine": "See and hear your baby",
   "babyPhone": "Baby phone",
@@ -26,11 +26,8 @@
   "sensitivityMedium": "Medium",
   "sensitivityHigh": "High",
   "automaticNightMode": "Automatic night mode",
-  "automaticNightModeBody": "Turns on in a dark room",
   "floatingWindowOnExit": "Floating window on exit",
-  "floatingWindowOnExitBody": "Appears when you switch apps",
   "privacyStatement": "Video and sound stay at home",
-  "privacyHeroLabel": "Two phones linked inside a home",
   "privacyLiveTitle": "Live between the two phones",
   "privacyLiveBody": "Over your home Wi-Fi, encrypted, never out to the internet.",
   "privacyAccountTitle": "No account, no sign-up",
@@ -80,12 +77,13 @@
   "noBabySound": "No sound",
   "videoPaused": "Video paused",
   "flashStrength": "Flash strength",
-  "lastPicture": "Last picture {time} · Check the Wi-Fi",
+  "lastPicture": "Last picture {time}",
   "@lastPicture": {
     "placeholders": {
       "time": { "type": "String" }
     }
   },
+  "checkWifi": "Check the Wi-Fi",
   "checkBabyPhone": "Check the baby phone",
   "endTitle": "End monitoring?",
   "endBody": "Sound and picture will stop on this phone",

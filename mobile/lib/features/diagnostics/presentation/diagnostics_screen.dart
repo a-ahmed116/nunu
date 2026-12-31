@@ -22,7 +22,7 @@ class DiagnosticsScreen extends StatelessWidget {
     return PageOverlay(
       darkGround: true,
       child: Scaffold(
-      backgroundColor: AppColors.groundDark,
+      backgroundColor: AppColors.panel,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsetsDirectional.all(AppSpacing.lg),

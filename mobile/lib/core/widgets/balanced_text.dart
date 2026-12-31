@@ -6,11 +6,13 @@ class BalancedText extends StatelessWidget {
     super.key,
     required this.style,
     this.textAlign = TextAlign.start,
+    this.textDirection,
   });
 
   final String text;
   final TextStyle style;
   final TextAlign textAlign;
+  final TextDirection? textDirection;
 
   @override
   Widget build(BuildContext context) {
@@ -20,12 +22,17 @@ class BalancedText extends StatelessWidget {
         final defaults = DefaultTextStyle.of(context);
         final effective = defaults.style.merge(style);
         if (!maxWidth.isFinite || maxWidth <= 0) {
-          return Text(text, style: effective, textAlign: textAlign);
+          return Text(
+            text,
+            style: effective,
+            textAlign: textAlign,
+            textDirection: textDirection,
+          );
         }
         final painter = TextPainter(
           text: TextSpan(text: text, style: effective),
           textAlign: textAlign,
-          textDirection: Directionality.of(context),
+          textDirection: textDirection ?? Directionality.of(context),
           textScaler: MediaQuery.textScalerOf(context),
           locale: Localizations.localeOf(context),
           textHeightBehavior: defaults.textHeightBehavior,
@@ -57,6 +64,7 @@ class BalancedText extends StatelessWidget {
               text,
               style: effective,
               textAlign: textAlign,
+              textDirection: textDirection,
               textHeightBehavior: defaults.textHeightBehavior,
               textWidthBasis: defaults.textWidthBasis,
             ),

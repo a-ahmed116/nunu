@@ -17,7 +17,7 @@ class NunuSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
+    final palette = AppColors.of(context);
     return Semantics(
       toggled: value,
       label: semanticLabel,
@@ -25,35 +25,33 @@ class NunuSwitch extends StatelessWidget {
       onTap: () => onChanged(!value),
       excludeSemantics: true,
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: () => onChanged(!value),
         child: SizedBox(
-          width: AppSpacing.minTouch,
+          width: 56,
           height: AppSpacing.minTouch,
           child: Center(
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
-              width: 48,
-              height: 30,
-              padding: const EdgeInsets.all(3),
+              width: 56,
+              height: 32,
+              padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
-                color: value
-                    ? AppColors.selected(brightness)
-                    : AppColors.track(brightness),
-                borderRadius: BorderRadius.circular(15),
+                color: value ? palette.switchOn : palette.emptyRoom,
+                borderRadius: BorderRadius.circular(16),
               ),
               child: AnimatedAlign(
                 duration: const Duration(milliseconds: 180),
                 alignment: value
                     ? AlignmentDirectional.centerEnd
                     : AlignmentDirectional.centerStart,
-                child: Container(
-                  width: 24,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    color: value
-                        ? AppColors.onSelected(brightness)
-                        : AppColors.ink(brightness),
-                    shape: BoxShape.circle,
+                child: const SizedBox.square(
+                  dimension: 24,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: AppColors.star,
+                      shape: BoxShape.circle,
+                    ),
                   ),
                 ),
               ),

@@ -54,7 +54,6 @@ class BabyView extends StatelessWidget {
         qr: state.qr,
         onBack: onBack,
         onHide: onHideQr,
-        preview: preview,
       ),
       BabyPhase.live => BabyLiveView(
         state: state,

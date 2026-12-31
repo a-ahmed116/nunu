@@ -7,11 +7,9 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/nunu_icons.dart';
 import '../../../session/domain/torch_state.dart';
 import '../bloc/live_state.dart';
-import '../screens/live_chrome.dart';
 
 const lightSendEvery = Duration(milliseconds: 150);
-const lightBarWidth = 220.0;
-const lightBarInset = 18.0;
+const lightBarWidth = 318.0;
 const lightHold = Duration(seconds: 1);
 
 bool liveLightBarVisible(LiveState state) {
@@ -66,8 +64,7 @@ class _LiveLightBarState extends State<LiveLightBar> {
   }
 
   double _fromDx(double dx, double width, bool rtl) {
-    final inner = width - lightBarInset * 2;
-    final t = ((dx - lightBarInset) / inner).clamp(0.0, 1.0);
+    final t = (dx / width).clamp(0.0, 1.0);
     final along = rtl ? 1 - t : t;
     return 0.05 + along * 0.95;
   }
@@ -112,30 +109,32 @@ class _LiveLightBarState extends State<LiveLightBar> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    final bottom = liveBottomPad(context) + 78 + 12 + liveChromeLift;
     final level = _level.clamp(0.05, 1.0);
     final percent = (level * 100).round();
-    return Positioned(
-      left: 0,
-      right: 0,
-      bottom: bottom,
-      child: Center(
-        child: Semantics(
-          slider: true,
-          label: l10n.flashStrength,
-          value: '$percent%',
-          increasedValue: '${((level + 0.1).clamp(0.05, 1.0) * 100).round()}%',
-          decreasedValue: '${((level - 0.1).clamp(0.05, 1.0) * 100).round()}%',
-          onIncrease: () => widget.onLevel((level + 0.1).clamp(0.05, 1.0)),
-          onDecrease: () => widget.onLevel((level - 0.1).clamp(0.05, 1.0)),
-          child: SizedBox(
-            height: 48,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const LiveLightIcon(dim: true),
-                SizedBox(
-                  width: lightBarWidth,
+    return Semantics(
+      slider: true,
+      label: l10n.flashStrength,
+      value: '$percent%',
+      increasedValue: '${((level + 0.1).clamp(0.05, 1.0) * 100).round()}%',
+      decreasedValue: '${((level - 0.1).clamp(0.05, 1.0) * 100).round()}%',
+      onIncrease: () => widget.onLevel((level + 0.1).clamp(0.05, 1.0)),
+      onDecrease: () => widget.onLevel((level - 0.1).clamp(0.05, 1.0)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Container(
+          width: lightBarWidth,
+          height: 56,
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          decoration: BoxDecoration(
+            color: AppColors.panel,
+            borderRadius: BorderRadius.circular(28),
+          ),
+          child: Row(
+            children: [
+              const NunuIcon(NunuGlyph.flash, size: 22, color: AppColors.amber),
+              const SizedBox(width: 12),
+              Expanded(
+                child: SizedBox(
                   height: 48,
                   child: LayoutBuilder(
                     builder: (context, constraints) {
@@ -167,9 +166,8 @@ class _LiveLightBarState extends State<LiveLightBar> {
                     },
                   ),
                 ),
-                const LiveLightIcon(dim: false),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -186,24 +184,23 @@ class _LightPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final along = ((level - 0.05) / 0.95).clamp(0.0, 1.0);
-    final inner = size.width - lightBarInset * 2;
-    final thumbX = rtl
-        ? lightBarInset + inner * (1 - along)
-        : lightBarInset + inner * along;
-    final track = RRect.fromLTRBR(
-      lightBarInset,
-      size.height / 2 - 3,
-      size.width - lightBarInset,
-      size.height / 2 + 3,
-      const Radius.circular(3),
+    final thumb = size.width * (rtl ? 1 - along : along);
+    final middle = size.height / 2;
+    RRect bar(double from, double to) => RRect.fromLTRBR(
+      from,
+      middle - 5,
+      to,
+      middle + 5,
+      const Radius.circular(5),
     );
+    canvas.drawRRect(bar(0, size.width), Paint()..color = AppColors.sliderTrack);
     canvas.drawRRect(
-      track,
-      Paint()..color = AppColors.cream.withValues(alpha: 0.35),
+      rtl ? bar(thumb, size.width) : bar(0, thumb),
+      Paint()..color = AppColors.amber,
     );
     canvas.drawCircle(
-      Offset(thumbX, size.height / 2),
-      12,
+      Offset(thumb, middle),
+      13,
       Paint()..color = AppColors.cream,
     );
   }
@@ -211,18 +208,4 @@ class _LightPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _LightPainter oldDelegate) =>
       oldDelegate.level != level || oldDelegate.rtl != rtl;
-}
-
-class LiveLightIcon extends StatelessWidget {
-  const LiveLightIcon({super.key, required this.dim});
-
-  final bool dim;
-
-  @override
-  Widget build(BuildContext context) {
-    return Opacity(
-      opacity: dim ? 0.45 : 1,
-      child: const NunuIcon(NunuGlyph.flash, size: 16, color: AppColors.cream),
-    );
-  }
 }

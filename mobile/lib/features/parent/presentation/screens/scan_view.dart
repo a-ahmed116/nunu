@@ -9,9 +9,12 @@ import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/theme/display_text_scale.dart';
 import '../../../../core/widgets/always_dark.dart';
 import '../../../../core/widgets/balanced_text.dart';
+import '../../../../core/widgets/house/design.dart';
+import '../../../../core/widgets/house/hill_panel.dart';
+import '../../../../core/widgets/house/moon_face.dart';
 import '../../../../core/widgets/page_back_button.dart';
-import '../../../../core/widgets/round_icon_button.dart';
 import '../../../../core/widgets/video_surface.dart';
+import '../widgets/scan_frame.dart';
 
 class ScanView extends StatelessWidget {
   const ScanView({
@@ -33,75 +36,60 @@ class ScanView extends StatelessWidget {
         color: AppColors.black,
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final title = invalid ? l10n.scanInvalid : l10n.scanTitle;
-            final titleStyle = AppTextStyles.display(AppColors.inkDark)
-                .copyWith(height: 48 / 30);
-            final titleHeight = _titleHeight(
-              context,
-              title,
-              titleStyle,
-              constraints.maxWidth - 80,
-            );
-            final bottom = math
-                .max(MediaQuery.paddingOf(context).bottom, 16)
-                .toDouble();
-            final backBottom =
-                PageBackButton.topOf(context) + PageBackButton.size;
-            final designSide = math.min(260.0, constraints.maxWidth - 48);
-            final designFrameTop = constraints.maxHeight * 292 / 844;
-            final designTitleTop = constraints.maxHeight * 592 / 844;
-            final fitsDesign =
-                designTitleTop >= designFrameTop + designSide + 16 &&
-                designTitleTop + titleHeight <= constraints.maxHeight - bottom;
-            var side = designSide;
-            var frameTop = designFrameTop;
-            var titleTop = designTitleTop;
-            if (!fitsDesign) {
-              titleTop = constraints.maxHeight - bottom - titleHeight;
-              final areaTop = backBottom + 8;
-              final areaBottom = titleTop - 16;
-              side = math.min(designSide, math.max(0, areaBottom - areaTop));
-              frameTop =
-                  areaTop + math.max(0, (areaBottom - areaTop - side) / 2);
-            }
+            final squeeze = math.min(1.0, constraints.maxHeight / designHeight);
             return Stack(
               fit: StackFit.expand,
               children: [
                 VideoSurface(preview: preview),
-                ExcludeSemantics(
-                  child: CustomPaint(
-                    painter: _ScanFramePainter(
-                      frame: Rect.fromCenter(
-                        center: Offset(
-                          constraints.maxWidth / 2,
-                          frameTop + side / 2,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                          top: designTop(context, 76 * squeeze),
                         ),
-                        width: side,
-                        height: side,
-                      ),
-                    ),
-                  ),
-                ),
-                PageBackButton(onPressed: onBack, style: RoundIconStyle.camera),
-                PositionedDirectional(
-                  start: 40,
-                  end: 40,
-                  top: titleTop,
-                  bottom: bottom,
-                  child: Semantics(
-                    sortKey: const OrdinalSortKey(1),
-                    child: SingleChildScrollView(
-                      child: withDisplayTextScale(
-                        context,
-                        BalancedText(
-                          title,
-                          textAlign: TextAlign.center,
-                          style: titleStyle,
+                        child: ScanFrame(
+                          side: 232 * constraints.maxWidth / designWidth,
                         ),
                       ),
                     ),
-                  ),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: constraints.maxHeight * 0.55,
+                      ),
+                      child: HillPanel(
+                        crest: const MoonFace(radius: 24, mood: MoonMood.awake),
+                        crestSize: 48,
+                        crestLift: 0,
+                        child: Semantics(
+                          sortKey: const OrdinalSortKey(1),
+                          child: SingleChildScrollView(
+                            padding: EdgeInsets.fromLTRB(
+                              45,
+                              26 * squeeze,
+                              45,
+                              87 * squeeze + bottomExtra(context),
+                            ),
+                            child: withDisplayTextScale(
+                              context,
+                              BalancedText(
+                                invalid ? l10n.scanInvalid : l10n.scanTitle,
+                                textAlign: TextAlign.center,
+                                style: AppTextStyles.heading(
+                                  AppColors.cream,
+                                  23,
+                                  height: 1.45,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
+                PageBackButton(onPressed: onBack),
               ],
             );
           },
@@ -109,47 +97,4 @@ class ScanView extends StatelessWidget {
       ),
     );
   }
-}
-
-double _titleHeight(
-  BuildContext context,
-  String title,
-  TextStyle style,
-  double maxWidth,
-) {
-  final painter = TextPainter(
-    text: TextSpan(text: title, style: style),
-    textAlign: TextAlign.center,
-    textDirection: Directionality.of(context),
-    textScaler: displayTextScaler(context),
-  )..layout(maxWidth: maxWidth);
-  return painter.height;
-}
-
-class _ScanFramePainter extends CustomPainter {
-  const _ScanFramePainter({required this.frame});
-
-  final Rect frame;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final hole = RRect.fromRectAndRadius(frame, const Radius.circular(36));
-    final dim = Path()
-      ..fillType = PathFillType.evenOdd
-      ..addRect(Offset.zero & size)
-      ..addRRect(hole);
-    canvas.drawPath(dim, Paint()..color = AppColors.cameraFill);
-    canvas.drawRRect(
-      hole,
-      Paint()
-        ..color = AppColors.mintDark
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 4
-        ..strokeCap = StrokeCap.round,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _ScanFramePainter oldDelegate) =>
-      oldDelegate.frame != frame;
 }

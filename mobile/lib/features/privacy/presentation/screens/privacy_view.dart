@@ -1,180 +1,122 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:nunu/core/l10n/generated/app_localizations.dart';
 
+import '../../../../core/l10n/generated/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/theme/display_text_scale.dart';
+import '../../../../core/theme/large_text.dart';
 import '../../../../core/widgets/balanced_text.dart';
+import '../../../../core/widgets/house/design.dart';
+import '../../../../core/widgets/house/ground_below.dart';
+import '../../../../core/widgets/house/house_backdrop.dart';
+import '../../../../core/widgets/house/house_scene.dart';
 import '../../../../core/widgets/nunu_card.dart';
 import '../../../../core/widgets/nunu_icons.dart';
 import '../../../../core/widgets/screen_bar.dart';
-import '../widgets/privacy_house.dart';
+import '../widgets/privacy_point.dart';
 
 class PrivacyView extends StatelessWidget {
   const PrivacyView({super.key, required this.onBack});
 
   final VoidCallback onBack;
 
+  static const double _sceneHeight = 414;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final brightness = Theme.of(context).brightness;
-    final ink = AppColors.ink(brightness);
-    final secondary = AppColors.secondary(brightness);
-
+    final palette = AppColors.of(context);
+    final bar = Padding(
+      padding: EdgeInsets.fromLTRB(24, designTop(context, 56), 24, 0),
+      child: ScreenBar(backLabel: l10n.back, title: l10n.privacy, onBack: onBack),
+    );
+    final points = [
+      (NunuGlyph.phone, l10n.privacyLiveTitle, l10n.privacyLiveBody),
+      (NunuGlyph.person, l10n.privacyAccountTitle, l10n.privacyAccountBody),
+      (NunuGlyph.bin, l10n.privacyServerTitle, l10n.privacyServerBody),
+      (NunuGlyph.eye, l10n.privacyWatchTitle, l10n.privacyWatchBody),
+    ];
     return Material(
-      color: AppColors.ground(brightness),
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(height: MediaQuery.paddingOf(context).top + 5),
-            Padding(
-              padding: const EdgeInsetsDirectional.symmetric(
-                horizontal: AppSpacing.xl,
-              ),
-              child: ScreenBar(
-                backLabel: l10n.back,
-                title: l10n.privacy,
-                onBack: onBack,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Padding(
-              padding: const EdgeInsetsDirectional.symmetric(
-                horizontal: AppSpacing.xl,
-              ),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 272),
-                child: NunuCard(
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 24, bottom: 16),
-                    child: Column(
-                      children: [
-                        const PrivacyHouse(),
-                        const SizedBox(height: 16),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.xl,
+      color: palette.sky,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final scale = math.min(1.0, constraints.maxWidth / designWidth);
+          final large = context.largeText;
+          return SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: GroundBelow(
+                top: large ? 0 : designTop(context, _sceneHeight * scale),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (large)
+                      ColoredBox(color: palette.sky, child: bar)
+                    else
+                      Stack(
+                        children: [
+                          HouseBackdrop(
+                            scale: scale,
+                            height: _sceneHeight,
+                            hillsTop: 380,
+                            origin: const Offset(108, 28),
+                            houseScale: 0.475,
+                            link: HouseLink.ok,
                           ),
-                          child: withDisplayTextScale(
-                            context,
-                            BalancedText(
-                              l10n.privacyStatement,
-                              textAlign: TextAlign.center,
-                              style: AppTextStyles.statement(ink),
-                            ),
+                          bar,
+                        ],
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: withDisplayTextScale(
+                        context,
+                        BalancedText(
+                          l10n.privacyStatement,
+                          textAlign: TextAlign.center,
+                          style: AppTextStyles.heading(
+                            palette.onGround,
+                            22,
+                            height: 1.5,
                           ),
                         ),
-                      ],
+                      ),
                     ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Padding(
-              padding: const EdgeInsetsDirectional.symmetric(
-                horizontal: AppSpacing.xl,
-              ),
-              child: NunuCard(
-                padding: const EdgeInsetsDirectional.symmetric(
-                  horizontal: 18,
-                  vertical: 4,
-                ),
-                child: Column(
-                  children: [
-                    _PrivacyInfoRow(
-                      icon: NunuGlyph.phones,
-                      title: l10n.privacyLiveTitle,
-                      body: l10n.privacyLiveBody,
-                      secondary: secondary,
-                      ink: ink,
-                    ),
-                    const CardDivider(inset: 0),
-                    const SizedBox(height: 1),
-                    _PrivacyInfoRow(
-                      icon: NunuGlyph.person,
-                      title: l10n.privacyAccountTitle,
-                      body: l10n.privacyAccountBody,
-                      secondary: secondary,
-                      ink: ink,
-                    ),
-                    const CardDivider(inset: 0),
-                    const SizedBox(height: 1),
-                    _PrivacyInfoRow(
-                      icon: NunuGlyph.bin,
-                      title: l10n.privacyServerTitle,
-                      body: l10n.privacyServerBody,
-                      secondary: secondary,
-                      ink: ink,
-                    ),
-                    const CardDivider(inset: 0),
-                    const SizedBox(height: 1),
-                    _PrivacyInfoRow(
-                      icon: NunuGlyph.eye,
-                      title: l10n.privacyWatchTitle,
-                      body: l10n.privacyWatchBody,
-                      secondary: secondary,
-                      ink: ink,
+                    const SizedBox(height: 13),
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        24,
+                        0,
+                        24,
+                        24 + bottomExtra(context),
+                      ),
+                      child: NunuCard(
+                        radius: 28,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 18,
+                        ),
+                        child: Column(
+                          children: [
+                            for (var i = 0; i < points.length; i++) ...[
+                              if (i > 0) const SizedBox(height: 13),
+                              PrivacyPoint(
+                                icon: points[i].$1,
+                                title: points[i].$2,
+                                body: points[i].$3,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
                     ),
                   ],
                 ),
               ),
             ),
-            SizedBox(
-              height: math.max(MediaQuery.paddingOf(context).bottom, 16),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _PrivacyInfoRow extends StatelessWidget {
-  const _PrivacyInfoRow({
-    required this.icon,
-    required this.title,
-    required this.body,
-    required this.secondary,
-    required this.ink,
-  });
-
-  final NunuGlyph icon;
-  final String title;
-  final String body;
-  final Color secondary;
-  final Color ink;
-
-  @override
-  Widget build(BuildContext context) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 48),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 3),
-              child: NunuIcon(icon, size: 22, color: secondary),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  BalancedText(title, style: AppTextStyles.bodyStrong(ink)),
-                  BalancedText(body, style: AppTextStyles.rowLine(secondary)),
-                ],
-              ),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }

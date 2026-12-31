@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
-import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
 import '../theme/display_text_scale.dart';
 import '../theme/large_text.dart';
@@ -24,14 +23,12 @@ class ScreenBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = AppColors.ink(Theme.of(context).brightness);
     final back = RoundIconButton(
       glyph: Directionality.of(context) == TextDirection.rtl
           ? NunuGlyph.arrowRight
           : NunuGlyph.arrowLeft,
       semanticLabel: backLabel,
       onPressed: onBack,
-      style: RoundIconStyle.card,
     );
     final titleText = withDisplayTextScale(
       context,
@@ -39,7 +36,11 @@ class ScreenBar extends StatelessWidget {
         onLongPress: onTitleLongPress,
         child: Text(
           title,
-          style: AppTextStyles.title(ink).copyWith(height: 48 / 28),
+          style: AppTextStyles.heading(
+            AppColors.of(context).ink,
+            26,
+            height: 1.5,
+          ),
         ),
       ),
     );
@@ -53,15 +54,12 @@ class ScreenBar extends StatelessWidget {
         ],
       );
     }
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: AppSpacing.minTouch),
-      child: Row(
-        children: [
-          back,
-          const SizedBox(width: AppSpacing.lg),
-          Expanded(child: titleText),
-        ],
-      ),
+    return Row(
+      children: [
+        back,
+        const SizedBox(width: 12),
+        Expanded(child: titleText),
+      ],
     );
   }
 }
