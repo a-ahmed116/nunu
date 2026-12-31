@@ -117,7 +117,7 @@ void main() {
             find.text('Connect').evaluate().isNotEmpty ||
             find.text('اتصال').evaluate().isNotEmpty ||
             find.text('Ready on the same network').evaluate().isNotEmpty ||
-            find.text('جاهز على الشبكة نفسها').evaluate().isNotEmpty,
+            find.text('جاهز على نفس الشبكة').evaluate().isNotEmpty,
         const Duration(seconds: 30),
         label: () => 'baby phone not listed',
       );
