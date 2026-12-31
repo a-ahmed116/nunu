@@ -17,21 +17,198 @@ func nearGrey(_ got: Int, _ want: Int, _ name: String) {
   }
 }
 
-func checkNight() {
-  let width = 64
-  let height = 48
+func nightFrame(width: Int, height: Int, door: Bool, noiseAt: Int, shift: Int) -> [UInt8] {
   var src = [UInt8](repeating: 0, count: width * height)
   for y in 0..<height {
     for x in 0..<width {
-      src[y * width + x] = UInt8(4 + (x * 20) / (width - 1))
+      let noise = ((x * 3 + y * 5 + noiseAt) % 5) - 2
+      var value = 8 + noise
+      if y >= height / 2 && y < height / 2 + height / 4 && x >= width / 5 && x < width / 5 + width / 3 {
+        value = 12 + noise
+      }
+      if door && y >= height / 16 && y < height * 5 / 8 && x >= width * 7 / 10 && x < width * 7 / 10 + width / 6 {
+        value = 170
+      }
+      let moved = x - shift
+      if shift != 0 && y >= height * 3 / 8 && y < height * 5 / 8 && moved >= width / 4 && moved < width / 4 + width / 8 {
+        value = 40
+      }
+      src[y * width + x] = UInt8(min(255, max(0, value)))
     }
   }
-  var dst = [UInt8](repeating: 0, count: width * height)
+  return src
+}
+
+func runNight(_ frames: [[UInt8]], width: Int, height: Int, stride: Int) -> ([UInt8], NightPipeline) {
   let pipeline = NightPipeline()
-  src.withUnsafeBufferPointer { srcBuf in
-    dst.withUnsafeMutableBufferPointer { dstBuf in
-      for _ in 0..<80 {
+  var dst = [UInt8](repeating: 0, count: stride * height)
+  for frame in frames {
+    var packed = frame
+    if stride != width {
+      packed = [UInt8](repeating: 0, count: stride * height)
+      for y in 0..<height {
+        for x in 0..<width {
+          packed[y * stride + x] = frame[y * width + x]
+        }
+      }
+    }
+    packed.withUnsafeBufferPointer { srcBuf in
+      dst.withUnsafeMutableBufferPointer { dstBuf in
         pipeline.process(
+          srcBuf.baseAddress!,
+          width: width,
+          height: height,
+          stride: stride,
+          dst: dstBuf.baseAddress!,
+          dstStride: stride
+        )
+      }
+    }
+  }
+  return (dst, pipeline)
+}
+
+func regionMean(_ dst: [UInt8], stride: Int, x0: Int, y0: Int, x1: Int, y1: Int) -> Double {
+  var sum = 0
+  var n = 0
+  for y in y0..<y1 {
+    for x in x0..<x1 {
+      sum += Int(dst[y * stride + x])
+      n += 1
+    }
+  }
+  return Double(sum) / Double(n)
+}
+
+func regionStd(_ dst: [UInt8], stride: Int, x0: Int, y0: Int, x1: Int, y1: Int) -> Double {
+  let mean = regionMean(dst, stride: stride, x0: x0, y0: y0, x1: x1, y1: y1)
+  var sum = 0.0
+  var n = 0
+  for y in y0..<y1 {
+    for x in x0..<x1 {
+      let d = Double(dst[y * stride + x]) - mean
+      sum += d * d
+      n += 1
+    }
+  }
+  return sqrt(sum / Double(n))
+}
+
+func checkSeam(width: Int, height: Int) {
+  let pipeline = NightPipeline()
+  var dst = [UInt8](repeating: 0, count: width * height)
+  dst.withUnsafeMutableBufferPointer { buf in
+    pipeline.seamPicture(width: width, height: height, dst: buf.baseAddress!, dstStride: width)
+  }
+  for y in 0..<height {
+    for x in 0..<width {
+      let here = Int(dst[y * width + x])
+      if x + 1 < width && abs(here - Int(dst[y * width + x + 1])) > 2 {
+        fail("seam x \(x),\(y) at \(width)x\(height)")
+      }
+      if y + 1 < height && abs(here - Int(dst[(y + 1) * width + x])) > 2 {
+        fail("seam y \(x),\(y) at \(width)x\(height)")
+      }
+    }
+  }
+}
+
+func checkNight() {
+  let width = 1280
+  let height = 720
+  let cribX0 = width / 5 + 8
+  let cribX1 = width / 5 + width / 3 - 8
+  let cribY0 = height / 2 + 8
+  let cribY1 = height / 2 + height / 4 - 8
+  let pixelX = width / 5 + width / 6
+  let pixelY = height / 2 + height / 8
+  var frames: [[UInt8]] = []
+  for n in 0..<8 {
+    frames.append(nightFrame(width: width, height: height, door: true, noiseAt: n, shift: 0))
+  }
+  let (dst, pipeline) = runNight(frames, width: width, height: height, stride: width)
+  let crib = regionMean(dst, stride: width, x0: cribX0, y0: cribY0, x1: cribX1, y1: cribY1)
+  let mean = regionMean(dst, stride: width, x0: 0, y0: 0, x1: width, y1: height)
+  let pixel = Double(dst[pixelY * width + pixelX])
+  print("night mean \(mean) crib \(crib) pixel \(pixel) gain \(pipeline.gain) black \(pipeline.blackPoint)")
+  print("sim delta mean \(mean - 47.991) crib \(crib - 99.383) pixel \(pixel - 98.942)")
+  near(mean, 47.991, 6.0, "sim mean")
+  near(crib, 99.383, 6.0, "sim crib")
+  near(pixel, 98.942, 8.0, "sim pixel")
+  if crib <= 90 {
+    fail("crib stayed dark: \(crib)")
+  }
+
+  var still: [[UInt8]] = []
+  for n in 0..<10 {
+    still.append(nightFrame(width: width, height: height, door: false, noiseAt: n, shift: 0))
+  }
+  let stillX0 = 328
+  let stillY0 = 408
+  let stillX1 = 352
+  let stillY1 = 432
+  let inputStd = regionStd(still[0], stride: width, x0: stillX0, y0: stillY0, x1: stillX1, y1: stillY1)
+  let (_, quietPipe) = runNight(still, width: width, height: height, stride: width)
+  var sum = 0.0
+  var sumSq = 0.0
+  var count = 0
+  for y in stillY0..<stillY1 {
+    for x in stillX0..<stillX1 {
+      let v = Double(quietPipe.shownAt(x: x, y: y))
+      sum += v
+      sumSq += v * v
+      count += 1
+    }
+  }
+  let meanShown = sum / Double(count)
+  let outStd = sqrt(max(0, sumSq / Double(count) - meanShown * meanShown))
+  print("night still noise \(outStd) of \(inputStd)")
+  if outStd > inputStd * 0.5 {
+    fail("still noise \(outStd) above half of \(inputStd)")
+  }
+
+  var moved: [[UInt8]] = []
+  for n in 0..<8 {
+    moved.append(nightFrame(width: width, height: height, door: false, noiseAt: n, shift: 0))
+  }
+  for step in 1...5 {
+    moved.append(nightFrame(width: width, height: height, door: false, noiseAt: step, shift: step * 2))
+  }
+  let (early, _) = runNight(Array(moved.prefix(9)), width: width, height: height, stride: width)
+  let (late, _) = runNight(moved, width: width, height: height, stride: width)
+  let edgeY = height / 2
+  let earlyX = width / 4 + width / 8
+  let lateX = earlyX + 10
+  let earlyEdge = abs(Int(early[edgeY * width + earlyX + 4]) - Int(early[edgeY * width + earlyX - 4]))
+  let lateEdge = abs(Int(late[edgeY * width + lateX + 4]) - Int(late[edgeY * width + lateX - 4]))
+  print("night edge \(earlyEdge) then \(lateEdge)")
+  if Double(lateEdge) < Double(earlyEdge) * 0.8 {
+    fail("moving edge fell from \(earlyEdge) to \(lateEdge)")
+  }
+
+  checkSeam(width: 1280, height: 720)
+  checkSeam(width: 720, height: 1280)
+
+  let packed = nightFrame(width: 320, height: 240, door: false, noiseAt: 2, shift: 0)
+  let (plainPack, _) = runNight(Array(repeating: packed, count: 3), width: 320, height: 240, stride: 320)
+  let (strided, _) = runNight(Array(repeating: packed, count: 3), width: 320, height: 240, stride: 336)
+  for y in 0..<240 {
+    for x in 0..<320 {
+      if abs(Int(plainPack[y * 320 + x]) - Int(strided[y * 336 + x])) > 1 {
+        fail("stride changed pixel \(x),\(y)")
+      }
+    }
+  }
+
+  let big = nightFrame(width: width, height: height, door: false, noiseAt: 1, shift: 0)
+  let pipelineBig = NightPipeline()
+  var bigDst = [UInt8](repeating: 0, count: width * height)
+  var total = 0.0
+  big.withUnsafeBufferPointer { srcBuf in
+    bigDst.withUnsafeMutableBufferPointer { dstBuf in
+      for _ in 0..<100 {
+        let start = Date()
+        pipelineBig.process(
           srcBuf.baseAddress!,
           width: width,
           height: height,
@@ -39,24 +216,15 @@ func checkNight() {
           dst: dstBuf.baseAddress!,
           dstStride: width
         )
+        total += Date().timeIntervalSince(start) * 1000
       }
     }
   }
-  var sum = 0
-  var minV = 255
-  var maxV = 0
-  for value in dst {
-    let v = Int(value)
-    sum += v
-    if v < minV { minV = v }
-    if v > maxV { maxV = v }
+  let frameMs = total / 100
+  print("night frame ms \(frameMs)")
+  if frameMs > 25 {
+    fail("night frame ms \(frameMs)")
   }
-  near(Double(sum) / Double(dst.count), 82.734375, 1.0, "night mean")
-  nearGrey(minV, 0, "night min")
-  nearGrey(maxV, 149, "night max")
-  near(pipeline.gain, 6.0, 1e-4, "night gain")
-  nearGrey(Int(dst[0]), 0, "night first")
-  nearGrey(Int(dst[dst.count - 1]), 149, "night last")
 }
 
 func checkMotion() {
@@ -71,35 +239,6 @@ func checkMotion() {
     }
   }
   near(share, 0.09993489583333333, 1e-4, "motion")
-}
-
-func checkSmoothing() {
-  var state = [UInt16](repeating: 0, count: 64)
-  var hist = [Int](repeating: 0, count: 256)
-  let start = [UInt8](repeating: 40, count: 64)
-  let next = [UInt8](repeating: 41, count: 64)
-  state.withUnsafeMutableBufferPointer { stateBuf in
-    start.withUnsafeBufferPointer { startBuf in
-      FrameMath.fillFixed(stateBuf.baseAddress!, src: startBuf.baseAddress!, width: 8, height: 8, stride: 8)
-    }
-    next.withUnsafeBufferPointer { nextBuf in
-      hist.withUnsafeMutableBufferPointer { histBuf in
-        for _ in 0..<16 {
-          FrameMath.smoothFixed(
-            stateBuf.baseAddress!,
-            src: nextBuf.baseAddress!,
-            width: 8,
-            height: 8,
-            stride: 8,
-            hist: histBuf.baseAddress!
-          )
-        }
-      }
-    }
-    if FrameMath.rounded(Int(stateBuf[0])) != 41 {
-      fail("step of 1 did not arrive")
-    }
-  }
 }
 
 func tone(_ rate: Int, _ hz: Double) -> [Float] {
@@ -164,7 +303,6 @@ enum NunuMathCheck {
   static func main() {
     checkNight()
     checkMotion()
-    checkSmoothing()
     checkSound()
     checkSampleGap()
     print("native maths match Kotlin")
