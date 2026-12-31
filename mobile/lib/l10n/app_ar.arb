@@ -33,7 +33,7 @@
   "privacyAccountTitle": "لا حساب ولا تسجيل",
   "privacyAccountBody": "بلا إعلانات ولا تتبّع.",
   "privacyServerTitle": "لا خادم ولا تخزين",
-  "privacyServerBody": "يجد الهاتفان بعضهما على شبكتك مباشرة، ولا يُسجَّل أي شيء.",
+  "privacyServerBody": "يجد الهاتفان بعضهما على شبكتك، ولا يُسجَّل أي شيء.",
   "privacyWatchTitle": "من يستطيع المشاهدة",
   "privacyWatchBody": "أي هاتف على شبكة Wi-Fi نفسها يتصل دون إذن. استخدم شبكة تثق بها.",
   "searchingTitle": "نبحث عن هاتف الطفل",
