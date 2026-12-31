@@ -10,9 +10,14 @@ import 'package:nunu/core/time/clock.dart';
 import 'package:nunu/core/widgets/video_surface.dart';
 import 'package:nunu/features/baby/data/baby_session_repository_impl.dart';
 import 'package:nunu/features/baby/data/webrtc_baby_capture.dart';
+import 'package:nunu/features/baby/domain/baby_session_repository.dart';
 import 'package:nunu/features/baby/domain/cry_judge.dart';
+import 'package:nunu/features/baby/presentation/screens/baby_live_view.dart';
+import 'package:nunu/features/baby/presentation/screens/baby_waiting_view.dart';
+import 'package:nunu/features/parent/data/parent_alerts.dart';
 import 'package:nunu/features/parent/data/parent_session_repository_impl.dart';
 import 'package:nunu/features/parent/domain/parent_session_repository.dart';
+import 'package:nunu/features/parent/presentation/widgets/live_light_bar.dart';
 import 'package:nunu/features/parent/presentation/bloc/live_bloc.dart';
 import 'package:nunu/features/parent/presentation/screens/live_page.dart';
 import 'package:nunu/features/parent/presentation/screens/live_view.dart';
@@ -89,7 +94,14 @@ void main() {
 
       await baby.start();
       expect(baby.snapshot.port, greaterThan(0));
-      _step('baby started port=${baby.snapshot.port}');
+      await waitUntil(
+        tester,
+        () => baby.previewStream != null && baby.snapshot.cameraOk,
+        const Duration(seconds: 15),
+        label: () =>
+            'baby camera missing before a parent preview=${baby.previewStream != null} cameraOk=${baby.snapshot.cameraOk}',
+      );
+      _step('baby started port=${baby.snapshot.port} camera before parent');
 
       await _tapLabel(tester, 'Parent phone', 'هاتف الوالدين');
       await waitUntil(
@@ -103,9 +115,9 @@ void main() {
         label: () => 'baby phone not listed',
       );
       if (find.text('Connect').evaluate().isNotEmpty) {
-        await tester.tap(find.text('Connect'));
+        await tester.tap(find.text('Connect').first);
       } else if (find.text('اتصال').evaluate().isNotEmpty) {
-        await tester.tap(find.text('اتصال'));
+        await tester.tap(find.text('اتصال').first);
       } else {
         await getIt<ParentSessionRepository>().connect(
           NearbyPhone(
@@ -227,8 +239,63 @@ void main() {
           const Duration(seconds: 5),
           label: () => 'flash did not toggle',
         );
-        _step('flash toggled');
+        if (parent.snapshot.torch != TorchState.on) {
+          await _tapSemantics(tester, 'Flashlight', 'الفلاش');
+          await waitUntil(
+            tester,
+            () => parent.snapshot.torch == TorchState.on,
+            const Duration(seconds: 5),
+            label: () => 'flash did not turn on torch=${parent.snapshot.torch}',
+          );
+        }
+        await waitUntil(
+          tester,
+          () => find.byType(LiveLightBar).evaluate().isNotEmpty,
+          const Duration(seconds: 5),
+          label: () => 'flash level bar missing',
+        );
+        final levelWas = parent.snapshot.torchLevel;
+        final bar = tester.getRect(find.byType(LiveLightBar));
+        await tester.tapAt(Offset(bar.center.dx + 70, bar.center.dy));
+        await tester.pump();
+        await waitUntil(
+          tester,
+          () =>
+              parent.snapshot.torchLevel != null &&
+              parent.snapshot.torchLevel != levelWas,
+          const Duration(seconds: 8),
+          label: () =>
+              'flash level did not change from $levelWas to ${parent.snapshot.torchLevel}',
+        );
+        _step(
+          'flash on and level ${parent.snapshot.torchLevel} from $levelWas',
+        );
       }
+      alarms.check();
+
+      baby.setInFront(false);
+      await waitUntil(
+        tester,
+        () =>
+            parent.snapshot.videoPaused &&
+            (find.text('Video paused').evaluate().isNotEmpty ||
+                find.text('الصورة متوقفة مؤقتًا').evaluate().isNotEmpty),
+        const Duration(seconds: 8),
+        label: () =>
+            'video pause missing paused=${parent.snapshot.videoPaused}',
+      );
+      _step('video paused in background');
+      baby.setInFront(true);
+      await waitUntil(
+        tester,
+        () =>
+            !parent.snapshot.videoPaused &&
+            find.text('Video paused').evaluate().isEmpty &&
+            find.text('الصورة متوقفة مؤقتًا').evaluate().isEmpty,
+        const Duration(seconds: 8),
+        label: () => 'video stayed paused after return',
+      );
+      _step('video resumed');
       alarms.check();
 
       final nightWas = parent.snapshot.nightOn;
@@ -409,6 +476,124 @@ void main() {
     },
     timeout: const Timeout(Duration(minutes: 3)),
   );
+
+  testWidgets(
+    'baby live back asks to end',
+    (tester) async {
+      await Permission.camera.request();
+      await Permission.microphone.request();
+      await Permission.notification.request();
+
+      if (getIt.isRegistered<Clock>()) {
+        await getIt.reset();
+      }
+      await configureDependencies();
+      await tester.pumpWidget(const NunuApp());
+      await tester.pump();
+
+      await _tapLabel(tester, 'Baby phone', 'هاتف الطفل');
+      await waitUntil(
+        tester,
+        () => find.byType(BabyWaitingView).evaluate().isNotEmpty,
+        const Duration(seconds: 20),
+        label: () => 'baby waiting page missing',
+      );
+      final baby = getIt<BabySessionRepository>();
+      await waitUntil(
+        tester,
+        () =>
+            baby.previewStream != null &&
+            baby.snapshot.cameraOk &&
+            find.byType(VideoSurface).evaluate().isNotEmpty,
+        const Duration(seconds: 15),
+        label: () =>
+            'baby camera missing on the waiting page preview=${baby.previewStream != null} cameraOk=${baby.snapshot.cameraOk}',
+      );
+      _step('baby waiting camera before parent');
+
+      final addresses = await localLanAddresses();
+      expect(addresses, isNotEmpty, reason: 'no private address: $addresses');
+      final parent = ParentSessionRepositoryImpl(
+        clock: getIt<Clock>(),
+        native: MethodChannelNunuNative(),
+        discovery: DiscoveryRepositoryImpl(),
+        mediaFactory: ({localStream}) =>
+            WebrtcPeerMedia(clock: getIt<Clock>()),
+        alerts: _NoAlerts(),
+      );
+      addTearDown(parent.end);
+      await parent.startFind();
+      await parent.connect(
+        NearbyPhone(
+          id: baby.snapshot.babyId,
+          name: 'baby',
+          busy: false,
+          addresses: addresses,
+          port: baby.snapshot.port,
+        ),
+      );
+      await waitUntil(
+        tester,
+        () =>
+            parent.snapshot.phase == ParentPhase.live &&
+            find.byType(BabyLiveView).evaluate().isNotEmpty,
+        const Duration(seconds: 90),
+        label: () =>
+            'baby not live phase=${parent.snapshot.phase} watching=${baby.snapshot.watching}',
+      );
+      _step('baby live');
+
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await waitUntil(
+        tester,
+        () =>
+            find.byType(EndSheet).evaluate().isNotEmpty &&
+            (find.text('Parents will no longer see or hear the baby').evaluate().isNotEmpty ||
+                find
+                    .text('لن يرى الوالدان الطفل أو يسمعاه')
+                    .evaluate()
+                    .isNotEmpty),
+        const Duration(seconds: 5),
+        label: () => 'baby back did not ask to end',
+      );
+      _step('baby back asks to end');
+
+      await tester.pump(const Duration(milliseconds: 400));
+      final keep = find.text('Keep watching').evaluate().isNotEmpty
+          ? find.text('Keep watching')
+          : find.text('متابعة المراقبة');
+      await tester.ensureVisible(keep);
+      await tester.pump();
+      await _tapLabel(tester, 'Keep watching', 'متابعة المراقبة');
+      await waitUntil(
+        tester,
+        () => find.byType(EndSheet).evaluate().isEmpty,
+        const Duration(seconds: 5),
+        label: () => 'baby end question stayed after keep',
+      );
+      expect(find.byType(BabyLiveView), findsOneWidget);
+      _step('baby kept watching');
+
+      await parent.end();
+      await waitUntil(
+        tester,
+        () => find.byType(BabyWaitingView).evaluate().isNotEmpty,
+        const Duration(seconds: 15),
+        label: () => 'baby did not return to waiting',
+      );
+      await baby.end();
+    },
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
+}
+
+class _NoAlerts implements ParentAlerts {
+  @override
+  Future<void> prepare() async {}
+
+  @override
+  Future<void> notify(ParentAlertKind kind, String body) async {}
 }
 
 void _step(String text) {
