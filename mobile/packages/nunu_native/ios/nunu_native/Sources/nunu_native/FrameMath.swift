@@ -354,6 +354,11 @@ final class NightPipeline {
     }
   }
 
+  func shownAt(x: Int, y: Int) -> Int {
+    guard let shown, width > 0 else { return 0 }
+    return FrameMath.roundedState(Int(shown[y * width + x]))
+  }
+
   func shownGainAt(x: Int, y: Int) -> Double {
     if width <= 0 || height <= 0 { return gain }
     let tileW = max(1, width / tilesX)
