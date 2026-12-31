@@ -6,6 +6,9 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:nunu/app.dart';
 import 'package:nunu/core/di/injection.dart';
+import 'package:nunu/features/role/presentation/screens/role_view.dart';
+import 'package:nunu/features/settings/domain/app_settings.dart';
+import 'package:nunu/features/settings/presentation/bloc/settings_cubit.dart';
 import 'package:nunu/features/session/data/lan_discovery.dart';
 import 'package:nunu/features/session/data/session_client.dart';
 import 'package:nunu/features/session/data/session_server.dart';
@@ -23,6 +26,38 @@ void main() {
       await tester.pumpWidget(const NunuApp());
       await tester.pump();
       expect(find.byType(NunuApp), findsOneWidget);
+      await _waitUntil(
+        tester,
+        () =>
+            find.text('Where will this phone be?').evaluate().isNotEmpty ||
+            find.text('أين سيكون هذا الهاتف؟').evaluate().isNotEmpty,
+        const Duration(seconds: 8),
+        label: () => 'choose-phone screen did not appear',
+      );
+      expect(find.byType(RoleView), findsOneWidget);
+      if (find.text('Where will this phone be?').evaluate().isNotEmpty) {
+        expect(find.text('Nunu'), findsOneWidget);
+        expect(find.text('Baby phone'), findsOneWidget);
+        expect(find.text('Put it by the cot'), findsOneWidget);
+        expect(find.text('Parent phone'), findsOneWidget);
+        expect(find.text('See and hear your baby'), findsOneWidget);
+        await tester.tap(find.text('العربية'));
+        await tester.pump();
+        await _waitUntil(
+          tester,
+          () => find.text('أين سيكون هذا الهاتف؟').evaluate().isNotEmpty,
+          const Duration(seconds: 5),
+          label: () => 'Arabic choose-phone screen did not appear',
+        );
+      }
+      expect(find.text('نونو'), findsOneWidget);
+      expect(find.text('أين سيكون هذا الهاتف؟'), findsOneWidget);
+      expect(find.text('هاتف الطفل'), findsOneWidget);
+      expect(find.text('ضعه بجانب السرير'), findsOneWidget);
+      expect(find.text('هاتف الوالدين'), findsOneWidget);
+      expect(find.text('شاهد واسمع طفلك'), findsOneWidget);
+      await getIt<SettingsCubit>().setLanguage(LanguageChoice.system);
+      await tester.pump();
 
       final native = getIt<NunuNative>();
       await native.isPipSupported();
