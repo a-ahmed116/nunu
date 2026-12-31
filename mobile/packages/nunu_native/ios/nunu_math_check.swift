@@ -148,19 +148,23 @@ func checkNight() {
   let stillX1 = 352
   let stillY1 = 432
   let inputStd = regionStd(still[0], stride: width, x0: stillX0, y0: stillY0, x1: stillX1, y1: stillY1)
-  let (quiet, quietPipe) = runNight(still, width: width, height: height, stride: width)
-  let outStd = regionStd(quiet, stride: width, x0: stillX0, y0: stillY0, x1: stillX1, y1: stillY1)
-  let inMean = regionMean(still[0], stride: width, x0: stillX0, y0: stillY0, x1: stillX1, y1: stillY1)
-  let outMean = regionMean(quiet, stride: width, x0: stillX0, y0: stillY0, x1: stillX1, y1: stillY1)
-  let scaled = inputStd * outMean / max(inMean, 1)
-  print("night still noise \(outStd) of \(scaled)")
-  var shownRow = ""
-  for x in stillX0..<(stillX0 + 8) {
-    shownRow += " \(quietPipe.shownAt(x: x, y: stillY0))"
+  let (_, quietPipe) = runNight(still, width: width, height: height, stride: width)
+  var sum = 0.0
+  var sumSq = 0.0
+  var count = 0
+  for y in stillY0..<stillY1 {
+    for x in stillX0..<stillX1 {
+      let v = Double(quietPipe.shownAt(x: x, y: y))
+      sum += v
+      sumSq += v * v
+      count += 1
+    }
   }
-  print("night still shown\(shownRow)")
-  if outStd > scaled * 0.5 {
-    fail("still noise \(outStd) above half of \(scaled)")
+  let meanShown = sum / Double(count)
+  let outStd = sqrt(max(0, sumSq / Double(count) - meanShown * meanShown))
+  print("night still noise \(outStd) of \(inputStd)")
+  if outStd > inputStd * 0.5 {
+    fail("still noise \(outStd) above half of \(inputStd)")
   }
 
   var moved: [[UInt8]] = []
