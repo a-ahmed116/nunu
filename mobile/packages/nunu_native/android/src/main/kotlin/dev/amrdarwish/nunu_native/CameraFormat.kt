@@ -6,8 +6,14 @@ import org.webrtc.VideoCapturer
 object CameraFormat {
     private const val DAY_FPS = 24
 
+    @Volatile var lastFailure: String? = null
+        private set
+
     fun setNight(enabled: Boolean): Boolean {
-        return setFps(if (enabled) AnalysisNumbers.NIGHT_FPS else DAY_FPS)
+        lastFailure = null
+        val ok = setFps(if (enabled) AnalysisNumbers.NIGHT_FPS else DAY_FPS)
+        if (!ok && lastFailure == null) lastFailure = "format"
+        return ok
     }
 
     fun currentFps(): Int? {
@@ -21,16 +27,25 @@ object CameraFormat {
 
     private fun setFps(fps: Int): Boolean {
         return try {
-            val info = cameraInfo() ?: return false
-            val current = (field(info, "fps") as? Number)?.toInt() ?: return false
+            val info = cameraInfo()
+            if (info == null) {
+                lastFailure = "no device"
+                return false
+            }
+            val current = (field(info, "fps") as? Number)?.toInt()
+            val capturer = field(info, "capturer") as? VideoCapturer
+            val width = (field(info, "width") as? Number)?.toInt()
+            val height = (field(info, "height") as? Number)?.toInt()
+            if (current == null || capturer == null || width == null || height == null) {
+                lastFailure = "format"
+                return false
+            }
             if (current == fps) return true
-            val capturer = field(info, "capturer") as? VideoCapturer ?: return false
-            val width = (field(info, "width") as? Number)?.toInt() ?: return false
-            val height = (field(info, "height") as? Number)?.toInt() ?: return false
             capturer.changeCaptureFormat(width, height, fps)
             info.javaClass.getField("fps").setInt(info, fps)
             true
         } catch (_: Throwable) {
+            lastFailure = "lock failed"
             false
         }
     }

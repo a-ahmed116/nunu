@@ -46,7 +46,6 @@ class SpikeSession extends ChangeNotifier {
 
   String _parentId = '';
   String? _session;
-  Completer<void>? _videoSizeWait;
 
   int get serverPort => _server?.port ?? 0;
   String? get sessionId => _session;
@@ -153,9 +152,6 @@ class SpikeSession extends ChangeNotifier {
     _connectTimer?.cancel();
     _rimTimer = null;
     _connectTimer = null;
-    final videoWait = _videoSizeWait;
-    _videoSizeWait = null;
-    if (videoWait != null && !videoWait.isCompleted) videoWait.complete();
     await _phonesSub?.cancel();
     await _serverSub?.cancel();
     await _clientSub?.cancel();
@@ -269,7 +265,7 @@ class SpikeSession extends ChangeNotifier {
         linkLabel = 'live';
         connecting = false;
         notifyListeners();
-        await _resizePip();
+        await _attachPip();
         await _native.startService(role: MonitorRole.parent, title: parentTitle);
         await _native.setKeepScreenOn(true);
         await _configureParentAudio();
@@ -307,58 +303,8 @@ class SpikeSession extends ChangeNotifier {
     await _native.attachPip(
       remoteTrackId: trackId,
       autoEnter: true,
-      width: 16,
-      height: 9,
     );
     await _native.setPipRim(rim);
-  }
-
-  Future<void> _resizePip() async {
-    if (role != SpikeRole.parent) return;
-    final trackId = peer.remoteVideoTrackId;
-    if (trackId == null) return;
-    await _waitForVideoSize();
-    if (role != SpikeRole.parent) return;
-    final width = peer.renderer.videoWidth;
-    final height = peer.renderer.videoHeight;
-    if (width <= 0 || height <= 0) return;
-    await _native.attachPip(
-      remoteTrackId: trackId,
-      autoEnter: true,
-      width: width,
-      height: height,
-    );
-    await _native.setPipRim(rim);
-  }
-
-  Future<void> _waitForVideoSize() async {
-    if (peer.renderer.videoWidth > 0 && peer.renderer.videoHeight > 0) return;
-    final ready = Completer<void>();
-    _videoSizeWait = ready;
-    void check() {
-      if (peer.renderer.videoWidth > 0 &&
-          peer.renderer.videoHeight > 0 &&
-          !ready.isCompleted) {
-        ready.complete();
-      }
-    }
-
-    peer.renderer.addListener(check);
-    final previous = peer.renderer.onResize;
-    peer.renderer.onResize = () {
-      previous?.call();
-      check();
-    };
-    check();
-    try {
-      await ready.future;
-    } finally {
-      if (identical(_videoSizeWait, ready)) _videoSizeWait = null;
-      try {
-        peer.renderer.removeListener(check);
-      } catch (_) {}
-      peer.renderer.onResize = previous;
-    }
   }
 
   void _onNative(NativeEvent event) {

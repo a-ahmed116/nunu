@@ -98,11 +98,9 @@ abstract interface class ParentSessionRepository {
   Future<void> setSound(bool on);
   Future<void> applySettings();
   Future<void> stopAlarm();
-  Future<void> attachWindow({
+  Future<bool> attachWindow({
     required String remoteTrackId,
     required bool autoEnter,
-    required int width,
-    required int height,
   });
   Future<void> setWindowRimLost(bool lost);
   void setAppInFront(bool inFront);

@@ -284,17 +284,16 @@ class _TestNative implements NunuNative {
   Future<bool> isPipSupported() => inner.isPipSupported();
 
   @override
+  Future<bool> isPipActive() => inner.isPipActive();
+
+  @override
   Future<bool> attachPip({
     required String remoteTrackId,
     required bool autoEnter,
-    required int width,
-    required int height,
   }) {
     return inner.attachPip(
       remoteTrackId: remoteTrackId,
       autoEnter: autoEnter,
-      width: width,
-      height: height,
     );
   }
 
@@ -344,6 +343,12 @@ class _TestNative implements NunuNative {
   Future<bool> setNightExposure(bool enabled) => inner.setNightExposure(enabled);
 
   @override
+  Future<bool> isTorchAdjustable() => inner.isTorchAdjustable();
+
+  @override
+  Future<bool> setTorchLevel(double level) => inner.setTorchLevel(level);
+
+  @override
   Future<void> play(NunuSound sound) async {
     plays.add(sound);
   }
@@ -357,12 +362,6 @@ class _TestNative implements NunuNative {
   @override
   Future<void> setScreenBrightness(double? value) =>
       inner.setScreenBrightness(value);
-
-  @override
-  Future<bool> isTorchAdjustable() => inner.isTorchAdjustable();
-
-  @override
-  Future<bool> setTorchLevel(double level) => inner.setTorchLevel(level);
 
   @override
   Future<void> watchBattery(bool enabled) => inner.watchBattery(enabled);

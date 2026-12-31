@@ -61,6 +61,7 @@ class NunuNativePlugin :
         frames = null
         mic?.stop()
         mic = null
+        Torch.closed()
         PipController.listener = null
         appContext = null
     }
@@ -109,6 +110,7 @@ class NunuNativePlugin :
                 val current = activity
                 result.success(current != null && PipController.isSupported(current))
             }
+            "isPipActive" -> result.success(activityInPip(activity))
             "attachPip" -> {
                 val current = activity
                 if (current == null) {
@@ -116,9 +118,7 @@ class NunuNativePlugin :
                     return
                 }
                 val autoEnter = call.argument<Boolean>("autoEnter") ?: false
-                val width = call.argument<Int>("width") ?: 9
-                val height = call.argument<Int>("height") ?: 16
-                PipController.configure(current, autoEnter, width, height)
+                PipController.configure(current, autoEnter)
                 result.success(PipController.isSupported(current))
             }
             "setPipAutoEnter" -> {
@@ -132,7 +132,7 @@ class NunuNativePlugin :
             "setPipRim" -> result.success(null)
             "detachPip" -> {
                 val current = activity
-                if (current != null) PipController.configure(current, false, 9, 16)
+                if (current != null) PipController.configure(current, false)
                 result.success(null)
             }
             "startService" -> {
@@ -171,6 +171,7 @@ class NunuNativePlugin :
             "stopAnalysis" -> {
                 frames?.stop()
                 mic?.stop()
+                Torch.closed()
                 result.success(null)
             }
             "setNightProcessing" -> {
@@ -181,8 +182,22 @@ class NunuNativePlugin :
             "setNightExposure" -> {
                 val enabled = call.argument<Boolean>("enabled") ?: false
                 val ok = CameraFormat.setNight(enabled)
+                if (!ok) {
+                    sink?.success(
+                        mapOf(
+                            "type" to "pipNote",
+                            "line" to "night exposure failed ${CameraFormat.lastFailure ?: "format"}",
+                        ),
+                    )
+                }
                 frames?.restartWatch()
+                Torch.restore()
                 result.success(ok)
+            }
+            "isTorchAdjustable" -> result.success(Torch.adjustable())
+            "setTorchLevel" -> {
+                val level = call.argument<Double>("level") ?: 0.0
+                result.success(Torch.set(level))
             }
             "play" -> {
                 playSound(call.argument<String>("sound").orEmpty())
@@ -209,8 +224,11 @@ class NunuNativePlugin :
                 if (window != null) {
                     val params = window.attributes
                     val value = call.argument<Double>("value")
-                    params.screenBrightness =
-                        value?.toFloat() ?: WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                    params.screenBrightness = when {
+                        value == null -> WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                        value < 0.01 -> 0.01f
+                        else -> value.toFloat()
+                    }
                     window.attributes = params
                 }
                 result.success(null)
@@ -380,4 +398,13 @@ class NunuNativePlugin :
             ),
         )
     }
+}
+
+fun activityInPip(activity: Activity?): Boolean {
+    if (activity == null || !activity.isInPictureInPictureMode) return false
+    val width = activity.window.decorView.width
+    val size = android.graphics.Point()
+    @Suppress("DEPRECATION")
+    activity.windowManager.defaultDisplay.getRealSize(size)
+    return width in 1 until (size.x * 3 / 4)
 }

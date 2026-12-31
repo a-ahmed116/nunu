@@ -82,7 +82,7 @@ class NightDecider {
     }
   }
 
-  void onLuma(int mean) {
+  void onLuma(int mean, {int? seen}) {
     final now = clock.uptime();
     _updateRoom(mean, now);
     _applyManualRelease();
@@ -98,7 +98,7 @@ class NightDecider {
         _glowOffHold.clear();
       }
     }
-    _updateGlow(mean, now);
+    _updateGlow(seen ?? mean, now);
   }
 
   void _updateRoom(int mean, Duration now) {

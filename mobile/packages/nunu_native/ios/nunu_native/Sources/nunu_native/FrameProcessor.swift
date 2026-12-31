@@ -21,14 +21,24 @@ final class FrameProcessor: NSObject, ExternalVideoProcessingDelegate {
   private var skipTemporalVisible = false
   private var frameErrors = 0
   private var lastNightMs = 0
+  private var untouched = 0
+  private var beforeSum = 0.0
+  private var afterSum = 0.0
+  private var processedNight = 0
+  private var lastSeen = 0.0
+  private var lastMean = 0.0
+  private var lastMedian = 0.0
   private var track: LocalVideoTrack?
   private var pool: CVPixelBufferPool?
   private var poolWidth = 0
   private var poolHeight = 0
   private var watch: DispatchSourceTimer?
+  private var askedOpen = false
 
   init(emit: @escaping ([String: Any]) -> Void) {
     self.emit = emit
+    super.init()
+    Self.current = self
   }
 
   func start(_ videoTrackId: String) -> Bool {
@@ -42,9 +52,19 @@ final class FrameProcessor: NSObject, ExternalVideoProcessingDelegate {
       stoppedSent = false
     }
     hasMotion = false
+    askedOpen = false
     found.addProcessing(self)
     startWatch()
     return true
+  }
+
+  private static weak var current: FrameProcessor?
+
+  static func nightSample() -> String {
+    guard let current else { return "mean 0 seen 0 median 0 ms 0 untouched 0" }
+    let before = current.processedNight == 0 ? 0 : current.beforeSum / Double(current.processedNight)
+    let after = current.processedNight == 0 ? 0 : current.afterSum / Double(current.processedNight)
+    return "night \(current.nightWanted) mean \(Int(current.lastMean)) seen \(Int(current.lastSeen)) median \(Int(current.lastMedian)) ms \(current.lastNightMs) untouched \(current.untouched) before \(Int(before)) after \(Int(after))"
   }
 
   func setNight(_ enabled: Bool) {
@@ -105,6 +125,10 @@ final class FrameProcessor: NSObject, ExternalVideoProcessingDelegate {
       return (true, doReset, nightWanted, lastFrameAt)
     }
     if !snap.0 { return frame }
+    if !askedOpen {
+      askedOpen = true
+      DispatchQueue.main.async { NightExposure.opened() }
+    }
     let doReset = snap.1
     let night = snap.2
     let now = snap.3
@@ -115,7 +139,10 @@ final class FrameProcessor: NSObject, ExternalVideoProcessingDelegate {
     let lumaDue = now - lastLumaAt >= Int64(AnalysisNumbers.lumaIntervalMs)
     let motionDue = now - lastMotionAt >= Int64(AnalysisNumbers.motionIntervalMs)
     if !night && !lumaDue && !motionDue { return frame }
-    guard let luma = Self.lumaPlane(frame) else { return frame }
+    guard let luma = Self.lumaPlane(frame) else {
+      noteUntouched()
+      return frame
+    }
     defer { luma.unlock() }
     measure(luma, now: now, lumaDue: lumaDue, motionDue: motionDue, night: night)
     if !night { return frame }
@@ -124,16 +151,45 @@ final class FrameProcessor: NSObject, ExternalVideoProcessingDelegate {
     lastNightMs = Int(Self.nowMs() - started)
     pipeline.noteDuration(lastNightMs)
     skipTemporalVisible = pipeline.skipTemporal
+    if out === frame {
+      noteUntouched()
+    } else if lumaDue {
+      noteProcessed(out)
+    } else {
+      processedNight += 1
+      beforeSum += lastSeen
+    }
     return out
+  }
+
+  private func noteUntouched() {
+    untouched += 1
+    if untouched == 1 || untouched % 30 == 0 {
+      NightExposure.say("night untouched \(untouched) before \(Int(lastSeen)) after \(Int(lastMean)) median \(Int(lastMedian))")
+    }
+  }
+
+  private func noteProcessed(_ frame: RTCVideoFrame) {
+    beforeSum += lastSeen
+    processedNight += 1
+    if let luma = Self.lumaPlane(frame) {
+      afterSum += FrameMath.meanLuma(luma.ptr, width: luma.width, height: luma.height, stride: luma.stride)
+      luma.unlock()
+    }
   }
 
   private func measure(_ luma: LumaPlane, now: Int64, lumaDue: Bool, motionDue: Bool, night: Bool) {
     if lumaDue {
       lastLumaAt = now
-      let mean = FrameMath.meanLuma(luma.ptr, width: luma.width, height: luma.height, stride: luma.stride)
+      let seen = FrameMath.meanLuma(luma.ptr, width: luma.width, height: luma.height, stride: luma.stride)
+      let mean = NightExposure.dayMean(seen)
+      lastSeen = seen
+      lastMean = mean
+      if lumaDue { lastMedian = Self.medianLuma(luma) }
       emit([
         "type": "luma",
         "mean": mean,
+        "seen": seen,
         "skipTemporal": skipTemporalVisible,
         "frameErrors": frameErrors,
         "frameMs": night ? lastNightMs : NSNull(),
@@ -163,7 +219,9 @@ final class FrameProcessor: NSObject, ExternalVideoProcessingDelegate {
     let buffer = try makeBuffer(width: width, height: height)
     CVPixelBufferLockBaseAddress(buffer, [])
     defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
-    guard let dst = CVPixelBufferGetBaseAddressOfPlane(buffer, 0) else { return frame }
+    guard let dst = CVPixelBufferGetBaseAddressOfPlane(buffer, 0) else {
+      return frame
+    }
     let dstStride = CVPixelBufferGetBytesPerRowOfPlane(buffer, 0)
     pipeline.process(
       luma.ptr,
@@ -237,6 +295,23 @@ final class FrameProcessor: NSObject, ExternalVideoProcessingDelegate {
     let height = CVPixelBufferGetHeightOfPlane(buffer, 1)
     let stride = CVPixelBufferGetBytesPerRowOfPlane(buffer, 1)
     memset(base, 128, stride * height)
+  }
+
+  private static func medianLuma(_ luma: LumaPlane) -> Double {
+    var hist = [Int](repeating: 0, count: 256)
+    for y in 0..<luma.height {
+      let row = luma.ptr + y * luma.stride
+      for x in 0..<luma.width {
+        hist[Int(row[x])] += 1
+      }
+    }
+    let mid = luma.width * luma.height / 2
+    var seen = 0
+    for value in 0..<256 {
+      seen += hist[value]
+      if seen > mid { return Double(value) }
+    }
+    return 0
   }
 
   private static func lumaPlane(_ frame: RTCVideoFrame) -> LumaPlane? {

@@ -12,6 +12,7 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
   private var oneshot: AVAudioPlayer?
   private var batteryObserver: NSObjectProtocol?
   private var savedBrightness: CGFloat?
+  private var wishedBrightness: CGFloat?
   private var localNetworkBrowser: NWBrowser?
   private var localNetworkTimer: DispatchWorkItem?
   private var localNetworkWaiters: [FlutterResult] = []
@@ -33,6 +34,13 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
     instance.pip.onFailure = { reason in
       instance.sink?(["type": "pipFailed", "reason": reason])
     }
+    instance.pip.onNote = { line in
+      instance.sink?(["type": "pipNote", "line": line])
+    }
+    NightExposure.note = { line in
+      instance.emitEvent(["type": "pipNote", "line": line])
+    }
+    instance.watchLeave()
   }
 
   public func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
@@ -45,8 +53,46 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
     return nil
   }
 
+  private func watchLeave() {
+    NotificationCenter.default.addObserver(
+      forName: UIApplication.willResignActiveNotification,
+      object: nil,
+      queue: .main
+    ) { [weak self] _ in
+      let session = AVAudioSession.sharedInstance()
+      self?.sink?([
+        "type": "pipNote",
+        "line": "audio \(session.category.rawValue) \(session.mode.rawValue)",
+      ])
+      self?.restoreBrightness()
+    }
+    NotificationCenter.default.addObserver(
+      forName: UIApplication.didBecomeActiveNotification,
+      object: nil,
+      queue: .main
+    ) { [weak self] _ in
+      self?.applyWishedBrightness()
+    }
+  }
+
+  private func restoreBrightness() {
+    if let previous = savedBrightness {
+      UIScreen.main.brightness = previous
+    }
+  }
+
+  private func applyWishedBrightness() {
+    if let wish = wishedBrightness {
+      UIScreen.main.brightness = wish
+    }
+  }
+
   public func detachFromEngine(for registrar: FlutterPluginRegistrar) {
+    restoreBrightness()
+    wishedBrightness = nil
+    savedBrightness = nil
     NightExposure.restoreIfNeeded()
+    NightTorch.closed()
     frames?.stop()
     mic?.stop()
     frames = nil
@@ -57,23 +103,24 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
     switch call.method {
     case "isPipSupported":
       result(PipController.isSupported)
+    case "isPipActive":
+      result(pip.isActive)
     case "attachPip":
       let args = call.arguments as? [String: Any] ?? [:]
       let trackId = args["remoteTrackId"] as? String ?? ""
       let autoEnter = args["autoEnter"] as? Bool ?? false
-      let width = args["width"] as? Int ?? 9
-      let height = args["height"] as? Int ?? 16
-      guard let source = Self.sourceView() else {
-        result(false)
-        return
+      DispatchQueue.main.async {
+        guard let source = Self.sourceView(), source.window != nil else {
+          result(false)
+          return
+        }
+        let ok = self.pip.attach(
+          trackId: trackId,
+          sourceView: source,
+          autoEnter: autoEnter
+        )
+        result(ok)
       }
-      let ok = pip.attach(
-        trackId: trackId,
-        sourceView: source,
-        autoEnter: autoEnter,
-        size: CGSize(width: width, height: height)
-      )
-      result(ok)
     case "setPipAutoEnter":
       let args = call.arguments as? [String: Any] ?? [:]
       pip.setAutoEnter(args["enabled"] as? Bool ?? false)
@@ -92,6 +139,7 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
       let args = call.arguments as? [String: Any] ?? [:]
       let videoTrackId = args["videoTrackId"] as? String ?? ""
       let audioTrackId = args["audioTrackId"] as? String ?? ""
+      NightExposure.opened()
       if !processor().start(videoTrackId) {
         result(FlutterError(code: "no_track", message: "local video track missing", details: nil))
         return
@@ -104,6 +152,7 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
       result(nil)
     case "stopAnalysis":
       NightExposure.restoreIfNeeded()
+      NightTorch.closed()
       frames?.stop()
       mic?.stop()
       result(nil)
@@ -115,7 +164,14 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
       let args = call.arguments as? [String: Any] ?? [:]
       let ok = NightExposure.set(args["enabled"] as? Bool ?? false)
       frames?.restartWatch()
+      NightTorch.restore()
       result(ok)
+    case "isTorchAdjustable":
+      result(NightTorch.adjustable())
+    case "setTorchLevel":
+      let args = call.arguments as? [String: Any] ?? [:]
+      let level = args["level"] as? Double ?? 0
+      result(NightTorch.set(level))
     case "play":
       let args = call.arguments as? [String: Any] ?? [:]
       play(args["sound"] as? String ?? "")
@@ -130,13 +186,17 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
       result(nil)
     case "setScreenBrightness":
       let args = call.arguments as? [String: Any] ?? [:]
-      if savedBrightness == nil {
-        savedBrightness = UIScreen.main.brightness
-      }
       if let value = args["value"] as? Double {
+        if wishedBrightness == nil {
+          savedBrightness = UIScreen.main.brightness
+        }
+        wishedBrightness = CGFloat(value)
         UIScreen.main.brightness = CGFloat(value)
-      } else if let previous = savedBrightness {
-        UIScreen.main.brightness = previous
+      } else {
+        wishedBrightness = nil
+        if let previous = savedBrightness {
+          UIScreen.main.brightness = previous
+        }
         savedBrightness = nil
       }
       result(nil)

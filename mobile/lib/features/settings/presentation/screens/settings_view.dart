@@ -25,6 +25,7 @@ class SettingsView extends StatelessWidget {
     required this.onFloatingWindow,
     required this.onBack,
     required this.onPrivacy,
+    this.onTitleLongPress,
   });
 
   final AppSettings settings;
@@ -36,6 +37,7 @@ class SettingsView extends StatelessWidget {
   final ValueChanged<bool> onFloatingWindow;
   final VoidCallback onBack;
   final VoidCallback onPrivacy;
+  final VoidCallback? onTitleLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -59,6 +61,7 @@ class SettingsView extends StatelessWidget {
                 backLabel: l10n.back,
                 title: l10n.settings,
                 onBack: onBack,
+                onTitleLongPress: onTitleLongPress,
               ),
             ),
             const SizedBox(height: 14),

@@ -181,13 +181,13 @@ Input: mean luma of the **raw** frame (0-255), once a second. Decision in Dart, 
 | light | mean > 75 for 5 s, measured with the torch off |
 | automatic | dark turns on, light turns off, when `autoNight` is true |
 | manual | holds until the next dark or light change |
-| glow on | night mode on, torch off, mean < 14 for 5 s |
-| glow off | night mode off, torch on, or mean > 60 for 5 s |
+| glow on | night mode on, torch off, seen < 14 for 5 s |
+| glow off | night mode off, torch on, or seen > 60 for 5 s |
 
 Layers when on:
 
 1. **Longer exposure.** 10 fps so the camera can keep the shutter open longer.
-   - iPhone: `lockForConfiguration`, set `activeVideoMinFrameDuration` and `activeVideoMaxFrameDuration` to 1/10 s when the active format allows it, and `automaticallyEnablesLowLightBoostWhenAvailable` when supported. Restore on exit. The plugin sets frame duration only when capture starts, so later changes hold. **checked**
+   - iPhone: when the camera opens, pick a 1280x720 format with the same pixel type and at least 24 fps, preferring rates up to 60: highest ISO, then the lower rate. After the format change, set both frame durations to 1/24. Night then sets 1/10 s frame duration, `activeMaxExposureDuration` 1/10 s within the format limit, exposure bias +2 within the device limit, far focus when supported, and low-light boost. Restore on exit. The luma `mean` is the day value `seen * min(2^-bias, dayLimit / exposure)`; `seen` is the real average.
    - Android: `setNightExposure` changes the running camera to 10 fps on the same track. `false` means the camera stays at 24 fps and night processing goes on.
 2. **Frame processor**, before encoding, black and white:
    - temporal smoothing on luma: `out = prev + a × (cur − prev)`, `a` = 0.25 when the difference is under 12, rising linearly to 1.0 at 40;
@@ -215,14 +215,18 @@ Rules for the Android processor: never release the incoming frame; return the sa
 ### Android
 
 - Parent: `MonitorService` with type `mediaPlayback` from first live frame to session end. Baby: same service with types `camera` and `microphone`, started while the app is in front and after both permissions are granted (Android refuses it otherwise, **checked**). Both hold a partial wake lock and a Wi-Fi lock.
-- Floating window: `PipController.kt` (in `config/`). `setAutoEnterEnabled` on Android 12 and later, `onUserLeaveHint` before that. Flutter draws the window, so the rim is a Flutter widget. While in the window, build only video and rim.
+- Floating window: `PipController.kt` (in `config/`). The window is always portrait `9:16`. `setAutoEnterEnabled` on Android 12 and later, `onUserLeaveHint` before that. Flutter draws the window, so the rim is a Flutter widget. While in the window, build only video and rim.
+- `setScreenBrightness` uses at least `0.01`. Null gives the system brightness back.
 - Flutter keeps drawing in the window because the activity is paused, not stopped. **unproven**, check first.
+- The parent page attaches once per remote track after the first frame, and only again when the track id changes.
 
 ### iPhone
 
 - Background mode `audio`. The audio session category while watching is `playback` with mode `default`, so sound works with the silent switch on and while locked. Set it with `Helper.setAppleAudioConfiguration`, and check again after the first remote track, because `flutter_webrtc` may change it.
 - Muting sets the remote track volume to 0. Do not disable the track or stop audio: a silent but running audio unit keeps the app alive in the background.
-- Floating window: `PipController.swift` (in `config/`), Apple's video call API (iOS 15). The window shows a native `FlutterRTCVideoPlatformView` (`AVSampleBufferDisplayLayer`, the layer type Apple names for remote video, **checked**) fed by the remote track. `sourceView` is the Flutter view controller's view. The rim is a layer border, updated with `setPipRim`.
+- Floating window: `PipController.swift` (in `config/`), Apple's video call API (iOS 15). The window size is `1080x1920`. The picture fills the window. The window shows a native `FlutterRTCVideoPlatformView` (`AVSampleBufferDisplayLayer`, the layer type Apple names for remote video, **checked**) fed by the remote track. `sourceView` is the Flutter view controller's view, and it must already be in a window. Attach runs on the main thread. The same track with a living controller only updates auto-enter. A new content controller is built for every real attach. The parent page attaches once per remote track after the first frame. The rim is a layer border, updated with `setPipRim` only when the rim changes.
+- Screen brightness: save the owner's level only when no wish is active. On `willResignActive` restore that level. On `didBecomeActive` apply the wish again. Restore on engine detach too.
+- Diagnostics: window supported, attached, possible, will start, started, stopped, failed with domain and code, and the audio category and mode when leaving the screen. A long press on the Settings title opens the diagnostics page. No visible hint.
 - The window does not receive touches and cannot have our buttons. **checked**
 - **unproven, highest risk in the project**: the window starts by itself when leaving the app, shows moving video, and keeps moving for 30 min. That is why Phase 1 ends with a test on real phones.
 
@@ -269,7 +273,8 @@ abstract interface class NunuNative {
   Stream<NativeEvent> get events;
 
   Future<bool> isPipSupported();
-  Future<bool> attachPip({required String remoteTrackId, required bool autoEnter, required int width, required int height});
+  Future<bool> isPipActive();
+  Future<bool> attachPip({required String remoteTrackId, required bool autoEnter});
   Future<void> setPipAutoEnter(bool enabled);
   Future<void> setPipRim(PipRim rim);
   Future<void> detachPip();
@@ -281,6 +286,8 @@ abstract interface class NunuNative {
   Future<void> stopAnalysis();
   Future<void> setNightProcessing(bool enabled);
   Future<bool> setNightExposure(bool enabled);
+  Future<bool> isTorchAdjustable();
+  Future<bool> setTorchLevel(double level);
 
   Future<void> play(NunuSound sound);
   Future<void> stopSiren();
@@ -294,7 +301,7 @@ abstract interface class NunuNative {
 
 `setNightExposure(true)` changes the running camera to 10 fps on the same track. `setNightExposure(false)` leaves the camera at 24 fps and night processing goes on. `setScreenBrightness(null)` returns control to the system. Both screen calls must be undone when `/baby` or Live closes, also after an error.
 
-Torch uses `flutter_webrtc` directly: `track.hasTorch()`, `track.setTorch(bool)`.
+`isTorchAdjustable()` is true on an iPhone with a torch. On Android it is false: strength needs `FLASH_STRENGTH_LEVEL` on the repeating request, and this plugin does not own that request. `setTorchLevel` 0 turns the flash off; above 0 is full on Android and a share of the maximum on iPhone. After a night change the last wished flash level is set again.
 
 ## 11. Security
 

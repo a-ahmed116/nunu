@@ -90,8 +90,8 @@ class NightControl {
     _queue();
   }
 
-  void onLuma(int mean) {
-    decider.onLuma(mean);
+  void onLuma(int mean, {int? seen}) {
+    decider.onLuma(mean, seen: seen);
     camera.onLuma();
     _queue();
   }

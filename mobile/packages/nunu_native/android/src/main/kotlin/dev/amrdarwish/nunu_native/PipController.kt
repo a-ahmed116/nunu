@@ -9,13 +9,10 @@ import android.util.Rational
 import android.view.View
 
 object PipController {
-    private const val MIN_RATIO = 0.42
-    private const val MAX_RATIO = 2.39
-
     var listener: ((Boolean) -> Unit)? = null
 
     private var enabled = false
-    private var ratio = Rational(9, 16)
+    private val ratio = Rational(9, 16)
     private var inPip = false
     private var activity: Activity? = null
     private var layoutView: View? = null
@@ -24,9 +21,8 @@ object PipController {
     fun isSupported(activity: Activity): Boolean =
         activity.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
 
-    fun configure(activity: Activity, autoEnter: Boolean, width: Int, height: Int) {
+    fun configure(activity: Activity, autoEnter: Boolean) {
         enabled = autoEnter
-        ratio = clampedRatio(width, height)
         update(activity)
     }
 
@@ -115,11 +111,5 @@ object PipController {
         layoutListener = listener
         layoutView = content
         content.addOnLayoutChangeListener(listener)
-    }
-
-    private fun clampedRatio(width: Int, height: Int): Rational {
-        if (width <= 0 || height <= 0) return Rational(9, 16)
-        val value = (width.toDouble() / height).coerceIn(MIN_RATIO, MAX_RATIO)
-        return Rational((value * 1000).toInt(), 1000)
     }
 }

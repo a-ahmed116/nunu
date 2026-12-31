@@ -19,6 +19,7 @@ import '../../features/settings/data/settings_repository_impl.dart';
 import '../../features/settings/domain/settings_repository.dart';
 import '../../features/settings/presentation/bloc/settings_cubit.dart';
 import '../../features/spike/spike_session.dart';
+import '../diagnostics/diagnostics_log.dart';
 import '../permissions/app_permissions.dart';
 import '../time/clock.dart';
 
@@ -27,6 +28,9 @@ final GetIt getIt = GetIt.instance;
 Future<void> configureDependencies() async {
   getIt.registerSingleton<Clock>(const SystemClock());
   getIt.registerSingleton<NunuNative>(MethodChannelNunuNative());
+  getIt<NunuNative>().events.listen((event) {
+    if (event is PipNote) DiagnosticsLog.add(event.line);
+  });
   final prefs = await SharedPreferences.getInstance();
   getIt.registerSingleton<SettingsRepository>(SettingsRepositoryImpl(prefs));
 

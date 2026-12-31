@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import '../../../core/time/clock.dart';
@@ -61,7 +62,20 @@ class WebrtcPeerMedia implements PeerMedia {
   }
 
   @override
-  Future<void> openParent() => _open();
+  Future<void> openParent() async {
+    await _playbackAudio();
+    await _open();
+  }
+
+  Future<void> _playbackAudio() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) return;
+    await Helper.setAppleAudioConfiguration(
+      AppleAudioConfiguration(
+        appleAudioCategory: AppleAudioCategory.playback,
+        appleAudioMode: AppleAudioMode.default_,
+      ),
+    );
+  }
 
   @override
   Future<String?> makeOffer({required bool restart}) async {
@@ -222,7 +236,11 @@ class WebrtcPeerMedia implements PeerMedia {
     };
     _pc!.onTrack = (event) {
       if (event.streams.isEmpty) return;
+      final first = _remoteStream == null;
       _remoteStream = event.streams.first;
+      if (first && localStream == null) {
+        unawaited(_playbackAudio());
+      }
       if (!_remoteStreamChanges.isClosed) {
         _remoteStreamChanges.add(_remoteStream);
       }

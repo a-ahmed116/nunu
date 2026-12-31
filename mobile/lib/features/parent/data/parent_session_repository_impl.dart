@@ -216,20 +216,17 @@ class ParentSessionRepositoryImpl implements ParentSessionRepository {
   Future<void> stopAlarm() => alarms.stopAlarm();
 
   @override
-  Future<void> attachWindow({
+  Future<bool> attachWindow({
     required String remoteTrackId,
     required bool autoEnter,
-    required int width,
-    required int height,
   }) async {
-    await guardNative(
-      () => native.attachPip(
-        remoteTrackId: remoteTrackId,
-        autoEnter: autoEnter,
-        width: width,
-        height: height,
-      ),
-    );
+    return await guardNative(
+          () => native.attachPip(
+            remoteTrackId: remoteTrackId,
+            autoEnter: autoEnter,
+          ),
+        ) ??
+        false;
   }
 
   @override

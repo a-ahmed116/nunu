@@ -6,6 +6,9 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nunu_native/nunu_native.dart';
 
+import '../../../settings/domain/app_settings.dart';
+
+import '../../../../core/diagnostics/diagnostics_log.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/time/clock.dart';
@@ -34,6 +37,7 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
   late final LiveBloc _bloc;
   StreamSubscription<NativeEvent>? _native;
   StreamSubscription<ParentSessionSnapshot>? _session;
+  StreamSubscription<AppSettings>? _settings;
   Timer? _logClock;
   final _videoKey = GlobalKey();
   var _now = DateTime.now();
@@ -41,8 +45,12 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
   var _inWindow = false;
   var _attached = false;
   var _left = false;
-  int? _width;
-  int? _height;
+  var _pictureReady = false;
+  var _pipWatch = 0;
+  bool? _askedPip;
+  String? _attachedTrack;
+  PipRim? _rim;
+  Future<void> _windowWork = Future<void>.value();
 
   ParentSessionRepository get _sessionRepo => getIt<ParentSessionRepository>();
 
@@ -57,44 +65,90 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
     _bloc = LiveBloc(session: _sessionRepo, clock: _clock)
       ..add(const LiveEvent.started());
     _native = getIt<NunuNative>().events.listen((event) {
+      if (event is PipFailed) DiagnosticsLog.add('window failed ${event.reason}');
       if (event is PipChanged && mounted) {
-        if (event.active) _reveal();
-        setState(() => _inWindow = event.active);
+        DiagnosticsLog.add('window mode ${event.active}');
+        unawaited(_syncPipMode());
       }
     });
     _session = _sessionRepo.snapshots.listen((_) {
-      unawaited(_syncWindow());
+      _queueWindow(_syncWindow);
       unawaited(_syncRim());
     });
-    unawaited(_syncWindow());
+    _settings = getIt<SettingsCubit>().stream.listen((_) {
+      _queueWindow(_syncWindow);
+    });
+    _queueWindow(_syncWindow);
+  }
+
+  void _queueWindow(Future<void> Function() work) {
+    _windowWork = _windowWork.then((_) => work()).catchError((Object error) {
+      DiagnosticsLog.add('window work failed $error');
+    });
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final front = state == AppLifecycleState.resumed;
     _sessionRepo.setAppInFront(front);
+    DiagnosticsLog.add('live life $state');
+    unawaited(_syncPipMode());
+    unawaited(_watchPip());
+  }
+
+  Future<void> _watchPip() async {
+    final token = ++_pipWatch;
+    for (var i = 0; mounted && token == _pipWatch && (i < 50 || _inWindow); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      if (!mounted || token != _pipWatch) return;
+      await _syncPipMode();
+    }
   }
 
   Future<void> _syncWindow() async {
     final live = _sessionRepo.snapshot.phase == ParentPhase.live;
     final floating = getIt<SettingsCubit>().state.floatingWindow;
     final trackId = _trackId();
-    if (!live || !floating || trackId == null) {
+    if (!live || !floating || trackId == null || !_pictureReady) {
       if (_attached) {
-        await getIt<NunuNative>().setPipAutoEnter(false);
+        await getIt<NunuNative>().detachPip();
         _attached = false;
+        _attachedTrack = null;
       }
       return;
     }
-    final width = _width ?? 16;
-    final height = _height ?? 9;
-    await _sessionRepo.attachWindow(
+    if (_attached && _attachedTrack == trackId) return;
+    if (_attached) {
+      await getIt<NunuNative>().detachPip();
+      _attached = false;
+    }
+    final supported = await getIt<NunuNative>().isPipSupported();
+    DiagnosticsLog.add('window supported $supported');
+    final ok = await _sessionRepo.attachWindow(
       remoteTrackId: trackId,
       autoEnter: true,
-      width: width,
-      height: height,
     );
+    DiagnosticsLog.add('window attached $ok');
+    if (!ok) return;
     _attached = true;
+    _attachedTrack = trackId;
+    await _syncPipMode();
+  }
+
+  Future<void> _syncPipMode() async {
+    final active = await getIt<NunuNative>().isPipActive();
+    if (!mounted) return;
+    if (_askedPip != active) {
+      _askedPip = active;
+      DiagnosticsLog.add('window ask $active');
+    }
+    _setWindow(active);
+  }
+
+  void _setWindow(bool active) {
+    if (active) _reveal();
+    if (_inWindow == active) return;
+    setState(() => _inWindow = active);
   }
 
   Future<void> _syncRim() async {
@@ -106,6 +160,8 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
       LiveStatus.microphoneStopped => PipRim.lost,
       _ => PipRim.quiet,
     };
+    if (_rim == rim) return;
+    _rim = rim;
     try {
       await getIt<NunuNative>().setPipRim(rim);
     } catch (_) {}
@@ -117,13 +173,6 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
     final tracks = stream.getVideoTracks();
     if (tracks.isEmpty) return null;
     return tracks.first.id;
-  }
-
-  void _onSize(int width, int height) {
-    if (_width == width && _height == height) return;
-    _width = width;
-    _height = height;
-    unawaited(_syncWindow());
   }
 
   void _syncLogClock(LiveOverlay overlay) {
@@ -156,8 +205,11 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
     return VideoSurface(
       key: _videoKey,
       stream: _sessionRepo.snapshot.remoteStream,
-      onSize: _onSize,
-      onFirstFrame: () => _bloc.add(const LiveEvent.firstFrame()),
+      onFirstFrame: () {
+        _bloc.add(const LiveEvent.firstFrame());
+        _pictureReady = true;
+        _queueWindow(_syncWindow);
+      },
     );
   }
 
@@ -181,9 +233,11 @@ class _LivePageState extends State<LivePage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _pipWatch += 1;
     _logClock?.cancel();
     unawaited(_native?.cancel());
     unawaited(_session?.cancel());
+    unawaited(_settings?.cancel());
     unawaited(getIt<NunuNative>().detachPip());
     unawaited(_bloc.close());
     super.dispose();

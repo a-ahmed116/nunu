@@ -20,6 +20,11 @@ final class PipFailed extends NativeEvent {
   final String reason;
 }
 
+final class PipNote extends NativeEvent {
+  PipNote(this.line);
+  final String line;
+}
+
 final class BatteryChanged extends NativeEvent {
   BatteryChanged({required this.level, required this.charging});
   final double? level;
@@ -29,11 +34,13 @@ final class BatteryChanged extends NativeEvent {
 final class LumaMeasured extends NativeEvent {
   LumaMeasured(
     this.mean, {
+    double? seen,
     this.skipTemporal,
     this.frameErrors,
     this.frameMs,
-  });
+  }) : seen = seen ?? mean;
   final double mean;
+  final double seen;
   final bool? skipTemporal;
   final int? frameErrors;
   final int? frameMs;
@@ -64,11 +71,10 @@ abstract interface class NunuNative {
   Stream<NativeEvent> get events;
 
   Future<bool> isPipSupported();
+  Future<bool> isPipActive();
   Future<bool> attachPip({
     required String remoteTrackId,
     required bool autoEnter,
-    required int width,
-    required int height,
   });
   Future<void> setPipAutoEnter(bool enabled);
   Future<void> setPipRim(PipRim rim);
@@ -84,14 +90,14 @@ abstract interface class NunuNative {
   Future<void> stopAnalysis();
   Future<void> setNightProcessing(bool enabled);
   Future<bool> setNightExposure(bool enabled);
+  Future<bool> isTorchAdjustable();
+  Future<bool> setTorchLevel(double level);
 
   Future<void> play(NunuSound sound);
   Future<void> stopSiren();
 
   Future<void> setKeepScreenOn(bool enabled);
   Future<void> setScreenBrightness(double? value);
-  Future<bool> isTorchAdjustable();
-  Future<bool> setTorchLevel(double level);
   Future<void> watchBattery(bool enabled);
   Future<void> openAppSettings();
   Future<bool> isLocalNetworkDenied();
@@ -116,17 +122,18 @@ class MethodChannelNunuNative implements NunuNative {
   }
 
   @override
+  Future<bool> isPipActive() async {
+    return await _methods.invokeMethod<bool>('isPipActive') ?? false;
+  }
+
+  @override
   Future<bool> attachPip({
     required String remoteTrackId,
     required bool autoEnter,
-    required int width,
-    required int height,
   }) async {
     return await _methods.invokeMethod<bool>('attachPip', {
           'remoteTrackId': remoteTrackId,
           'autoEnter': autoEnter,
-          'width': width,
-          'height': height,
         }) ??
         false;
   }
@@ -194,6 +201,17 @@ class MethodChannelNunuNative implements NunuNative {
   }
 
   @override
+  Future<bool> isTorchAdjustable() async {
+    return await _methods.invokeMethod<bool>('isTorchAdjustable') ?? false;
+  }
+
+  @override
+  Future<bool> setTorchLevel(double level) async {
+    return await _methods.invokeMethod<bool>('setTorchLevel', {'level': level}) ??
+        false;
+  }
+
+  @override
   Future<void> play(NunuSound sound) {
     return _methods.invokeMethod<void>('play', {'sound': sound.name});
   }
@@ -211,17 +229,6 @@ class MethodChannelNunuNative implements NunuNative {
   @override
   Future<void> setScreenBrightness(double? value) {
     return _methods.invokeMethod<void>('setScreenBrightness', {'value': value});
-  }
-
-  @override
-  Future<bool> isTorchAdjustable() async {
-    return await _methods.invokeMethod<bool>('isTorchAdjustable') ?? false;
-  }
-
-  @override
-  Future<bool> setTorchLevel(double level) async {
-    return await _methods.invokeMethod<bool>('setTorchLevel', {'level': level}) ??
-        false;
   }
 
   @override
@@ -247,12 +254,14 @@ class MethodChannelNunuNative implements NunuNative {
     final event = switch (type) {
       'pipChanged' => PipChanged(map['active'] == true),
       'pipFailed' => PipFailed('${map['reason'] ?? ''}'),
+      'pipNote' => PipNote('${map['line'] ?? ''}'),
       'battery' => BatteryChanged(
           level: map['level'] is num ? (map['level'] as num).toDouble() : null,
           charging: map['charging'] == true,
         ),
       'luma' => LumaMeasured(
           (map['mean'] as num?)?.toDouble() ?? 0,
+          seen: (map['seen'] as num?)?.toDouble(),
           skipTemporal: map['skipTemporal'] is bool
               ? map['skipTemporal'] as bool
               : null,

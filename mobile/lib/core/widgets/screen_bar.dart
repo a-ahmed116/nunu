@@ -14,11 +14,13 @@ class ScreenBar extends StatelessWidget {
     required this.backLabel,
     required this.title,
     required this.onBack,
+    this.onTitleLongPress,
   });
 
   final String backLabel;
   final String title;
   final VoidCallback onBack;
+  final VoidCallback? onTitleLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -33,9 +35,12 @@ class ScreenBar extends StatelessWidget {
     );
     final titleText = withDisplayTextScale(
       context,
-      Text(
-        title,
-        style: AppTextStyles.title(ink).copyWith(height: 48 / 28),
+      GestureDetector(
+        onLongPress: onTitleLongPress,
+        child: Text(
+          title,
+          style: AppTextStyles.title(ink).copyWith(height: 48 / 28),
+        ),
       ),
     );
     if (context.largeText) {
