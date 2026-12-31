@@ -65,11 +65,17 @@ class ParentConnection {
     linkState = LinkState.connecting;
     everLive = false;
     _offers.clear();
+    _armConnectTimeout(gen);
+    await _openSocket(next.addresses, next.port, session: null, gen: gen);
+  }
+
+  void _armConnectTimeout(int gen) {
+    _connectTimeout?.cancel();
     _connectTimeout = clock.once(parentConnectTimeout, () {
+      _connectTimeout = null;
       if (gen != _generation || linkState == LinkState.live) return;
       onUnreachable?.call();
     });
-    await _openSocket(next.addresses, next.port, session: null, gen: gen);
   }
 
   Future<void> _openSocket(
@@ -117,6 +123,7 @@ class ParentConnection {
         if (state == LinkState.live) {
           everLive = true;
           _connectTimeout?.cancel();
+          _connectTimeout = null;
         }
         onLink?.call(state);
       },
@@ -149,6 +156,13 @@ class ParentConnection {
   }
 
   Future<void> handleOffer(String sdp, {required bool restart}) async {
+    if (!restart &&
+        !everLive &&
+        _connectTimeout != null &&
+        _link == null &&
+        !_handlingOffers) {
+      _armConnectTimeout(_generation);
+    }
     _offers.add((sdp: sdp, restart: restart));
     if (_handlingOffers) return;
     _handlingOffers = true;

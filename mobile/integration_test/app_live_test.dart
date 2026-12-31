@@ -153,6 +153,7 @@ void main() {
       );
       expect(find.byType(LiveView), findsOneWidget);
       alarms.start();
+      await _waitAudio(tester, parent);
 
       final firstFrames = await _frames(parent);
       if (firstFrames == 0) {
@@ -491,6 +492,15 @@ void main() {
       final baby = getIt<BabySessionRepository>();
       await waitUntil(
         tester,
+        () => baby.snapshot.mic != BabyMic.checking,
+        const Duration(seconds: 10),
+        label: () => 'microphone test gave no verdict',
+      );
+      if (baby.snapshot.mic == BabyMic.silent) {
+        await _tapLabel(tester, 'Skip', 'تخطّي');
+      }
+      await waitUntil(
+        tester,
         () {
           final hasStream = find.byType(VideoSurface).evaluate().any(
             (element) => (element.widget as VideoSurface).stream != null,
@@ -573,8 +583,21 @@ void main() {
       await parent.end();
       await waitUntil(
         tester,
-        () => find.byType(BabyWaitingView).evaluate().isNotEmpty,
+        () =>
+            find.byType(BabyWaitingView).evaluate().isNotEmpty ||
+            find.text('Skip').evaluate().isNotEmpty ||
+            find.text('تخطّي').evaluate().isNotEmpty,
         const Duration(seconds: 15),
+        label: () => 'baby did not return to waiting',
+      );
+      if (find.text('Skip').evaluate().isNotEmpty ||
+          find.text('تخطّي').evaluate().isNotEmpty) {
+        await _tapLabel(tester, 'Skip', 'تخطّي');
+      }
+      await waitUntil(
+        tester,
+        () => find.byType(BabyWaitingView).evaluate().isNotEmpty,
+        const Duration(seconds: 5),
         label: () => 'baby did not return to waiting',
       );
       await baby.end();
@@ -615,6 +638,35 @@ Future<void> _tapSemantics(WidgetTester tester, String en, String ar) async {
     await tester.tap(arFinder.first);
   }
   await tester.pump();
+}
+
+Future<int> _audioBytes(ParentSessionRepositoryImpl parent) async {
+  final media = parent.connection.media;
+  if (media is! WebrtcPeerMedia || media.connection == null) return 0;
+  final reports = await media.connection!.getStats();
+  var total = 0;
+  for (final report in reports) {
+    if (report.type != 'inbound-rtp') continue;
+    final values = report.values;
+    final kind = values['kind'] ?? values['mediaType'];
+    if (kind != 'audio') continue;
+    total += (values['bytesReceived'] as num?)?.toInt() ?? 0;
+  }
+  return total;
+}
+
+Future<void> _waitAudio(
+  WidgetTester tester,
+  ParentSessionRepositoryImpl parent,
+) async {
+  final before = await _audioBytes(parent);
+  final deadline = DateTime.now().add(const Duration(seconds: 8));
+  while (DateTime.now().isBefore(deadline)) {
+    if (await _audioBytes(parent) > before) return;
+    await tester.pump(const Duration(milliseconds: 100));
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+  }
+  fail('parent audio did not grow from $before');
 }
 
 Future<int> _frames(ParentSessionRepositoryImpl parent) async {
