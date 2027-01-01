@@ -348,7 +348,9 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
         nightAuto: _autoNight,
         crying: crying,
         paused: camera.paused,
-        torchLevel: camera.torchLevel,
+        torchLevel: camera.light.hasFlash && !camera.light.adjustable
+            ? null
+            : camera.torchLevel,
       );
 
   void _onCommand(BabyParent parent, PeerMessage message) {

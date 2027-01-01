@@ -4,12 +4,10 @@ import 'baby_capture.dart';
 
 const lightMin = 0.05;
 const lightMax = 1.0;
-const lampUntil = 0.8;
-const lampStayUntil = 0.75;
 
 double lampBrightness(double level) {
-  final t = level.clamp(lightMin, lampUntil);
-  return 0.05 + (t - lightMin) * (0.95 / (lampUntil - lightMin));
+  final t = level.clamp(lightMin, lightMax);
+  return 0.05 + (t - lightMin) * (0.95 / (lightMax - lightMin));
 }
 
 bool lightLevelOk(double level) =>
@@ -94,12 +92,9 @@ class BabyLight {
       flashOn = await _nativeLevel(wantLevel);
       return;
     }
-    final flash =
-        hasFlash && (flashOn ? wantLevel >= lampStayUntil : wantLevel >= lampUntil);
-    if (flash) {
+    if (hasFlash) {
       await _lamp(false);
       flashOn = await _captureTorch(true, 1);
-      if (!flashOn) await _lamp(true, full: true);
       return;
     }
     if (flashOn) {
@@ -137,8 +132,8 @@ class BabyLight {
     }
   }
 
-  Future<void> _lamp(bool want, {bool full = false}) async {
+  Future<void> _lamp(bool want) async {
     lampOn = want;
-    lampLevelNow = want ? (full ? 1.0 : lampBrightness(level)) : null;
+    lampLevelNow = want ? lampBrightness(level) : null;
   }
 }

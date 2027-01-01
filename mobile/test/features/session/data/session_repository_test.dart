@@ -474,6 +474,25 @@ void main() {
     expect(harness.nativeBaby.torchLevels.last, 0);
   });
 
+  test('a fixed flash sends no strength and ignores a level change', () async {
+    final harness = _Harness();
+    addTearDown(harness.dispose);
+    harness.nativeBaby.torchAdjustable = false;
+    await harness.connect();
+    await harness.parent.setTorch(true, 0.1);
+    await _pump(harness.clock, steps: 4);
+    expect(harness.baby.camera.light.flashOn, isTrue);
+    expect(harness.baby.camera.light.lampOn, isFalse);
+    expect(harness.capture.torchLevel, 1);
+    expect(harness.parent.snapshot.torchLevel, isNull);
+    await harness.parent.setTorch(true, 0.9);
+    await _pump(harness.clock, steps: 4);
+    expect(harness.baby.camera.light.flashOn, isTrue);
+    expect(harness.baby.camera.light.lampOn, isFalse);
+    expect(harness.capture.torchLevel, 1);
+    expect(harness.parent.snapshot.torchLevel, isNull);
+  });
+
   test('status continues while the data channel stays open', () async {
     final harness = _Harness();
     addTearDown(harness.dispose);

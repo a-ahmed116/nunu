@@ -19,32 +19,24 @@ void main() {
     expect(native.torchLevels.last, 0);
   });
 
-  test(
-    'a plain flash uses the screen below 0.8 and holds the flash down to 0.75',
-    () async {
-      final capture = FakeCapture();
-      final native = FakeNative()..torchAdjustable = false;
-      final light = BabyLight(capture: capture, native: native);
-      await light.prepare();
-      await light.set(true, 0.1);
-      expect(light.lampOn, isTrue);
-      expect(light.flashOn, isFalse);
-      expect(capture.torch, isFalse);
-      await light.set(true, 0.9);
-      expect(light.flashOn, isTrue);
-      expect(light.lampOn, isFalse);
-      expect(capture.torchLevel, 1);
-      await light.set(true, 0.77);
-      expect(light.flashOn, isTrue);
-      expect(light.lampOn, isFalse);
-      await light.set(true, 0.7);
-      expect(light.flashOn, isFalse);
-      expect(light.lampOn, isTrue);
-      await light.clear();
-      expect(light.flashOn, isFalse);
-      expect(light.lampOn, isFalse);
-    },
-  );
+  test('a fixed flash turns fully on at 0.1 and uses no lamp', () async {
+    final capture = FakeCapture();
+    final native = FakeNative()..torchAdjustable = false;
+    final light = BabyLight(capture: capture, native: native);
+    await light.prepare();
+    await light.set(true, 0.1);
+    expect(light.flashOn, isTrue);
+    expect(light.lampOn, isFalse);
+    expect(capture.torch, isTrue);
+    expect(capture.torchLevel, 1);
+    await light.set(true, 0.9);
+    expect(light.flashOn, isTrue);
+    expect(light.lampOn, isFalse);
+    expect(capture.torchLevel, 1);
+    await light.clear();
+    expect(light.flashOn, isFalse);
+    expect(light.lampOn, isFalse);
+  });
 
   test('a phone without a flash uses the screen for the whole bar', () async {
     final capture = FakeCapture()..torchPresent = false;
@@ -92,16 +84,15 @@ void main() {
     expect(light.lampOn, isFalse);
   });
 
-  test('a failed plain flash uses the lamp at full', () async {
+  test('a refused fixed flash stays off', () async {
     final capture = FakeCapture()..torchOk = false;
     final native = FakeNative()..torchAdjustable = false;
     final light = BabyLight(capture: capture, native: native);
     await light.prepare();
-    await light.set(true, 0.9);
+    await light.set(true, 0.1);
     expect(light.flashOn, isFalse);
-    expect(light.lampOn, isTrue);
-    expect(light.lampLevelNow, 1);
-    expect(light.on, isTrue);
+    expect(light.lampOn, isFalse);
+    expect(light.on, isFalse);
   });
 
   test('many fast levels apply the last one', () async {

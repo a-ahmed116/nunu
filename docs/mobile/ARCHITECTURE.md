@@ -122,7 +122,7 @@ Baby to parent:
 
 | Message | Fields | When |
 |---|---|---|
-| `status` | `battery` 0..1 or null, `charging` bool, `camera` bool, `mic` bool, `torch` `off`/`on`/`none`, `night` bool, `nightAuto` bool, `crying` bool, `paused` bool default false, `torchLevel` 0.05..1 or null | every 2 s and on change; also the heartbeat. `torch: on` means a light is on. `torchLevel` null means an older baby phone |
+| `status` | `battery` 0..1 or null, `charging` bool, `camera` bool, `mic` bool, `torch` `off`/`on`/`none`, `night` bool, `nightAuto` bool, `crying` bool, `paused` bool default false, `torchLevel` 0.05..1 or null | every 2 s and on change; also the heartbeat. `torch: on` means a light is on. `torchLevel` null means an older baby phone, or a phone that has a flash but cannot change its strength |
 | `level` | `v` 0..1 | 5 times a second |
 | `event` | `id` int, `kind` `cry`/`move`/`wake`, `at` ms since session start, `ms` length or null | on start (`ms` null) and on end of a cry |
 | `end` | none | baby pressed End |
@@ -298,7 +298,7 @@ abstract interface class NunuNative {
 
 `setNightExposure(true)` changes the running camera to 10 fps on the same track. `setNightExposure(false)` leaves the camera at 24 fps and night processing goes on. `setScreenBrightness(null)` returns control to the system. Both screen calls must be undone when `/baby` or Live closes, also after an error.
 
-`isTorchAdjustable()` is true when the back wide-angle camera has a torch, even before the capture session has started. On Android it is false: strength needs `FLASH_STRENGTH_LEVEL` on the repeating request, and this plugin does not own that request. `setTorchLevel` 0 turns the flash off; above 0 is full on Android and a share of the maximum on iPhone. After a night change the last wished flash level is set again.
+`isTorchAdjustable()` is true when the back wide-angle camera has a torch, even before the capture session has started. When it is false and the phone has a flash, the flash is fully on for every asked level and the screen lamp stays off. When the phone has no flash, the screen lamp follows the whole bar. A flash that refuses to turn on stays off and does not fall back to the lamp. `setTorchLevel` 0 turns the flash off; above 0 is a share of the maximum when the strength can change, and full on when it cannot. After a night change the last wished flash level is set again.
 
 ## 11. Security
 
