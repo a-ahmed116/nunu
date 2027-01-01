@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:nunu/app.dart';
+import 'package:nunu/core/diagnostics/diagnostics_log.dart';
 import 'package:nunu/core/di/injection.dart';
 import 'package:nunu/core/time/clock.dart';
 import 'package:nunu/core/widgets/video_surface.dart';
@@ -256,6 +257,16 @@ void main() {
             label: () => 'flash did not turn on torch=${parent.snapshot.torch}',
           );
         }
+        expect(baby.camera.light.flashOn, isTrue);
+        expect(baby.camera.light.lampOn, isFalse);
+        await parent.setTorch(true, 1);
+        await waitUntil(
+          tester,
+          () => parent.snapshot.torch == TorchState.on,
+          const Duration(seconds: 5),
+          label: () => 'flash left on after level 1 torch=${parent.snapshot.torch}',
+        );
+        _step('real flash on');
         await waitUntil(
           tester,
           () => find.byType(LiveLightBar).evaluate().isNotEmpty,
@@ -489,6 +500,7 @@ void main() {
         const Duration(seconds: 20),
         label: () => 'baby waiting page missing',
       );
+      _step('baby page opened');
       final baby = getIt<BabySessionRepository>();
       await waitUntil(
         tester,
@@ -514,6 +526,17 @@ void main() {
         label: () =>
             'baby camera missing on the waiting page preview=${baby.previewStream != null} cameraOk=${baby.snapshot.cameraOk}',
       );
+      await waitUntil(
+        tester,
+        () => DiagnosticsLog.lines.any((line) => line.contains('camera picture')),
+        const Duration(seconds: 5),
+        label: () => 'camera picture missing from the diagnostics log',
+      );
+      for (final line in DiagnosticsLog.lines) {
+        if (line.contains('camera stream') || line.contains('camera picture')) {
+          _step(line);
+        }
+      }
       _step('baby waiting camera before parent');
 
       final addresses = await localLanAddresses();
