@@ -39,6 +39,7 @@ class NunuNativePlugin :
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         appContext = binding.applicationContext
+        Torch.attach(binding.applicationContext)
         methods = MethodChannel(binding.binaryMessenger, "nunu/native")
         events = EventChannel(binding.binaryMessenger, "nunu/native/events")
         methods.setMethodCallHandler(this)
@@ -58,6 +59,7 @@ class NunuNativePlugin :
         mic?.stop()
         mic = null
         Torch.closed()
+        Torch.detach()
         PipController.listener = null
         appContext = null
     }

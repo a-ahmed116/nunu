@@ -298,7 +298,7 @@ abstract interface class NunuNative {
 
 `setNightExposure(true)` changes the running camera to 10 fps on the same track. `setNightExposure(false)` leaves the camera at 24 fps and night processing goes on. `setScreenBrightness(null)` returns control to the system. Both screen calls must be undone when `/baby` or Live closes, also after an error.
 
-`isTorchAdjustable()` is true when the back wide-angle camera has a torch, even before the capture session has started. On Android it is false: strength needs `FLASH_STRENGTH_LEVEL` on the repeating request, and this plugin does not own that request. `setTorchLevel` 0 turns the flash off; above 0 is full on Android and a share of the maximum on iPhone. After a night change the last wished flash level is set again.
+`isTorchAdjustable()` is true when the back wide-angle camera has a torch, even before the capture session has started. On Android it is true only on API 35 or later, when the camera in use, or the back camera before it opens, has a flash and `FLASH_TORCH_STRENGTH_MAX_LEVEL` is above 1. `setTorchLevel` 0 turns the flash off. Above 0 is a share of the maximum on iPhone, and on such an Android phone `FLASH_STRENGTH_LEVEL` with `FLASH_MODE_TORCH`, mapping 0.05..1 to 1..max. Other Android phones stay full on. After a night change the last wished flash level is set again.
 
 ## 11. Security
 
