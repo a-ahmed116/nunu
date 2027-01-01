@@ -30,17 +30,6 @@ class _VideoSurfaceState extends State<VideoSurface> {
   var _ready = false;
   var _shown = false;
 
-  bool get _widgetTest {
-    var test = false;
-    assert(() {
-      test = WidgetsBinding.instance.runtimeType.toString().contains(
-        'TestWidgetsFlutterBinding',
-      );
-      return true;
-    }());
-    return test;
-  }
-
   MediaStream? get _media {
     final stream = widget.stream;
     return stream is MediaStream ? stream : null;
@@ -49,7 +38,7 @@ class _VideoSurfaceState extends State<VideoSurface> {
   @override
   void initState() {
     super.initState();
-    if (_media != null || (widget.early && !_widgetTest)) unawaited(_open());
+    if (_media != null || widget.early) unawaited(_open());
   }
 
   Future<void> _open() async {
@@ -71,6 +60,7 @@ class _VideoSurfaceState extends State<VideoSurface> {
   }
 
   void _onFirstFrame() {
+    if (!mounted) return;
     widget.onFirstFrame?.call();
     if (!widget.early || _shown) return;
     setState(() => _shown = true);

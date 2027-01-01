@@ -457,6 +457,7 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
       lamp: camera.lampOn,
       cameraOk: camera.cameraOk,
       cameraOpen: capture.current?.stream != null,
+      previewReady: capture.preview != null,
       mic: camera.mic,
       port: _port,
       babyId: _babyId,

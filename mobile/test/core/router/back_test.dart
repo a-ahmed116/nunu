@@ -35,6 +35,7 @@ import 'package:nunu_native/nunu_native.dart';
 import '../../fake_clock.dart';
 import '../../parent_session_fake.dart';
 import '../../session_fakes.dart';
+import '../../webrtc_channels.dart';
 
 void main() {
   late FakeParentSession session;
@@ -42,6 +43,7 @@ void main() {
   late FakeClock clock;
 
   setUp(() async {
+    mockWebrtcChannels();
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     await getIt.reset();
     session = FakeParentSession();

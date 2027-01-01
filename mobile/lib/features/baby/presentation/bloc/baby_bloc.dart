@@ -168,6 +168,7 @@ class BabyBloc extends Bloc<BabyEvent, BabyState> {
         lamp: snap.lamp,
         cameraOk: snap.cameraOk,
         cameraOpen: snap.cameraOpen,
+        previewReady: snap.previewReady,
         mic: snap.mic,
       ),
     );

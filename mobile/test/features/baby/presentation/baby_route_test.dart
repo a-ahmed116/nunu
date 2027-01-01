@@ -23,12 +23,14 @@ import 'package:nunu_native/nunu_native.dart';
 
 import '../../../fake_clock.dart';
 import '../../../session_fakes.dart';
+import '../../../webrtc_channels.dart';
 
 void main() {
   late _FakeBaby session;
   late FakeClock clock;
 
   setUp(() async {
+    mockWebrtcChannels();
     await getIt.reset();
     session = _FakeBaby();
     clock = FakeClock();

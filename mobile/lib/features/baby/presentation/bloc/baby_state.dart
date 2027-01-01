@@ -19,6 +19,7 @@ abstract class BabyState with _$BabyState {
     @Default(false) bool lamp,
     @Default(true) bool cameraOk,
     @Default(false) bool cameraOpen,
+    @Default(false) bool previewReady,
     @Default(BabyMic.checking) BabyMic mic,
   }) = _BabyState;
 }

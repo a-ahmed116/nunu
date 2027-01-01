@@ -32,12 +32,14 @@ import 'package:nunu_native/nunu_native.dart';
 
 import '../parent_session_fake.dart';
 import '../session_fakes.dart';
+import '../webrtc_channels.dart';
 
 void main() {
   late FakeParentSession session;
   late _FakeBaby baby;
 
   setUp(() async {
+    mockWebrtcChannels();
     await getIt.reset();
     session = FakeParentSession();
     baby = _FakeBaby();

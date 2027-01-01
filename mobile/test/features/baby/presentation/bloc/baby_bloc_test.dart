@@ -35,6 +35,24 @@ void main() {
   );
 
   blocTest<BabyBloc, BabyState>(
+    'a preview while the microphone is pending gives a new state',
+    build: () => BabyBloc(session: session, clock: clock),
+    act: (bloc) async {
+      bloc.add(const BabyEvent.started());
+      await Future<void>.delayed(Duration.zero);
+      session.push(watching: 0, previewReady: true);
+    },
+    expect: () => [
+      isA<BabyState>()
+          .having((s) => s.previewReady, 'previewReady', isFalse)
+          .having((s) => s.cameraOpen, 'cameraOpen', isFalse),
+      isA<BabyState>()
+          .having((s) => s.previewReady, 'previewReady', isTrue)
+          .having((s) => s.cameraOpen, 'cameraOpen', isFalse),
+    ],
+  );
+
+  blocTest<BabyBloc, BabyState>(
     'the state changes when the camera opens',
     build: () => BabyBloc(session: session, clock: clock),
     act: (bloc) async {
@@ -183,7 +201,11 @@ class _FakeBaby implements BabySessionRepository {
   @override
   void setInFront(bool inFront) {}
 
-  void push({required int watching, bool cameraOpen = false}) {
+  void push({
+    required int watching,
+    bool cameraOpen = false,
+    bool previewReady = false,
+  }) {
     _snapshot = BabySessionSnapshot(
       running: true,
       watching: watching,
@@ -192,6 +214,7 @@ class _FakeBaby implements BabySessionRepository {
       nightOn: false,
       torchOn: false,
       cameraOpen: cameraOpen,
+      previewReady: previewReady,
       port: 9,
       babyId: 'baby',
       qr: 'qr',

@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../../../core/widgets/house/design.dart';
 import '../../../../core/widgets/house/hill_panel.dart';
 import '../../../../core/widgets/house/moon_face.dart';
-import '../../../../core/widgets/video_surface.dart';
 
 class BabyCameraPage extends StatelessWidget {
   const BabyCameraPage({
@@ -26,7 +25,9 @@ class BabyCameraPage extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (showCamera) VideoSurface(preview: preview, early: true),
+        if (showCamera)
+          preview ??
+              ColoredBox(color: Theme.of(context).scaffoldBackgroundColor),
         Align(
           alignment: Alignment.bottomCenter,
           child: HillPanel(

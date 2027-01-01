@@ -13,6 +13,7 @@ class BabySessionSnapshot {
     this.lamp = false,
     this.cameraOk = true,
     this.cameraOpen = false,
+    this.previewReady = false,
     this.mic = BabyMic.checking,
     required this.port,
     required this.babyId,
@@ -29,6 +30,7 @@ class BabySessionSnapshot {
   final bool lamp;
   final bool cameraOk;
   final bool cameraOpen;
+  final bool previewReady;
   final BabyMic mic;
   final int port;
   final String babyId;
@@ -45,6 +47,7 @@ class BabySessionSnapshot {
     lamp: false,
     cameraOk: true,
     cameraOpen: false,
+    previewReady: false,
     port: 0,
     babyId: '',
     qr: '',

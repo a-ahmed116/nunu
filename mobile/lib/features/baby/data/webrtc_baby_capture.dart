@@ -52,7 +52,6 @@ class WebrtcBabyCapture implements BabyCapture {
           ? null
           : video.getVideoTracks().first;
       if (videoTrack != null) await _sendStream!.addTrack(videoTrack);
-      _videoStream = video;
       _current = CapturedMedia(
         stream: _sendStream,
         videoTrackId: videoTrack?.id,
