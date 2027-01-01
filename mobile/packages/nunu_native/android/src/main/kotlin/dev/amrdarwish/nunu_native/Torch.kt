@@ -10,10 +10,12 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Log
 import android.util.Range
 import android.view.Surface
 import com.cloudwebrtc.webrtc.FlutterWebRTCPlugin
 import kotlin.math.roundToInt
+import org.webrtc.CameraEnumerationAndroid
 import org.webrtc.VideoCapturer
 
 fun torchStrengthLevel(level: Double, maxLevel: Int): Int {
@@ -24,6 +26,7 @@ fun torchStrengthLevel(level: Double, maxLevel: Int): Int {
 }
 
 object Torch {
+    private const val TAG = "Torch"
     @Volatile private var wished = 0.0
     @Volatile private var context: Context? = null
     private val main = Handler(Looper.getMainLooper())
@@ -91,18 +94,20 @@ object Torch {
 
     private fun apply(on: Boolean): Boolean {
         return try {
-            val capturer = capturer() ?: return false
-            val session = field(capturer, "currentSession") ?: return false
-            val captureSession = field(session, "captureSession") as? CameraCaptureSession ?: return false
-            val device = field(session, "cameraDevice") as? CameraDevice ?: return false
-            val format = field(session, "captureFormat") ?: return false
-            val fpsFactor = (field(session, "fpsUnitFactor") as? Number)?.toInt() ?: return false
-            val surface = field(session, "surface") as? Surface ?: return false
-            val handler = field(session, "cameraThreadHandler") as? Handler ?: return false
-            val rate = field(format, "framerate") as? Range<*> ?: return false
-            val min = (rate.lower as? Number)?.toInt() ?: return false
-            val max = (rate.upper as? Number)?.toInt() ?: return false
-            if (fpsFactor == 0) return false
+            val capturer = capturer() ?: return fail("capturer")
+            val session = field(capturer, "currentSession") ?: return fail("currentSession")
+            val captureSession = field(session, "captureSession") as? CameraCaptureSession
+                ?: return fail("captureSession")
+            val device = field(session, "cameraDevice") as? CameraDevice ?: return fail("cameraDevice")
+            val format = field(session, "captureFormat") as? CameraEnumerationAndroid.CaptureFormat
+                ?: return fail("captureFormat")
+            val fpsFactor = (field(session, "fpsUnitFactor") as? Number)?.toInt()
+                ?: return fail("fpsUnitFactor")
+            val surface = field(session, "surface") as? Surface ?: return fail("surface")
+            val handler = field(session, "cameraThreadHandler") as? Handler
+                ?: return fail("cameraThreadHandler")
+            val rate = format.framerate ?: return fail("framerate")
+            if (fpsFactor == 0) return fail("fpsUnitFactor")
             val request = device.createCaptureRequest(CameraDevice.TEMPLATE_RECORD)
             request.set(
                 CaptureRequest.FLASH_MODE,
@@ -114,15 +119,24 @@ object Torch {
                     request.set(CaptureRequest.FLASH_STRENGTH_LEVEL, torchStrengthLevel(wished, maxLevel))
                 }
             }
-            request.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, Range(min / fpsFactor, max / fpsFactor))
+            request.set(
+                CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE,
+                Range(rate.min / fpsFactor, rate.max / fpsFactor),
+            )
             request.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
             request.set(CaptureRequest.CONTROL_AE_LOCK, false)
             request.addTarget(surface)
             captureSession.setRepeatingRequest(request.build(), null, handler)
             true
-        } catch (_: Throwable) {
+        } catch (error: Throwable) {
+            Log.w(TAG, error.javaClass.name)
             false
         }
+    }
+
+    private fun fail(name: String): Boolean {
+        Log.w(TAG, name)
+        return false
     }
 
     private fun cameraId(manager: CameraManager): String? {
