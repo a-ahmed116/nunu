@@ -38,6 +38,19 @@ void main() {
     expect(light.lampOn, isFalse);
   });
 
+  test('a flash missed at the start is used on the next light', () async {
+    final capture = FakeCapture()..torchPresent = false;
+    final native = FakeNative()..torchAdjustable = false;
+    final light = BabyLight(capture: capture, native: native);
+    await light.prepare();
+    expect(light.hasFlash, isFalse);
+    capture.torchPresent = true;
+    await light.set(true, 0.1);
+    expect(light.flashOn, isTrue);
+    expect(light.lampOn, isFalse);
+    expect(capture.torch, isTrue);
+  });
+
   test('a phone without a flash uses the screen for the whole bar', () async {
     final capture = FakeCapture()..torchPresent = false;
     final native = FakeNative()..torchAdjustable = false;

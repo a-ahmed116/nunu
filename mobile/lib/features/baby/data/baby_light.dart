@@ -87,6 +87,7 @@ class BabyLight {
       await _off();
       return;
     }
+    if (!adjustable && !hasFlash) await prepare();
     if (adjustable) {
       await _lamp(false);
       flashOn = await _nativeLevel(wantLevel);
@@ -96,10 +97,6 @@ class BabyLight {
       await _lamp(false);
       flashOn = await _captureTorch(true, 1);
       return;
-    }
-    if (flashOn) {
-      await _captureTorch(false, 0);
-      flashOn = false;
     }
     await _lamp(true);
   }
