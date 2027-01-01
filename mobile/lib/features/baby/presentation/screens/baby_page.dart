@@ -129,6 +129,8 @@ class _BabyPageState extends State<BabyPage> with WidgetsBindingObserver {
                     ? VideoSurface(
                         key: _previewKey,
                         stream: session.previewStream,
+                        early: true,
+                        onFirstFrame: session.notePicture,
                       )
                     : null,
                 onBack: () => _back(state.phase),

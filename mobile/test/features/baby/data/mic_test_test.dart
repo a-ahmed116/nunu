@@ -24,6 +24,7 @@ void main() {
     camera = BabyCamera(clock: clock, capture: capture, native: native)
       ..parentsPresent = () => linked;
     await camera.ensureOpen();
+    camera.onLuma();
     await _settle();
     expect(capture.listens, 1);
     expect(camera.mic, BabyMic.checking);

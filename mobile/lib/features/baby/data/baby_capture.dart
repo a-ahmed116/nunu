@@ -24,8 +24,12 @@ class CapturedMedia {
 
 abstract interface class BabyCapture {
   CapturedMedia? get current;
+  Object? get preview;
 
-  Future<CapturedMedia> open({required bool microphone});
+  Future<CapturedMedia> open({
+    required bool microphone,
+    void Function()? onCamera,
+  });
   Future<void> listen();
   Future<void> stopListening({required bool keepRecording});
   Future<bool> hasTorch();

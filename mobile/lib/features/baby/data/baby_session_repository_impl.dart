@@ -130,7 +130,10 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
   BabySessionSnapshot get snapshot => _snapshot;
 
   @override
-  Object? get previewStream => capture.current?.stream;
+  Object? get previewStream => capture.preview ?? capture.current?.stream;
+
+  @override
+  void notePicture() => camera.notePicture();
 
   @override
   Future<void> start() async {

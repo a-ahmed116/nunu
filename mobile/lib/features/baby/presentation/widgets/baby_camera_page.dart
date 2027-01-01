@@ -26,7 +26,7 @@ class BabyCameraPage extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (showCamera) VideoSurface(preview: preview),
+        if (showCamera) VideoSurface(preview: preview, early: true),
         Align(
           alignment: Alignment.bottomCenter,
           child: HillPanel(

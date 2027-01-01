@@ -11,6 +11,7 @@ import 'baby_light.dart';
 import 'mic_test.dart';
 
 const Duration torchLimit = Duration(seconds: 60);
+const Duration micWait = Duration(seconds: 2);
 const Duration cameraRetryEvery = Duration(seconds: 5);
 const Duration cameraDeadAfter = Duration(seconds: 10);
 const Duration cameraDeadSlowAfter = Duration(minutes: 1);
@@ -50,6 +51,10 @@ class BabyCamera {
   var _stoppedWhilePaused = false;
   var _awaitingPicture = false;
   Duration? _openFrom;
+  var _loggedOpen = false;
+  var _loggedStream = false;
+  var _loggedPicture = false;
+  Timer? _micWait;
   void Function()? onChange;
   void Function(bool on)? onTorch;
   Future<void> Function()? onReopened;
@@ -68,7 +73,11 @@ class BabyCamera {
   Future<void> testMic() =>
       _testing ??= _testMic().whenComplete(() => _testing = null);
 
-  void cancelMicTest() => _micTest.cancel();
+  void cancelMicTest() {
+    _micWait?.cancel();
+    _micWait = null;
+    _micTest.cancel();
+  }
 
   Future<void> _testMic() async {
     Future<bool?>? started;
@@ -125,6 +134,23 @@ class BabyCamera {
 
   void beginOpenClock() {
     _openFrom = clock.uptime();
+    _loggedOpen = false;
+    _loggedStream = false;
+    _loggedPicture = false;
+  }
+
+  void notePicture() {
+    if (_loggedPicture) return;
+    _loggedPicture = true;
+    _logFromStart('camera picture');
+  }
+
+  void _logFromStart(String name) {
+    final from = _openFrom;
+    if (from == null) return;
+    DiagnosticsLog.add(
+      '$name ${clock.uptime().inMilliseconds - from.inMilliseconds} ms',
+    );
   }
 
   Future<void> ensureOpen() {
@@ -173,13 +199,18 @@ class BabyCamera {
     if (!_wanted || capture.current != null) return;
     final relink = _faultSince != null;
     try {
-      final opened = await capture.open(microphone: microphoneAllowed);
-      final openFrom = _openFrom;
-      if (openFrom != null) {
-        _openFrom = null;
-        DiagnosticsLog.add(
-          'camera open ${clock.uptime().inMilliseconds - openFrom.inMilliseconds} ms',
-        );
+      final opened = await capture.open(
+        microphone: microphoneAllowed,
+        onCamera: () {
+          if (_loggedStream) return;
+          _loggedStream = true;
+          _logFromStart('camera stream');
+          onChange?.call();
+        },
+      );
+      if (!_loggedOpen) {
+        _loggedOpen = true;
+        _logFromStart('camera open');
       }
       if (!_wanted) {
         await light.clear();
@@ -215,7 +246,11 @@ class BabyCamera {
         micOk = false;
         _setMic(microphoneAllowed ? BabyMic.silent : BabyMic.refused);
       } else if (mic == BabyMic.checking) {
-        unawaited(testMic());
+        _micWait?.cancel();
+        _micWait = clock.once(micWait, () {
+          _micWait = null;
+          unawaited(testMic());
+        });
       }
       onChange?.call();
       if (relink) await onReopened?.call();
@@ -310,6 +345,11 @@ class BabyCamera {
       cameraOk = true;
       onChange?.call();
     }
+    if (_micWait != null) {
+      _micWait!.cancel();
+      _micWait = null;
+      unawaited(testMic());
+    }
     _clearIfWell();
   }
 
@@ -373,7 +413,7 @@ class BabyCamera {
     _torchTimer?.cancel();
     _torchTimer = null;
     _setTorchOn(false);
-    _micTest.cancel();
+    cancelMicTest();
     final testing = _testing;
     await _enqueue(() async {
       await light.clear();

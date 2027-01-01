@@ -56,6 +56,7 @@ abstract interface class BabySessionRepository {
   Stream<BabySessionSnapshot> get snapshots;
   BabySessionSnapshot get snapshot;
   Object? get previewStream;
+  void notePicture();
 
   Future<void> start();
   Future<void> end();

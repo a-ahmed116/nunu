@@ -266,6 +266,9 @@ class _FakeBaby implements BabySessionRepository {
   Object? get previewStream => null;
 
   @override
+  void notePicture() {}
+
+  @override
   Future<void> start() async {
     _snapshot = const BabySessionSnapshot(
       running: true,

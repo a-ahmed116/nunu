@@ -600,6 +600,97 @@ void main() {
     await _waitUntil(clock, () => baby.snapshot.glow);
   });
 
+  test('the preview stream arrives before the microphone finishes', () async {
+    final clock = FakeClock();
+    final native = FakeNative();
+    final capture = FakeCapture()..holdMic = Completer<void>();
+    final baby = BabySessionRepositoryImpl(
+      clock: clock,
+      native: native,
+      discovery: FakeDiscovery(),
+      capture: capture,
+      mediaFactory: ({localStream}) => MediaPairing().baby(
+        localStream: localStream ?? capture.current?.stream,
+      ),
+      cryPlatform: CryPlatform.android,
+      serverFactory: (name) => SessionServer(
+        addressCheck: isAllowedRemoteOrLoopback,
+        deviceName: name,
+      ),
+    );
+    addTearDown(() async {
+      final hold = capture.holdMic;
+      if (hold != null && !hold.isCompleted) hold.complete();
+      await baby.end();
+      await native.close();
+    });
+    final starting = baby.start();
+    await _waitUntil(clock, () => baby.previewStream != null);
+    expect(capture.current, isNull);
+    expect(baby.snapshot.cameraOpen, isFalse);
+    capture.holdMic!.complete();
+    await starting;
+    expect(capture.current, isNotNull);
+    expect(baby.snapshot.cameraOpen, isTrue);
+  });
+
+  test('the microphone test waits for the first picture or two seconds', () async {
+    final clock = FakeClock();
+    final native = FakeNative();
+    final capture = FakeCapture();
+    final baby = BabySessionRepositoryImpl(
+      clock: clock,
+      native: native,
+      discovery: FakeDiscovery(),
+      capture: capture,
+      mediaFactory: ({localStream}) => MediaPairing().baby(
+        localStream: localStream ?? capture.current?.stream,
+      ),
+      cryPlatform: CryPlatform.android,
+      serverFactory: (name) => SessionServer(
+        addressCheck: isAllowedRemoteOrLoopback,
+        deviceName: name,
+      ),
+    );
+    addTearDown(() async {
+      await baby.end();
+      await native.close();
+    });
+    await baby.start();
+    await _waitUntil(clock, () => capture.current != null);
+    expect(capture.listens, 0);
+    baby.camera.onLuma();
+    await _waitUntil(clock, () => capture.listens == 1);
+    await baby.end();
+
+    final laterClock = FakeClock();
+    final laterNative = FakeNative();
+    final laterCapture = FakeCapture();
+    final later = BabySessionRepositoryImpl(
+      clock: laterClock,
+      native: laterNative,
+      discovery: FakeDiscovery(),
+      capture: laterCapture,
+      mediaFactory: ({localStream}) => MediaPairing().baby(
+        localStream: localStream ?? laterCapture.current?.stream,
+      ),
+      cryPlatform: CryPlatform.android,
+      serverFactory: (name) => SessionServer(
+        addressCheck: isAllowedRemoteOrLoopback,
+        deviceName: name,
+      ),
+    );
+    addTearDown(() async {
+      await later.end();
+      await laterNative.close();
+    });
+    await later.start();
+    await _waitUntil(laterClock, () => laterCapture.current != null);
+    expect(laterCapture.listens, 0);
+    laterClock.elapse(const Duration(seconds: 2));
+    await _waitUntil(laterClock, () => laterCapture.listens == 1);
+  });
+
   test('the camera opens while the broadcast is still waiting', () async {
     final clock = FakeClock();
     final native = FakeNative();

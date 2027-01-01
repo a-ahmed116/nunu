@@ -148,6 +148,12 @@ class FakeCapture implements BabyCapture {
   @override
   CapturedMedia? get current => _current;
 
+  @override
+  Object? get preview => _preview;
+
+  Object? _preview;
+  Completer<void>? holdMic;
+
   Future<void> _delay() async {
     if (openDelay > Duration.zero) {
       await Future<void>.delayed(openDelay);
@@ -155,15 +161,22 @@ class FakeCapture implements BabyCapture {
   }
 
   @override
-  Future<CapturedMedia> open({required bool microphone}) async {
+  Future<CapturedMedia> open({
+    required bool microphone,
+    void Function()? onCamera,
+  }) async {
     opens += 1;
     await _delay();
     if (failOpens > 0) {
       failOpens -= 1;
       throw StateError('camera');
     }
-    audioTrack = microphone ? CaptureTrack('audio-$opens') : null;
     videoTrack = CaptureTrack('video-$opens');
+    _preview = 'preview-$opens';
+    onCamera?.call();
+    final hold = holdMic;
+    if (hold != null) await hold.future;
+    audioTrack = microphone ? CaptureTrack('audio-$opens') : null;
     _current = CapturedMedia(
       stream: 'stream-$opens',
       videoTrackId: videoTrack!.id,
@@ -214,6 +227,7 @@ class FakeCapture implements BabyCapture {
     audioTrack?.stopped = true;
     videoTrack?.stopped = true;
     _current = null;
+    _preview = null;
     torch = false;
   }
 }

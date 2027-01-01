@@ -17,7 +17,13 @@ class WebrtcBabyCapture implements BabyCapture {
   CapturedMedia? get current => _current;
 
   @override
-  Future<CapturedMedia> open({required bool microphone}) async {
+  Object? get preview => _videoStream;
+
+  @override
+  Future<CapturedMedia> open({
+    required bool microphone,
+    void Function()? onCamera,
+  }) async {
     await close();
     try {
       _sendStream = await createLocalMediaStream('nunu-baby');
@@ -37,6 +43,8 @@ class WebrtcBabyCapture implements BabyCapture {
       MediaStreamTrack? audioTrack;
       try {
         video = await videoFuture;
+        _videoStream = video;
+        onCamera?.call();
       } finally {
         audioTrack = await audioFuture;
       }
