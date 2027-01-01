@@ -28,31 +28,29 @@ object Torch {
     @Volatile private var context: Context? = null
     private val main = Handler(Looper.getMainLooper())
     private var restoreUntil = 0L
+    private val retry = Runnable { retryRestore() }
 
     fun attach(context: Context) {
         this.context = context.applicationContext
     }
 
     fun detach() {
-        main.removeCallbacks(::retryRestore)
+        main.removeCallbacks(retry)
         context = null
     }
 
     fun adjustable(): Boolean {
         return try {
-            if (Build.VERSION.SDK_INT < 35) return false
             val manager = context?.getSystemService(CameraManager::class.java) ?: return false
             val id = cameraId(manager) ?: return false
-            val characteristics = manager.getCameraCharacteristics(id)
-            if (characteristics.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) != true) return false
-            val max = characteristics.get(CameraCharacteristics.FLASH_TORCH_STRENGTH_MAX_LEVEL) ?: return false
-            max > 1
+            strengthMax(id) > 1
         } catch (_: Throwable) {
             false
         }
     }
 
     fun set(level: Double): Boolean {
+        main.removeCallbacks(retry)
         wished = level.coerceIn(0.0, 1.0)
         val ok = apply(wished > 0.0)
         if (!ok) wished = 0.0
@@ -61,19 +59,15 @@ object Torch {
 
     fun restore(): Boolean {
         if (wished <= 0.0) return true
-        val ok = apply(true)
-        if (ok) return true
-        if (adjustable()) {
-            restoreUntil = SystemClock.uptimeMillis() + 2000
-            main.postDelayed(::retryRestore, 50)
-            return false
-        }
-        wished = 0.0
+        main.removeCallbacks(retry)
+        if (apply(true)) return true
+        restoreUntil = SystemClock.uptimeMillis() + 2000
+        main.postDelayed(retry, 50)
         return false
     }
 
     fun closed() {
-        main.removeCallbacks(::retryRestore)
+        main.removeCallbacks(retry)
         wished = 0.0
     }
 
@@ -81,10 +75,18 @@ object Torch {
         if (wished <= 0.0) return
         if (apply(true)) return
         if (SystemClock.uptimeMillis() < restoreUntil) {
-            main.postDelayed(::retryRestore, 50)
+            main.postDelayed(retry, 50)
         } else {
             wished = 0.0
         }
+    }
+
+    private fun strengthMax(id: String): Int {
+        if (Build.VERSION.SDK_INT < 35) return 1
+        val manager = context?.getSystemService(CameraManager::class.java) ?: return 1
+        val characteristics = manager.getCameraCharacteristics(id)
+        if (characteristics.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) != true) return 1
+        return characteristics.get(CameraCharacteristics.FLASH_TORCH_STRENGTH_MAX_LEVEL) ?: 1
     }
 
     private fun apply(on: Boolean): Boolean {
@@ -106,12 +108,11 @@ object Torch {
                 CaptureRequest.FLASH_MODE,
                 if (on) CaptureRequest.FLASH_MODE_TORCH else CaptureRequest.FLASH_MODE_OFF,
             )
-            if (on && adjustable()) {
-                val manager = context?.getSystemService(CameraManager::class.java) ?: return false
-                val strengthMax = manager
-                    .getCameraCharacteristics(device.id)
-                    .get(CameraCharacteristics.FLASH_TORCH_STRENGTH_MAX_LEVEL) ?: return false
-                request.set(CaptureRequest.FLASH_STRENGTH_LEVEL, torchStrengthLevel(wished, strengthMax))
+            if (on) {
+                val maxLevel = strengthMax(device.id)
+                if (maxLevel > 1) {
+                    request.set(CaptureRequest.FLASH_STRENGTH_LEVEL, torchStrengthLevel(wished, maxLevel))
+                }
             }
             request.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, Range(min / fpsFactor, max / fpsFactor))
             request.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
