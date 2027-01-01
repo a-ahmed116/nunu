@@ -241,11 +241,12 @@ def publish(artifact, token, state):
 
 
 def sidelight_running():
-    result = subprocess.run(["pgrep", "-x", "-u", str(os.getuid()), "sidelight"],
-                            stdout=subprocess.DEVNULL, timeout=30)
-    if result.returncode > 1:
-        raise Failure("pgrep failed")
-    return result.returncode == 0
+    for process in Path("/proc").glob("[0-9]*"):
+        with contextlib.suppress(OSError):
+            program = os.readlink(process / "exe").removesuffix(" (deleted)")
+            if process.stat().st_uid == os.getuid() and Path(program).name == "sidelight":
+                return True
+    return False
 
 
 def wait_for_sidelight(running, seconds, interval):
@@ -475,7 +476,7 @@ def setup():
     refuse_root()
     if not os.access(OPENSSL, os.X_OK):
         raise Failure(f"required program is missing: {OPENSSL}")
-    for program in ("systemctl", "systemd-run", "pgrep", "sudo"):
+    for program in ("systemctl", "systemd-run", "sudo"):
         if not shutil.which(program):
             raise Failure(f"required program is missing: {program}")
     find_certificate_updater()
