@@ -6,8 +6,16 @@ typedef BabyMediaAccess = ({bool camera, bool microphone});
 
 Future<BabyMediaAccess> requestBabyMedia() async {
   try {
-    final camera = await Permission.camera.request();
-    final mic = await Permission.microphone.request();
+    final status = await Future.wait([
+      Permission.camera.status,
+      Permission.microphone.status,
+    ]);
+    final camera = status[0].isGranted
+        ? status[0]
+        : await Permission.camera.request();
+    final mic = status[1].isGranted
+        ? status[1]
+        : await Permission.microphone.request();
     return (camera: camera.isGranted, microphone: mic.isGranted);
   } catch (_) {
     return (camera: false, microphone: false);

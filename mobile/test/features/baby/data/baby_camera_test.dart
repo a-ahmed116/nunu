@@ -758,6 +758,127 @@ void main() {
     await starting;
     expect(capture.current, isNull);
   });
+
+  test('notePicture forwards to capture and hello wakes deferred audio', () async {
+    final clock = FakeClock();
+    final pairing = MediaPairing();
+    final nativeBaby = FakeNative();
+    final nativeParent = FakeNative();
+    final capture = FakeCapture()..holdMic = Completer<void>();
+    final discoveryBaby = FakeDiscovery();
+    final discoveryParent = FakeDiscovery();
+    final baby = BabySessionRepositoryImpl(
+      clock: clock,
+      native: nativeBaby,
+      discovery: discoveryBaby,
+      capture: capture,
+      mediaFactory: ({localStream}) =>
+          pairing.baby(localStream: localStream ?? capture.current?.stream),
+      cryPlatform: CryPlatform.android,
+      serverFactory: (name) => SessionServer(
+        addressCheck: isAllowedRemoteOrLoopback,
+        deviceName: name,
+      ),
+    );
+    final parent = ParentSessionRepositoryImpl(
+      clock: clock,
+      native: nativeParent,
+      discovery: discoveryParent,
+      mediaFactory: ({localStream}) => pairing.parent(),
+      alerts: FakeAlerts(),
+      clientFactory: () => SessionClient(hostCheck: _loopbackHost),
+    );
+    addTearDown(() async {
+      final hold = capture.holdMic;
+      if (hold != null && !hold.isCompleted) hold.complete();
+      await parent.end();
+      await baby.end();
+      await nativeBaby.close();
+      await nativeParent.close();
+      await discoveryBaby.dispose();
+      await discoveryParent.dispose();
+    });
+    final starting = baby.start();
+    await _waitUntil(clock, () => baby.previewStream != null);
+    baby.notePicture();
+    expect(capture.pictures, 1);
+
+    await _waitUntil(clock, () => baby.snapshot.port > 0);
+    await parent.startFind();
+    final connecting = parent.connect(
+      NearbyPhone(
+        id: baby.snapshot.babyId,
+        name: 'TestPhone',
+        busy: false,
+        addresses: const ['127.0.0.1'],
+        port: baby.snapshot.port,
+      ),
+    );
+    await _waitUntil(clock, () => capture.audioWakes >= 1);
+    capture.holdMic!.complete();
+    await starting;
+    await connecting;
+    await _waitUntil(clock, () => parent.snapshot.link == LinkState.live);
+  });
+
+  test('first luma refreshes flash availability if initial check missed it', () async {
+    final clock = FakeClock();
+    final native = FakeNative()..torchAdjustable = false;
+    final capture = FakeCapture()..torchPresent = false;
+    final camera = BabyCamera(clock: clock, capture: capture, native: native);
+    addTearDown(() async {
+      await camera.close();
+      await native.close();
+    });
+    await camera.ensureOpen();
+    expect(camera.light.hasFlash, isFalse);
+
+    capture.torchPresent = true;
+    camera.onLuma();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(camera.light.hasFlash, isTrue);
+  });
+
+  test('camera opens before keep-screen-on completes', () async {
+    final clock = FakeClock();
+    final native = _SlowKeepScreenOnNative();
+    final capture = FakeCapture();
+    final discovery = FakeDiscovery();
+    final baby = BabySessionRepositoryImpl(
+      clock: clock,
+      native: native,
+      discovery: discovery,
+      capture: capture,
+      mediaFactory: ({localStream}) => MediaPairing().baby(
+        localStream: localStream ?? capture.current?.stream,
+      ),
+      cryPlatform: CryPlatform.android,
+      serverFactory: (name) => SessionServer(
+        addressCheck: isAllowedRemoteOrLoopback,
+        deviceName: name,
+      ),
+    );
+    addTearDown(() async {
+      if (!native.hold.isCompleted) native.hold.complete();
+      await baby.end();
+      await native.close();
+      await discovery.dispose();
+    });
+    final starting = baby.start();
+    await _waitUntil(clock, () => capture.opens == 1);
+    expect(baby.previewStream, isNotNull);
+    native.hold.complete();
+    await starting;
+  });
+}
+
+class _SlowKeepScreenOnNative extends FakeNative {
+  final hold = Completer<void>();
+
+  @override
+  Future<void> setKeepScreenOn(bool enabled) async {
+    if (enabled) await hold.future;
+  }
 }
 
 class _HungBroadcast extends FakeDiscovery {

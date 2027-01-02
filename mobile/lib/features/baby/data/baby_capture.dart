@@ -29,7 +29,10 @@ abstract interface class BabyCapture {
   Future<CapturedMedia> open({
     required bool microphone,
     void Function()? onCamera,
+    bool Function()? stillWanted,
   });
+  void notePicture();
+  void wakeAudio();
   Future<void> listen();
   Future<void> stopListening({required bool keepRecording});
   Future<bool> hasTorch();

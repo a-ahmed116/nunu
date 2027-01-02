@@ -153,6 +153,18 @@ class FakeCapture implements BabyCapture {
 
   Object? _preview;
   Completer<void>? holdMic;
+  var pictures = 0;
+  var audioWakes = 0;
+
+  @override
+  void notePicture() {
+    pictures += 1;
+  }
+
+  @override
+  void wakeAudio() {
+    audioWakes += 1;
+  }
 
   Future<void> _delay() async {
     if (openDelay > Duration.zero) {
@@ -164,6 +176,7 @@ class FakeCapture implements BabyCapture {
   Future<CapturedMedia> open({
     required bool microphone,
     void Function()? onCamera,
+    bool Function()? stillWanted,
   }) async {
     opens += 1;
     await _delay();

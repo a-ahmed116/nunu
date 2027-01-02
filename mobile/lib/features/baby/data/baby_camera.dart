@@ -51,9 +51,11 @@ class BabyCamera {
   var _stoppedWhilePaused = false;
   var _awaitingPicture = false;
   Duration? _openFrom;
+  var _loggedPerm = false;
   var _loggedOpen = false;
   var _loggedStream = false;
   var _loggedPicture = false;
+  var _flashRefreshed = false;
   Timer? _micWait;
   void Function()? onChange;
   void Function(bool on)? onTorch;
@@ -134,16 +136,26 @@ class BabyCamera {
 
   void beginOpenClock() {
     _openFrom = clock.uptime();
+    _loggedPerm = false;
     _loggedOpen = false;
     _loggedStream = false;
     _loggedPicture = false;
   }
 
+  void notePermissions() {
+    if (_loggedPerm) return;
+    _loggedPerm = true;
+    _logFromStart('camera perm');
+  }
+
   void notePicture() {
+    capture.notePicture();
     if (_loggedPicture) return;
     _loggedPicture = true;
     _logFromStart('camera picture');
   }
+
+  void wakeAudio() => capture.wakeAudio();
 
   void _logFromStart(String name) {
     final from = _openFrom;
@@ -198,6 +210,7 @@ class BabyCamera {
   Future<void> _open() async {
     if (!_wanted || capture.current != null) return;
     final relink = _faultSince != null;
+    _flashRefreshed = false;
     try {
       final opened = await capture.open(
         microphone: microphoneAllowed,
@@ -207,6 +220,7 @@ class BabyCamera {
           _logFromStart('camera stream');
           onChange?.call();
         },
+        stillWanted: () => _wanted,
       );
       if (!_loggedOpen) {
         _loggedOpen = true;
@@ -350,7 +364,19 @@ class BabyCamera {
       _micWait = null;
       unawaited(testMic());
     }
+    if (!_flashRefreshed &&
+        !light.adjustable &&
+        !light.hasFlash &&
+        capture.current != null) {
+      _flashRefreshed = true;
+      unawaited(_refreshFlash());
+    }
     _clearIfWell();
+  }
+
+  Future<void> _refreshFlash() async {
+    await light.prepare();
+    if (_wanted) onChange?.call();
   }
 
   void onLoudness() {
@@ -404,6 +430,7 @@ class BabyCamera {
 
   Future<void> close() async {
     _wanted = false;
+    capture.wakeAudio();
     _check?.cancel();
     _check = null;
     _resumeCheck?.cancel();

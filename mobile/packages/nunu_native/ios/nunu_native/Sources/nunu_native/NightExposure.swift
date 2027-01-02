@@ -26,6 +26,7 @@ enum NightExposure {
 
   static func opened() {
     guard let device = currentDevice() else { return }
+    if openedId == device.uniqueID { return }
     if openedId != nil && openedId != device.uniqueID {
       stopFocusWatch()
       active = false

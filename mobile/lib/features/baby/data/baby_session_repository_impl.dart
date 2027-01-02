@@ -139,7 +139,9 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
   Future<void> start() async {
     if (_running) return;
     final generation = ++_generation;
+    camera.beginOpenClock();
     final access = await mediaAllowed();
+    camera.notePermissions();
     if (!access.camera) {
       _startFault = BabyStartFault.media;
       emit();
@@ -147,7 +149,6 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
     }
     if (generation != _generation) return;
     _startFault = null;
-    camera.beginOpenClock();
     camera.microphoneAllowed = access.microphone;
     night.reset();
     babyEvents.reset();
@@ -164,10 +165,10 @@ class BabySessionRepositoryImpl implements BabySessionRepository {
   }
 
   Future<void> _startBody(int generation) async {
-    await guardNativeVoid(() => native.setKeepScreenOn(true));
-    if (!await _stillStarting(generation)) return;
     _nativeEvents = native.events.listen(_onNative);
     unawaited(camera.ensureOpen());
+    await guardNativeVoid(() => native.setKeepScreenOn(true));
+    if (!await _stillStarting(generation)) return;
     await guardNativeVoid(() => native.watchBattery(true));
     if (!await _stillStarting(generation)) return;
     _name = await discovery.deviceName();

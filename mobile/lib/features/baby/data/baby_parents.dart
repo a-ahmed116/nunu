@@ -89,6 +89,7 @@ class BabyParents {
     _parents[sessionId] = parent;
     camera.setWatching(isNotEmpty);
     night.setWatching(isNotEmpty);
+    camera.wakeAudio();
     await camera.ensureOpen();
     if (!running() || !contains(sessionId)) return;
     if (handle.left) {

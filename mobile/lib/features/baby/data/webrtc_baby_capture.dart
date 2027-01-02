@@ -1,17 +1,33 @@
+import 'dart:async';
+
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:nunu_native/nunu_native.dart';
 
+import '../../../core/time/clock.dart';
 import 'baby_capture.dart';
 
+const Duration babyAudioDefer = Duration(milliseconds: 500);
+
 class WebrtcBabyCapture implements BabyCapture {
-  WebrtcBabyCapture(this.native);
+  WebrtcBabyCapture(
+    this.native, {
+    this.clock = const SystemClock(),
+    this.audioDefer = babyAudioDefer,
+  });
 
   final NunuNative native;
+  final Clock clock;
+  final Duration audioDefer;
   MediaStream? _audioStream;
   MediaStream? _videoStream;
   MediaStream? _sendStream;
   CapturedMedia? _current;
   RTCPeerConnection? _engine;
+  Completer<void>? _pictureWait;
+  Timer? _pictureTimer;
+  var _pictureSeen = false;
+  var _audioWoken = false;
+  var _openGeneration = 0;
 
   @override
   CapturedMedia? get current => _current;
@@ -20,17 +36,45 @@ class WebrtcBabyCapture implements BabyCapture {
   Object? get preview => _videoStream;
 
   @override
+  void notePicture() {
+    _pictureSeen = true;
+    _finishPictureWait();
+  }
+
+  @override
+  void wakeAudio() {
+    _audioWoken = true;
+    _finishPictureWait();
+  }
+
+  void _finishPictureWait() {
+    _pictureTimer?.cancel();
+    _pictureTimer = null;
+    final wait = _pictureWait;
+    _pictureWait = null;
+    if (wait != null && !wait.isCompleted) wait.complete();
+  }
+
+  Future<void> _waitForPicture() async {
+    if (_pictureSeen || _audioWoken || audioDefer <= Duration.zero) return;
+    final wait = Completer<void>();
+    _pictureWait = wait;
+    _pictureTimer = clock.once(audioDefer, _finishPictureWait);
+    await wait.future;
+  }
+
+  @override
   Future<CapturedMedia> open({
     required bool microphone,
     void Function()? onCamera,
+    bool Function()? stillWanted,
   }) async {
     await close();
+    final generation = ++_openGeneration;
+    _pictureSeen = false;
+    _audioWoken = false;
     try {
-      _sendStream = await createLocalMediaStream('nunu-baby');
-      final audioFuture = microphone
-          ? _openAudio(_sendStream!)
-          : Future<MediaStreamTrack?>.value(null);
-      final videoFuture = navigator.mediaDevices.getUserMedia({
+      final video = await navigator.mediaDevices.getUserMedia({
         'audio': false,
         'video': {
           'facingMode': 'environment',
@@ -39,21 +83,44 @@ class WebrtcBabyCapture implements BabyCapture {
           'frameRate': 24,
         },
       });
-      final MediaStream video;
-      MediaStreamTrack? audioTrack;
-      try {
-        video = await videoFuture;
-        _videoStream = video;
-        onCamera?.call();
-      } finally {
-        audioTrack = await audioFuture;
+      _videoStream = video;
+      if (generation != _openGeneration) {
+        await close();
+        throw StateError('closed');
       }
+      if (stillWanted?.call() == false) {
+        await close();
+        return const CapturedMedia();
+      }
+      onCamera?.call();
+      if (microphone && onCamera != null) {
+        await _waitForPicture();
+        if (generation != _openGeneration) {
+          await close();
+          throw StateError('closed');
+        }
+        if (stillWanted?.call() == false) {
+          await close();
+          return const CapturedMedia();
+        }
+      }
+      final send = await createLocalMediaStream('nunu-baby');
+      _sendStream = send;
       final videoTrack = video.getVideoTracks().isEmpty
           ? null
           : video.getVideoTracks().first;
-      if (videoTrack != null) await _sendStream!.addTrack(videoTrack);
+      if (videoTrack != null) await send.addTrack(videoTrack);
+      final audioTrack = microphone ? await _openAudio(send) : null;
+      if (generation != _openGeneration) {
+        await close();
+        throw StateError('closed');
+      }
+      if (stillWanted?.call() == false) {
+        await close();
+        return const CapturedMedia();
+      }
       _current = CapturedMedia(
-        stream: _sendStream,
+        stream: send,
         videoTrackId: videoTrack?.id,
         audioTrackId: audioTrack?.id,
         videoTrack: videoTrack,
@@ -141,6 +208,8 @@ class WebrtcBabyCapture implements BabyCapture {
 
   @override
   Future<void> close() async {
+    _openGeneration += 1;
+    _finishPictureWait();
     final video = _videoStream;
     final audio = _audioStream;
     final send = _sendStream;

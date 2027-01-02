@@ -55,7 +55,8 @@ class _VideoSurfaceState extends State<VideoSurface> {
       await renderer.dispose();
       return;
     }
-    renderer.srcObject = _media;
+    final media = _media;
+    if (media != null) renderer.srcObject = media;
     setState(() => _ready = true);
   }
 

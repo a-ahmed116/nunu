@@ -40,6 +40,13 @@ public class NunuNativePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
       instance.emitEvent(["type": "pipNote", "line": line])
     }
     instance.watchLeave()
+    DispatchQueue.global(qos: .utility).async {
+      _ = AVCaptureDevice.DiscoverySession(
+        deviceTypes: [.builtInWideAngleCamera],
+        mediaType: .video,
+        position: .back
+      ).devices
+    }
   }
 
   public func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {

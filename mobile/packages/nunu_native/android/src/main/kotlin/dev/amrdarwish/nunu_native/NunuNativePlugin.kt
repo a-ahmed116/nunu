@@ -40,6 +40,7 @@ class NunuNativePlugin :
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         appContext = binding.applicationContext
         Torch.attach(binding.applicationContext)
+        AsyncWebRtcCamera.install(binding.applicationContext)
         methods = MethodChannel(binding.binaryMessenger, "nunu/native")
         events = EventChannel(binding.binaryMessenger, "nunu/native/events")
         methods.setMethodCallHandler(this)
@@ -60,6 +61,7 @@ class NunuNativePlugin :
         mic = null
         Torch.closed()
         Torch.detach()
+        AsyncWebRtcCamera.uninstall()
         PipController.listener = null
         appContext = null
     }

@@ -54,7 +54,10 @@ Future<void> configureDependencies() async {
       clock: getIt<Clock>(),
       native: getIt<NunuNative>(),
       discovery: babyDiscovery,
-      capture: WebrtcBabyCapture(getIt<NunuNative>()),
+      capture: WebrtcBabyCapture(
+        getIt<NunuNative>(),
+        clock: getIt<Clock>(),
+      ),
       mediaFactory: ({localStream}) => WebrtcPeerMedia(
         localStream: localStream is MediaStream ? localStream : null,
         clock: getIt<Clock>(),
